@@ -10,11 +10,19 @@ en **asafvoer (natte ontslakker/WAC)**. Ketel en rookgasreiniging zijn een randv
 
 ```
 npm install
+npm run dev       # modelmonitor in de browser (http://localhost:5174)
 npm test          # vitest (39 tests, ≈ 45 s)
 npm run demo      # normaal bedrijf + samenstellingswijziging tijdens bedrijf
 npm run tags      # genereert docs/TAGS.md (alle tags + malfuncties)
 npm run typecheck
 ```
+
+## Modelmonitor (`npm run dev`)
+
+Een tijdelijke ingenieursweergave (`index.html` + `src/main.ts`), géén DCS-HMI. Je ziet het temperatuurprofiel van de kiln, een trend,
+de proceswaarden (via de tags) en de bediening van de basisregeling. Verder kun je malfuncties zetten en de samenstelling van elke
+brandstof aanpassen (elementair of per component, of "copy composition" uit een LHV). Kies eerst **Koude installatie** of
+**Normaal bedrijf** (3 h voorsimuleren, ≈ 10 s) en druk dan op **▶ Start**.
 
 ## Brandstoffen met eigen samenstelling
 

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rotary kiln OTS – modelmonitor</title>
+    <style>
+      :root { --bg: #eef0f2; --panel: #fff; --line: #c9cdd2; --txt: #1d2329; --muted: #66707a; --acc: #1f5fa8; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font: 13px/1.35 system-ui, Segoe UI, Arial, sans-serif; background: var(--bg); color: var(--txt); }
+      header { background: #2b3138; color: #fff; padding: 8px 14px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+      header h1 { font-size: 15px; margin: 0 12px 0 0; font-weight: 600; }
+      header .note { color: #aab3bc; font-size: 12px; }
+      button, select, input { font: inherit; }
+      button { padding: 4px 10px; border: 1px solid var(--line); background: #f7f8f9; border-radius: 3px; cursor: pointer; }
+      header button { background: #3c444d; color: #fff; border-color: #555; }
+      header button.on { background: var(--acc); }
+      main { display: grid; grid-template-columns: 330px 1fr 340px; gap: 10px; padding: 10px; }
+      section { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 10px; }
+      h2 { font-size: 13px; margin: 0 0 8px; color: var(--acc); text-transform: uppercase; letter-spacing: .03em; }
+      table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+      td { padding: 2px 4px; border-bottom: 1px solid #f0f1f2; }
+      td.v { text-align: right; font-weight: 600; }
+      td.u { color: var(--muted); width: 54px; }
+      .row { display: flex; gap: 6px; align-items: center; margin: 4px 0; flex-wrap: wrap; }
+      .row label { flex: 1; }
+      .row input[type=number] { width: 80px; text-align: right; }
+      canvas { width: 100%; height: 260px; display: block; }
+      .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+      .warn { color: #b0461e; font-size: 12px; }
+      .ok { color: #2f7d32; }
+      .bad { color: #c62828; font-weight: 600; }
+      #progress { color: #ffd479; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Rotary kiln OTS – modelmonitor</h1>
+      <button id="btnCold">Koude installatie</button>
+      <button id="btnNormal">Normaal bedrijf (3 h voorsimuleren)</button>
+      <button id="btnRun">▶ Start</button>
+      <label>Snelheid <select id="speed"><option value="1">1×</option><option value="10" selected>10×</option><option value="60">60×</option><option value="300">300×</option></select></label>
+      <span id="clock">t = 0:00:00</span>
+      <span id="progress"></span>
+      <span class="note">Tijdelijke ingenieursweergave van het procesmodel (geen DCS-HMI)</span>
+    </header>
+    <main>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <section><h2>Bediening (tijdelijke basisregeling)</h2><div id="controls"></div></section>
+        <section><h2>Malfuncties</h2><div id="malf"></div></section>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <section><h2>Temperatuurprofiel kiln</h2><canvas id="profile" width="900" height="260"></canvas></section>
+        <section><h2>Trend (laatste 30 min)</h2><canvas id="trend" width="900" height="260"></canvas></section>
+        <section><h2>Brandstofsamenstelling</h2><div id="fuel"></div></section>
+      </div>
+      <section><h2>Proceswaarden</h2><table id="kpi"></table></section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
