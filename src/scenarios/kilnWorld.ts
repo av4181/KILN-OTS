@@ -73,6 +73,8 @@ export interface KilnWorld {
   esd: { hs100: boolean; s: [boolean, boolean, boolean] };
   /** automatische voedingscyclus EM-01005 */
   feedAuto: { on: boolean; perHour: number; timer: number; batchKg: number };
+  /** waarom de afvalvoeding nu niet vrijgegeven is (null = vrij) – voor meldingen op het HMI; hardOnly: alleen noodstop/BMS */
+  feedBlockReason(hardOnly?: boolean): string | null;
   notes: Record<string, number | boolean>;
 }
 
@@ -247,6 +249,11 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   cond(mSeal, 'TSHH', 'Motor winding temperature high-high (TIAS-02002)', () => plant.ai('TIAS-02002').pv > 145);
   const drive = [dc('M-02003', 'Rotary kiln drive motor 1', U.KILN, 'MOTOR', MOTOR_CFG, 0), dc('M-02004', 'Rotary kiln drive motor 2', U.KILN, 'MOTOR', MOTOR_CFG, 0)];
   for (const d of drive) cond(d, 'ESD', 'Emergency stop S1/S2/S3-02001', () => esd.s.some(Boolean));
+  // motorstroom en toerental voor de faceplates (uit het procesmodel)
+  const fanAmps = (fan: { running: boolean; power: number }): number => (fan.running ? 1.7 * Math.max(2, fan.power) : 0); // 400 V, cos φ 0,85
+  mPaf.meter = { amps: () => fanAmps(k.fKca), rpm: () => 1485 * k.fKca.speed };
+  mSeal.meter = { amps: () => fanAmps(k.fSeal), rpm: () => 2960 * k.fSeal.speed };
+  drive.forEach((d, i) => { d.meter = { amps: () => (k.drive.running[i] ? 14 + 0.55 * k.drive.load : 0), rpm: () => (k.drive.running[i] ? (1480 * k.drive.rpm) / DESIGN.kiln.rpmMax : 0) }; });
   // voeding
   const f = feed;
   const pumps = [dc('M-01001-A', 'Hydraulic oil pump P-01001-A', U.HYD, 'MOTOR', MOTOR_CFG, 0), dc('M-01001-B', 'Hydraulic oil pump P-01001-B', U.HYD, 'MOTOR', MOTOR_CFG, 0)];
@@ -255,6 +262,8 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   cond(apron, 'LSHH', 'Chute level high-high (LIAS-01001)', () => plant.ai('LIAS-01001').pv > 90);
   cond(apron, 'WSHH', 'Chute weight high-high (WIAS-01001)', () => plant.ai('WIAS-01001').pv > 2000);
   cond(apron, 'TSHH', 'Chute temperature high-high (TIAS-01001)', () => plant.ai('TIAS-01001').pv > 120);
+  apron.meter = { amps: () => (f.apronRun && f.apron2Run ? 3 + 6 * f.apronSpeed : 0), rpm: () => (f.apronRun ? 1450 * f.apronSpeed : 0) };
+  for (const [i, d] of pumps.entries()) d.meter = { amps: () => ((i === 0 ? f.pumpA && !f.pumpAFail : f.pumpB && !f.pumpBFail) ? 18 + 0.06 * f.hydP : 0), rpm: () => ((i === 0 ? f.pumpA && !f.pumpAFail : f.pumpB && !f.pumpBFail) ? 1485 : 0) };
   const apron2 = dc('M-01002', 'Apron feeder C-01002 drive 2', U.APRON, 'MOTOR', MOTOR_CFG, 0);
   cond(apron2, 'LSHH', 'Chute level high-high (LIAS-01001)', () => plant.ai('LIAS-01001').pv > 90);
   const spray = dc('XV-01041', 'Water spray apron feeder hopper', U.APRON, 'VALVE', VALVE_CFG, 0);
@@ -342,6 +351,19 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   plant.historian.register({ path: 'TCV-02001/POS', module: 'TCV-02001', label: 'POS', eu: '%', lo: 0, hi: 100, get: () => 100 * k.tv2304.pos });
   plant.addModule(seq);
 
+  /** waarom het kiln-luik niet open mag: noodstop, BMS-trip, BMS niet in RUN of kiln niet op temperatuur */
+  const feedBlockReason = (hardOnly = false): string | null => {
+    const pressed = (['S1-02001', 'S2-02001', 'S3-02001'] as const).filter((_, i) => esd.s[i]);
+    if (pressed.length) return `Emergency stop ${pressed.join(', ')} pressed – release it on the KILN display`;
+    if (esd.hs100) return 'Emergency stop pressed';
+    if (seq.tripped) return `SEQ-02001 tripped (first-out: ${seq.firstOut ?? '?'}) – RESET and restart the burner on the BMS display`;
+    if (seq.step !== 95) return `SEQ-02001 not in RUN (step ${String(seq.step).padStart(3, '0')} ${seq.stepName}) – feeding needs the burner at temperature`;
+    if (hardOnly) return null; // tijdelijke blokkeringen: de cyclus wacht in stap 8
+    if (!io.out.wasteRelease) return `Kiln not at temperature (TICS-04002 ${tic04().pv.toFixed(0)} °C, release ≥ ${KILN_SEQ_CFG.heat.sp - 50} °C)`;
+    if (io.pChamberHH) return 'Kiln pressure high (PICS-02001)';
+    return null;
+  };
+
   // ── equipment modules voeding ────────────────────────────────────────────────────────────────────────────────────────
   const em = (tag: string, desc: string, unit: string, cmds: Record<string, EmStep[]>, maxTime: number): EquipmentModule => {
     const e = plant.addModule(new EquipmentModule(ctx, tag, desc, unit, cmds));
@@ -355,7 +377,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   let drumEm: EquipmentModule;
   chuteEm = em('EM-01005', 'Feeding cycle chute C-01005 / ram pusher', U.CHUTE, {
     CYCLE: [
-      { label: 'Check: hatch closed, pusher retracted, sliding door closed', done: () => f.hatchClosed && f.ramRetracted && f.doorClosed, maxTime: 30 },
+      { label: 'Check: feeding released, hatch closed, pusher retracted, sliding door closed', done: () => f.hatchClosed && f.ramRetracted && f.doorClosed, fail: () => feedBlockReason(true), maxTime: 30 },
       { label: 'Open upper flaps', enter: cyl(upper, 1), done: () => f.upperOpen, maxTime: 20 },
       { label: 'Drop batch onto lower flaps', done: after(() => chuteEm, 6), maxTime: 20 },
       { label: 'Close upper flaps', enter: cyl(upper, 0), done: () => f.upperClosed, maxTime: 20 },
@@ -462,7 +484,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     tic.outLo = seq.step >= 80 && seq.step < 95 ? 50 : 0;
     // voeding: BMS blokkeert → cyclus stoppen vóór het luik opengaat; noodstop stopt alles
     if ((io.out.wasteClose || eStopAny()) && chuteEm.state === 'Running' && chuteEm.stepIndex >= 7 && chuteEm.stepIndex <= 8) {
-      chuteEm.hold('Feeding blocked by BMS / emergency stop');
+      chuteEm.hold(feedBlockReason() ?? 'Feeding blocked by BMS / emergency stop');
       hatch.casCommand(0);
     }
     feedAuto.timer += dt;
@@ -538,7 +560,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     for (const d of [spray, steam1, steam2]) d.position = d.sp;
   });
 
-  const world: KilnWorld = { plant, k, bc, bs, feed, seq, io, esd, feedAuto, notes: {} };
+  const world: KilnWorld = { plant, k, bc, bs, feed, seq, io, esd, feedAuto, notes: {}, feedBlockReason };
   if (state === 'hot') initHotKiln(world);
   else initColdKiln(world);
   return world;

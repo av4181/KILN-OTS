@@ -26,7 +26,8 @@ button { font-family: inherit; }
 /* Live-werkbalk en navigatiebalk */
 .lv-toolbar, .lv-nav { display: flex; align-items: center; gap: 2px; background: var(--bar); padding: 2px 6px; }
 .lv-toolbar { height: 30px; border-bottom: 1px solid var(--line); }
-.lv-nav { height: 30px; }
+.lv-nav { min-height: 30px; align-items: flex-start; padding-top: 3px; padding-bottom: 3px; }
+.lv-nav .lv-btn { flex: none; }
 .lv-btn { background: transparent; border: 1px solid transparent; border-radius: 2px; color: var(--blue); width: 28px; height: 26px; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .lv-btn:hover:not(:disabled) { background: rgba(255,255,255,.55); border-color: var(--line); }
 .lv-btn:disabled { opacity: .4; cursor: default; }
@@ -35,11 +36,11 @@ button { font-family: inherit; }
 .lv-spacer { flex: 1; }
 .lv-dt { color: var(--ink); margin-right: 14px; font-size: 11px; }
 .lv-user { color: var(--ink); font-size: 11px; font-weight: 600; margin-right: 6px; }
-.lv-tabs { display: flex; align-items: stretch; gap: 3px; margin-left: 10px; height: 24px; }
-.lv-setname { align-self: center; color: var(--ink-2); font-size: 11px; margin-right: 6px; padding-right: 8px; border-right: 1px solid var(--line); }
-.lv-tab { display: flex; background: var(--tab); border: 1px solid var(--line); border-radius: 2px; }
+.lv-tabs { display: flex; align-items: stretch; flex-wrap: wrap; flex: 1; min-width: 0; gap: 3px; margin-left: 10px; }  /* tabs komen onder elkaar als de balk vol raakt (bv. met de opstartgids) */
+.lv-setname { align-self: center; height: 24px; display: flex; align-items: center; color: var(--ink-2); font-size: 11px; margin-right: 6px; padding-right: 8px; border-right: 1px solid var(--line); }
+.lv-tab { display: flex; height: 24px; background: var(--tab); border: 1px solid var(--line); border-radius: 2px; }
 .lv-tab.current { background: var(--tab-on); box-shadow: inset 0 -3px 0 #2f6fd0; }
-.lv-tabmain, .lv-tabarrow { background: transparent; border: 0; color: var(--ink); cursor: pointer; padding: 0 8px; display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.lv-tabmain, .lv-tabarrow { white-space: nowrap; background: transparent; border: 0; color: var(--ink); cursor: pointer; padding: 0 8px; display: flex; align-items: center; gap: 6px; font-size: 12px; }
 .lv-tabarrow { padding: 0 5px; border-left: 1px solid var(--line); }
 .lv-badge { min-width: 16px; padding: 0 3px; border-radius: 2px; font-size: 10px; font-weight: 700; text-align: center; line-height: 16px; }
 
@@ -262,7 +263,7 @@ button { font-family: inherit; }
 #app[data-theme="silver"] .ots-bar { background: #18202c; }
 #app[data-theme="silver"] .ots-bar .ots-btn, #app[data-theme="silver"] .ots-bar .ots-sel { background: #2b3545; color: #dbe6f7; border-color: #3a475a; }
 #app[data-theme="silver"] .lv-toolbar { background: #e4e9f2; height: 32px; border-bottom: 1px solid #b9c2d3; }
-#app[data-theme="silver"] .lv-nav { background: #d8dfec; height: 30px; border-bottom: 1px solid #b9c2d3; }
+#app[data-theme="silver"] .lv-nav { background: #d8dfec; min-height: 30px; border-bottom: 1px solid #b9c2d3; }
 .lv-tab { background: transparent; border: 0; border-radius: 0; }
 .lv-tab.current { background: #e9edf5; border-radius: 0; box-shadow: none; border: 1px solid #b9c2d3; border-bottom-color: #e9edf5; }
 .lv-badge { min-width: 18px; height: 18px; line-height: 18px; border-radius: 0; padding: 0 2px; }
@@ -315,7 +316,7 @@ button { font-family: inherit; }
 
 /* ---- leidingmedia, kleppen op de lijn, L2/L3-label ---- */
 .pid-svg .pipe.pc-hc .pipe-out { stroke: #c9a100; } .pid-svg .pipe.pc-gas .pipe-out { stroke: #c0392b; } .pid-svg .pipe.pc-pw .pipe-out { stroke: #2f6fdb; }
-.pid-svg .pipe.pc-n2 .pipe-out { stroke: #2e9a4b; } .pid-svg .pipe.pc-cat .pipe-out { stroke: #a23fb0; } .pid-svg .pipe.pc-pow .pipe-out { stroke: #b0804a; }
+.pid-svg .pipe.pc-n2 .pipe-out { stroke: #2e9a4b; } .pid-svg .pipe.pc-air .pipe-out { stroke: #4f9fd0; } .pid-svg .pipe.pc-cat .pipe-out { stroke: #a23fb0; } .pid-svg .pipe.pc-pow .pipe-out { stroke: #b0804a; }
 .pid-svg .pipe.pc-ste .pipe-out { stroke: #e07b1a; } .pid-svg .pipe.pc-fl .pipe-out { stroke: #7a1f1f; } .pid-svg .pipe.pc-an .pipe-out { stroke: #1aa6b7; } .pid-svg .pipe.pc-sol .pipe-out { stroke: #7d8f1f; }
 .pid-svg .pipe[class*="pc-"] .pipe-out { stroke-width: 4; stroke-linejoin: round; }
 .pid-svg .pipe[class*="pc-"] .pipe-arrow { fill: #1b2a4a; }
@@ -362,3 +363,46 @@ button { font-family: inherit; }
 .vlvl-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: rgba(255,255,255,.75); border: 1px solid #5b6b8c; }
 .vlvl-fill { position: absolute; left: 0; right: 0; bottom: 0; background: #17357a; }
 .vlvl-txt { position: absolute; right: -2px; top: 100%; margin-top: 2px; font: 600 10px 'Segoe UI', Arial; color: #17357a; white-space: nowrap; text-align: right; }
+
+.pid-svg .tile { fill: #c9d6ea; stroke: #4a6a9a; stroke-width: 2; }
+.pid-svg .tile-g:hover .tile { fill: #a9c4e8; }
+.pid-svg .tile-t { font-size: 15px; }
+
+/* ---- motor/pomp-faceplate (DeltaV Live) ---- */
+.mfp { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px 8px; }
+.mfp-state { text-align: center; font: 600 18px 'Segoe UI', Arial; color: #2d5d9a; margin: 2px 0 4px; }
+.mfp-state.run { color: #1d7a34; } .mfp-state.bad { color: #b00020; }
+.mfp-cmd { width: 100%; padding: 6px 0; font: 600 13px 'Segoe UI', Arial; background: #f1f3f9; border: 1px solid #aab3c8; color: #777; cursor: pointer; }
+.mfp-cmd.on { border: 2px solid #111; color: #111; background: #fff; }
+.mfp-cmd:disabled { cursor: default; opacity: .6; }
+.mfp-cmd.loc { background: #fff; color: #111; border: 2px solid #111; margin-top: 4px; }
+.mfp-cmd.loc.local { background: #fff7d6; }
+.mfp-meters { font-size: 12px; display: flex; flex-direction: column; gap: 1px; margin: 4px 0 0 10px; }
+.mfp-meters > div { display: flex; gap: 8px; } .mfp-k { width: 54px; color: #333; } .mfp-val { width: 46px; text-align: right; font-weight: 600; } .mfp-u { color: #444; }
+.mfp-modes { display: flex; align-items: center; justify-content: flex-end; gap: 4px; min-height: 22px; }
+.mfp-modetxt { color: #8a93a8; font-weight: 700; margin-right: 4px; }
+.mfp-mode { font: 500 13px 'Segoe UI', Arial; padding: 1px 8px; border: 1px solid #b7bfd0; background: #eef0f6; color: #9aa3b5; cursor: pointer; }
+.mfp-mode.tgt { border: 2px solid #111; color: #111; background: #fff; } .mfp-mode:disabled { cursor: default; }
+.mfp-lock { font-size: 12px; margin-left: 20px; }
+.mfp-sec { font-weight: 700; font-size: 12px; margin-top: 4px; } .mfp-st { font-size: 12px; margin-left: 4px; }
+.mfp-st.bad { color: #b00020; font-weight: 700; }
+.mfp-failrow { display: flex; justify-content: space-between; align-items: center; }
+.mfp-reset { font: 600 12px 'Segoe UI', Arial; padding: 2px 14px; border: 1px solid #5e6f93; background: #f6f7fb; cursor: pointer; }
+.mfp-owner { font-size: 11px; color: #333; margin-top: 2px; }
+.mfp-trend { display: flex; gap: 4px; height: 60px; border: 1px solid #aab3c8; background: #fff; padding: 2px; }
+.mfp-tscale { display: flex; flex-direction: column; justify-content: space-between; font-size: 9px; color: #555; }
+.mfp-bar { position: relative; flex: 1; background: #fafbff; }
+.mfp-barfill { position: absolute; left: 0; right: 0; background: #8ea4c8; }
+.mfp-bartxt { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font: 600 12px 'Segoe UI', Arial; color: #1b2a4a; }
+.mfp-alhead { display: flex; gap: 24px; font-size: 11px; font-weight: 700; border-top: 1px solid #c4cada; padding-top: 2px; }
+
+.sig-led { position: absolute; display: flex; align-items: center; gap: 5px; font: 11px/14px Arial, sans-serif; color: #1a1a1a; white-space: nowrap; z-index: 2; }
+.sig-lamp { width: 13px; height: 13px; border-radius: 50%; border: 1px solid #555; background: #cfd3d8; display: inline-block; }
+.sig-lamp.sl-g.on { background: #22b24c; } .sig-lamp.sl-r.on { background: #e02424; } .sig-lamp.sl-a.on { background: #f0a500; } .sig-lamp.sl-w.on { background: #fff; box-shadow: 0 0 3px #888; }
+.sig-val { position: absolute; display: flex; gap: 6px; align-items: center; font: 11px/16px Arial, sans-serif; background: #eef1f5; border: 1px solid #8a94a6; padding: 1px 6px; z-index: 2; }
+.sig-val .sig-v { min-width: 38px; text-align: right; font-family: Consolas, monospace; } .sig-val em { font-style: normal; color: #556; }
+.sig-btn { position: absolute; z-index: 2; font: bold 11px Arial, sans-serif; padding: 3px 8px; background: #dfe5ee; border: 2px outset #fff; cursor: pointer; min-width: 70px; }
+.sig-btn:active { border-style: inset; }
+
+.sig-step { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center; white-space: pre-line; font: 11px/13px Arial, sans-serif; background: #eef1f5; border: 1.5px solid #5b6b8c; z-index: 2; padding: 1px 4px; }
+.sig-step.on { background: #35c24f; border-color: #1e7a32; font-weight: bold; }

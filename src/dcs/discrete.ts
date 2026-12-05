@@ -47,6 +47,12 @@ export class DiscreteDevice implements SimModule {
   /** instructeur-fouten */
   stuck = false;
   blockOn = false;
+  /** LOCAL/REMOTE-keuze (LOCAL: bediening alleen in het veld, operator-commando's en CAS worden genegeerd) */
+  local = false;
+  /** Modelock Override: operator mag ook in CAS starten/stoppen */
+  modelockOverride = false;
+  /** optioneel: motorstroom [A] en toerental [rpm] uit het procesmodel (anders afgeleid van de motorstand) */
+  meter: { amps?: () => number; rpm?: () => number } | null = null;
 
   private failDef: AlarmDef;
   private ilkDef: AlarmDef;
@@ -124,7 +130,8 @@ export class DiscreteDevice implements SimModule {
   setSp(v: 0 | 1): WriteResult {
     const lk = this.lockText?.();
     if (lk && v !== this.sp) return this.reject(lk);
-    if (this.target !== 'AUTO') return this.reject(`Mode is ${this.target}; set mode to AUTO to change the setpoint`);
+    if (this.local) return this.reject('Device is in LOCAL; operate it from the field or switch to REMOTE');
+    if (this.target !== 'AUTO' && !this.modelockOverride) return this.reject(`Mode is ${this.target} (mode lock); set mode to AUTO or tick Modelock Override`);
     if (v === 1) {
       const b = this.blocking;
       if (b.length) return this.reject(`Permissive active: ${b[0].text}`);
@@ -153,6 +160,27 @@ export class DiscreteDevice implements SimModule {
     c.bypassed = on;
   }
 
+  /** Reset van de Failure State: wist de bevestigingstimer en de first-out (indien de condities weg zijn) */
+  resetFail(): WriteResult {
+    this.elapsed = 0;
+    this.failActive = false;
+    this.lastReject = null;
+    return this.resetFirstOut();
+  }
+
+  /** Motorstroom (A) en toerental (rpm): evenredig met de motorstand; nominale stroom afgeleid van de tag */
+  get current(): number {
+    if (this.meter?.amps) return this.meter.amps();
+    let h = 0;
+    for (const c of this.tag) h = (h * 31 + c.charCodeAt(0)) % 997;
+    return this.position * (18 + (h % 70)) * (1 + 0.01 * Math.sin(this.elapsedClock / 7 + h));
+  }
+  get speedRpm(): number {
+    if (this.meter?.rpm) return this.meter.rpm();
+    return this.position * 1485;
+  }
+  private get elapsedClock(): number { return this.ctx.clock.elapsed; }
+
   resetFirstOut(): WriteResult {
     if (this.blocking.length) return { ok: false, reason: 'Interlock condition still active' };
     if (this.firstOut) logEvent(this.ctx, this, 'EVENT', 'FIRST_OUT', 'RESET');
@@ -162,6 +190,7 @@ export class DiscreteDevice implements SimModule {
 
   /** Commando door Equipment Module: zet in CAS en schrijft setpoint. */
   casCommand(v: 0 | 1): void {
+    if (this.local) return;
     if (this.target !== 'CAS') this.setModeSilent('CAS');
     this.casSp = v;
   }
@@ -178,7 +207,7 @@ export class DiscreteDevice implements SimModule {
 
   // ---------- simulatie ----------
   update(dt: number): void {
-    if (this.target === 'CAS') {
+    if (this.target === 'CAS' && !this.local) {
       this.sp = this.interlockLatch ? 0 : this.casSp;
     }
     const blocking = this.blocking;

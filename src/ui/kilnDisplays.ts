@@ -9,7 +9,7 @@
  */
 import type { App } from './app';
 import type { DisplayDef } from './displays';
-import { fmt, h, makeStage, s } from './dom';
+import { fmt, h, makeStage, s, toast } from './dom';
 import { aiGem, controlValveGem, emGem, motorGem, pidGem, valveGem, type Gem } from './gems';
 import { area, connector, heat, line, panel, pts, sig, text, title, valueBox } from './draw';
 
@@ -204,7 +204,7 @@ export const feedDisplay: DisplayDef = {
     add(emGem(app, 'EM-01001', 565, 750));
     add(emGem(app, 'EM-01003', 565, 810));
     add(emGem(app, 'EM-01004', 765, 810));
-    const autoBtn = h('button', { class: 'bms-btn start', onclick: () => { w.feedAuto.on = !w.feedAuto.on; w.feedAuto.timer = 1e6; p.journal.add({ type: 'CHANGE', category: 'OPERATOR', area: p.ctx.area, node: p.ctx.node, unit: 'C-01005', module: 'EM-01005', moduleDesc: 'Feeding cycle auto', parameter: 'AUTO', state: w.feedAuto.on ? 'ON' : 'OFF', desc1: app.role }); } }, 'AUTO');
+    const autoBtn = h('button', { class: 'bms-btn start', onclick: () => { w.feedAuto.on = !w.feedAuto.on; w.feedAuto.timer = 1e6; { const why = w.feedAuto.on ? w.feedBlockReason() : null; if (why) toast(`AUTO ON – waiting: ${why}`, 'error'); } p.journal.add({ type: 'CHANGE', category: 'OPERATOR', area: p.ctx.area, node: p.ctx.node, unit: 'C-01005', module: 'EM-01005', moduleDesc: 'Feeding cycle auto', parameter: 'AUTO', state: w.feedAuto.on ? 'ON' : 'OFF', desc1: app.role }); } }, 'AUTO');
     const num = (get: () => number, set: (v: number) => void, min: number, max: number, step: number) => {
       const i = h('input', { type: 'number', class: 'fa-num', min, max, step, value: String(get()), onchange: () => { const v = Math.min(max, Math.max(min, Number(i.value))); set(v); i.value = String(v); } });
       return i;
@@ -216,11 +216,18 @@ export const feedDisplay: DisplayDef = {
         h('span', null, 'cycles/h'), num(() => w.feedAuto.perHour, (v) => (w.feedAuto.perHour = v), 1, 30, 1),
         h('span', null, 'batch WIAS-01001 [kg]'), num(() => w.feedAuto.batchKg, (v) => (w.feedAuto.batchKg = v), 20, 800, 10)),
       autoTxt, stepsBox));
-    stage.append(h('div', { class: 'fa-cmds', style: 'left:960px;top:760px' },
-      h('button', { class: 'ots-btn', title: 'EM-01001 LOAD: one drum from the conveyor into the pusher section', onclick: () => p.em('EM-01001').run('LOAD') }, 'Load drum'),
-      h('button', { class: 'ots-btn', title: 'EM-01003 TIP', onclick: () => p.em('EM-01003').run('TIP') }, 'Tip C-01003'),
-      h('button', { class: 'ots-btn', title: 'EM-01004 TIP', onclick: () => p.em('EM-01004').run('TIP') }, 'Tip C-01004'),
-      h('button', { class: 'ots-btn', title: 'EM-01005 single feeding cycle', onclick: () => p.em('EM-01005').run('CYCLE') }, 'Single cycle')));
+    /** EM-commando met terugmelding: weigering of ontbrekende vrijgave als toast */
+    const emRun = (tag: string, cmd: string, needsRelease = false) => () => {
+      const why = needsRelease ? w.feedBlockReason() : null;
+      if (why) { toast(`${tag} ${cmd} not started: ${why}`, 'error'); return; }
+      const r = p.em(tag).run(cmd);
+      if (!r.ok) toast(`${tag} ${cmd}: ${r.reason ?? 'rejected'}`, 'error');
+    };
+    stage.append(h('div', { class: 'fa-cmds', style: 'left:975px;top:858px' },
+      h('button', { class: 'ots-btn', title: 'EM-01001 LOAD: one drum from the conveyor into the pusher section', onclick: emRun('EM-01001', 'LOAD') }, 'Load drum'),
+      h('button', { class: 'ots-btn', title: 'EM-01003 TIP', onclick: emRun('EM-01003', 'TIP') }, 'Tip C-01003'),
+      h('button', { class: 'ots-btn', title: 'EM-01004 TIP', onclick: emRun('EM-01004', 'TIP') }, 'Tip C-01004'),
+      h('button', { class: 'ots-btn', title: 'EM-01005 single feeding cycle (needs the feeding permissive from SEQ-02001)', onclick: emRun('EM-01005', 'CYCLE', true) }, 'Single cycle')));
 
     // ── status ──
     const vb = (y: number, label: string, get: () => string, tip = '', alarm?: () => boolean) => { const v = valueBox(1325, y, 250, label, get, { title: tip, alarm }); stage.append(v.el); gems.push(v); };
@@ -283,7 +290,8 @@ export const feedDisplay: DisplayDef = {
         const next = Math.max(0, 3600 / w.feedAuto.perHour - w.feedAuto.timer);
         autoTxt.textContent = `${e.state}${e.state === 'Running' ? ` – step ${e.stepIndex + 1}/${e.stepLabels.length}` : ''}${e.errorText ? ` – ${e.errorText}` : ''}` +
           (w.feedAuto.on && e.state !== 'Running' ? ` · next cycle in ${fmt(next, 0)} s` : '');
-        autoTxt.className = 'dvp-line' + (e.state === 'Failed' ? ' bad' : '');
+        { const why = w.feedBlockReason(); if (why && e.state !== 'Running') autoTxt.textContent += ` · blocked: ${why}`; }
+        autoTxt.className = 'dvp-line' + (e.state === 'Failed' || w.feedBlockReason() ? ' bad' : '');
         const cur = e.stepLabels.find((x) => x.status === 'active' || x.status === 'failed');
         stepsBox.textContent = cur ? `▶ ${cur.label}` : e.state === 'Complete' ? '✔ cycle complete' : '';
       },

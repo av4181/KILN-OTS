@@ -21,7 +21,7 @@ export function buildFaceplate(app: App, tag: string): FaceplateDef | null {
   if (!m) return null;
   switch (m.kind) {
     case 'AI': return { title: tag, view: aiFaceplate(app, app.plant.ai(tag)), w: 250 };
-    case 'DC': return { title: tag, view: discreteFaceplate(app, app.plant.dc(tag)), w: 250 };
+    case 'DC': { const d = app.plant.dc(tag); return d.kindLabel === 'MOTOR' ? { title: tag, view: motorFaceplate(app, d), w: 290 } : { title: tag, view: discreteFaceplate(app, d), w: 250 }; }
     case 'PID': return { title: tag, view: pidFaceplate(app, app.plant.pid(tag)), w: 270 };
     case 'EM': return { title: tag, view: emFaceplate(app, app.plant.em(tag)), w: 270 };
     default: return null;
@@ -125,6 +125,68 @@ function discreteFaceplate(app: App, d: DiscreteDevice): View {
       noPermit.classList.toggle('hidden', !d.noPermit);
       reject.classList.toggle('hidden', !d.lastReject);
       if (d.lastReject) reject.textContent = d.lastReject.text;
+      alist.refresh();
+    },
+  };
+}
+
+
+// ------------------------------------------------------------ motor / pomp (DeltaV Live: STOP/START, LOCAL/REMOTE, Modelock Override, states)
+function motorFaceplate(app: App, d: DiscreteDevice): View {
+  const act = (f: () => { ok: boolean; reason?: string }) => { const r = f(); if (!r.ok) toast(r.reason ?? 'Write rejected', 'error'); app.flag(`sp:${d.tag}`); };
+  const title = h('div', { class: 'mfp-state' });
+  const stopB = h('button', { class: 'mfp-cmd stop', title: 'Stop the motor', onclick: () => act(() => d.setSp(0)) }, 'STOP');
+  const startB = h('button', { class: 'mfp-cmd start', title: 'Start the motor', onclick: () => act(() => d.setSp(1)) }, 'START');
+  const locB = h('button', { class: 'mfp-cmd loc', title: 'Toggle LOCAL / REMOTE', onclick: () => { d.local = !d.local; app.flag(`local:${d.tag}`); } }, 'LOCAL');
+  const cur = h('span', { class: 'mfp-val' }), spd = h('span', { class: 'mfp-val' });
+  const autoB = h('button', { class: 'mfp-mode', title: 'Set mode AUTO (operator control)', onclick: () => { d.setMode('AUTO'); app.flag(`mode:${d.tag}`); } }, 'AUTO');
+  const casB = h('button', { class: 'mfp-mode', title: 'Set mode CAS (control from the sequence / equipment module)', onclick: () => { d.setMode('CAS'); app.flag(`mode:${d.tag}`); } }, 'CAS');
+  const modeTxt = h('span', { class: 'mfp-modetxt' });
+  const lock = h('input', { type: 'checkbox', onchange: () => { d.modelockOverride = lock.checked; app.flag(`modelock:${d.tag}`); } });
+  const dev = h('div', { class: 'mfp-st' }), op = h('div', { class: 'mfp-st' }), fail = h('div', { class: 'mfp-st' });
+  const reset = h('button', { class: 'mfp-reset', title: 'Reset the failure state / first-out', onclick: () => act(() => d.resetFail()) }, 'Reset');
+  const owner = h('div', { class: 'mfp-owner' });
+  const barFill = h('div', { class: 'mfp-barfill' }), barTxt = h('div', { class: 'mfp-bartxt' });
+  const trend = h('div', { class: 'mfp-trend' }, h('div', { class: 'mfp-tscale' }, h('span', null, '1.0'), h('span', null, '-1.0')), h('div', { class: 'mfp-bar' }, barFill, barTxt));
+  const alist = alarmList(app, d.tag);
+  const el = h('div', { class: 'faceplate fpl mfp' },
+    head(app, d.tag), title,
+    stopB, startB, locB,
+    h('div', { class: 'mfp-meters' }, h('div', null, h('span', { class: 'mfp-k' }, 'Current'), cur, h('span', { class: 'mfp-u' }, 'A')), h('div', null, h('span', { class: 'mfp-k' }, 'Speed'), spd, h('span', { class: 'mfp-u' }, 'RPM'))),
+    h('div', { class: 'mfp-modes' }, modeTxt, autoB, casB),
+    h('label', { class: 'mfp-lock' }, lock, ' Modelock Override'),
+    h('div', { class: 'mfp-sec' }, 'Device State'), dev,
+    h('div', { class: 'mfp-sec' }, 'Operation State'), op,
+    h('div', { class: 'mfp-sec' }, 'Failure State'), h('div', { class: 'mfp-failrow' }, fail, reset),
+    owner, trend,
+    h('div', { class: 'mfp-alhead' }, h('span', null, 'Ack'), h('span', null, 'Alarm'), h('span', null, 'Help')),
+    alist.el,
+    shortcuts(app, d.tag, { detail: true }));
+  return {
+    el,
+    refresh: () => {
+      const pv = d.pv, failed = d.failActive, ilk = d.interlocked;
+      const run = d.sp === 1;
+      title.textContent = ilk ? 'INTERLOCKED' : failed ? 'FAILED' : pv === null ? (run ? 'STARTING' : 'STOPPING') : pv === 1 ? 'RUNNING' : 'STOPPED';
+      title.className = 'mfp-state' + (failed || ilk ? ' bad' : pv === 1 ? ' run' : '');
+      const canCmd = !d.local && (d.target === 'AUTO' || d.modelockOverride);
+      stopB.disabled = !canCmd; startB.disabled = !canCmd;
+      stopB.classList.toggle('on', d.sp === 0); startB.classList.toggle('on', d.sp === 1);
+      locB.textContent = d.local ? 'LOCAL' : 'REMOTE';
+      locB.classList.toggle('local', d.local);
+      cur.textContent = d.current.toFixed(1); spd.textContent = d.speedRpm.toFixed(1);
+      autoB.disabled = d.local; casB.disabled = d.local;
+      autoB.classList.toggle('tgt', d.target === 'AUTO'); casB.classList.toggle('tgt', d.target === 'CAS');
+      modeTxt.textContent = d.local ? 'LO' : d.actual === 'LO' ? 'LO' : d.target;
+      lock.checked = d.modelockOverride;
+      dev.textContent = ilk ? 'Interlocked' : failed ? 'Failed' : pv === null ? (run ? 'Starting' : 'Stopping') : pv === 1 ? 'Confirmed Running' : 'Confirmed Stopped';
+      op.textContent = d.local || d.target === 'OOS' ? 'Tracking' : 'Normal';
+      fail.textContent = failed ? (run ? 'Start confirm time' : 'Stop confirm time') : ilk ? 'Interlock active' : 'Clear';
+      fail.classList.toggle('bad', failed || ilk);
+      owner.textContent = `Owned by:   Unit: ${d.unit}`;
+      barFill.style.height = pv === 1 ? '50%' : pv === 0 ? '50%' : '25%';
+      barFill.style.top = pv === 1 ? '0' : '50%';
+      barTxt.textContent = pv === 1 ? 'RUNNING' : pv === 0 ? 'STOPPED' : 'IN TRANSIT';
       alist.refresh();
     },
   };
@@ -369,10 +431,10 @@ export function buildPidDetail(app: App, tag: string): View {
     h('div', { class: 'fpl-head' }, h('div', { class: 'fpl-tag' }, tag), h('div', { class: 'fpl-desc' }, p.description)),
     h('div', { class: 'fpl-sec' }, 'Tuning'),
     h('div', { class: 'det-tune-grid' },
-      col([['Gain', fmt(p.cfg.kp, 2)], ['Reset', `${fmt(p.cfg.ti, 1)} s`], ['Rate', '0.0'], ['PV Filter TC', '0.0 s'], ['SP Filter TC', '0.00 s'], ['SP Rate UP', '0.000 EU/s'], ['SP Rate DN', '0.000 EU/s']]),
-      col([['Out Hi Lim', fmt(p.outHi, 1)], ['Out Lo Lim', fmt(p.outLo, 1)], ['ARW Hi Lim', fmt(p.outHi, 1)], ['ARW Lo Lim', fmt(p.outLo, 1)], ['SP Hi Lim', fmt(p.hi, 3)], ['SP Lo Lim', fmt(p.lo, 3)], ['I Deadband', fmt(p.cfg.deadband ?? 0, 3)]])),
+      col([['Gain', fmt(p.cfg.kp, 2)], ['Reset', `${fmt(p.cfg.ti, 1)} s`], ['Rate', `${fmt(p.cfg.td ?? 0, 1)} s`], ['PV Filter TC', '0.0 s'], ['SP Filter TC', '0.00 s'], ['SP Rate UP', `${fmt(p.cfg.spRateUp ?? 0, 3)} EU/s`], ['SP Rate DN', `${fmt(p.cfg.spRateDn ?? 0, 3)} EU/s`]]),
+      col([['Out Hi Lim', fmt(p.outHi, 1)], ['Out Lo Lim', fmt(p.outLo, 1)], ['ARW Hi Lim', fmt(p.outHi, 1)], ['ARW Lo Lim', fmt(p.outLo, 1)], ['SP Hi Lim', fmt(p.spMax, 3)], ['SP Lo Lim', fmt(p.spMin, 3)], ['I Deadband', fmt(p.cfg.deadband ?? 0, 3)]])),
     h('div', { class: 'det-structure' },
-      h('div', null, h('b', null, 'PI action on error')),
+      h('div', null, h('b', null, p.cfg.onOff ? 'On/Off action with hysteresis' : (p.cfg.td ?? 0) > 0 ? 'PID action on error' : 'PI action on error')),
       h('div', null, `PID Action: ${p.cfg.direct ? 'Direct' : 'Reverse'}`),
       h('div', null, `PID Output: ${out}`),
       h('div', null, `Mode: target ${p.target}, actual ${p.actual}${p.primary ? ' · cascade secondary of ' + p.primary.tag : ''}`)),

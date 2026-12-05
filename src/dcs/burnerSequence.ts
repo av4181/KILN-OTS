@@ -102,6 +102,8 @@ export class BurnerSequence implements SimModule {
   purgedVolume = 0; // m³ actueel
   purgeTime = 0;
   firstOut: string | null = null;
+  /** laatste trip (blijft staan na RESET, zodat de oorzaak terug te vinden is) */
+  lastTrip: { text: string; time: number } | null = null;
   tripped = false;
   /** stopprogramma aangevraagd */
   stopReq = false;
@@ -227,6 +229,7 @@ export class BurnerSequence implements SimModule {
     if (this.tripped) return;
     this.tripped = true;
     if (!this.firstOut) this.firstOut = text;
+    this.lastTrip = { text: this.firstOut, time: this.ctx.clock.now() };
     logEvent(this.ctx, this, 'EVENT', 'TRIP', 'TRIPPED', text);
     this.resetOutputs();
     this.io.out.ticSp = null;

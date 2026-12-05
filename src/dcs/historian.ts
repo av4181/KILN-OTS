@@ -16,7 +16,11 @@ export class Historian {
   readonly params = new Map<string, HistParam>();
   times: number[] = [];
   readonly series = new Map<string, number[]>();
-  private readonly max = 12 * 1800; // 12 uur bij 2 s (een volledige opstart blijft zichtbaar)
+  /** maximaal aantal samples (12 uur bij 2 s); daarboven wordt de historie gedund (ieder 2e sample) en het sample-interval verdubbeld,
+   *  zodat een volledige activatiecyclus (18–23 uur) zichtbaar blijft bij constant geheugengebruik */
+  private readonly max = 12 * 1800;
+  private stride = 1;
+  private tick = 0;
 
   register(p: HistParam): void {
     this.params.set(p.path, p);
@@ -25,11 +29,14 @@ export class Historian {
   }
 
   sample(t: number): void {
+    if (this.tick++ % this.stride) return;
     this.times.push(t);
     for (const [path, p] of this.params) this.series.get(path)!.push(p.get());
-    if (this.times.length > this.max + 300) {
-      this.times.splice(0, 300);
-      for (const s of this.series.values()) s.splice(0, 300);
+    if (this.times.length > this.max) {
+      const keep = (_: number, i: number): boolean => i % 2 === 0;
+      this.times = this.times.filter(keep);
+      for (const [k, s] of this.series) this.series.set(k, s.filter(keep));
+      this.stride *= 2;
     }
   }
 

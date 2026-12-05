@@ -210,7 +210,7 @@ export const bmsDisplay: DisplayDef = {
           const isFo = seq.tripped && seq.firstOut === x.text;
           trips[i]?.set(isFo ? 'fo' : x.active ? 'bad' : 'ok', isFo ? 'FIRST-OUT' : '');
         });
-        foTxt.textContent = seq.tripped ? `First-out: ${seq.firstOut ?? ''}` : 'No TRIP';
+        foTxt.textContent = seq.tripped ? `First-out: ${seq.firstOut ?? ''}` : seq.lastTrip ? `No TRIP · last trip ${new Date(seq.lastTrip.time).toLocaleTimeString('en-GB')}: ${seq.lastTrip.text}` : 'No TRIP';
         foTxt.classList.toggle('bad', seq.tripped);
         // VPS
         const ph = seq.vpsPhase.charAt(0);

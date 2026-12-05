@@ -84,7 +84,8 @@ export function aiGem(app: App, tag: string, x: number, y: number): Gem {
   const { el, mark, setAlarm } = base(app, tag, `gem-ai shape-${kind}`, x, y, W, H + 13);
   const { svg } = shapeSvg(kind, W, H);
   const val = h('span', { class: 'gval' });
-  const body = h('div', { class: 'gshape', style: `width:${W}px;height:${H}px` }, svg, h('div', { class: 'gtext' }, val, h('span', { class: 'geu' }, ' ' + ai.eu)), mark);
+  const barFill = h('div', { class: 'gbar-fill' });
+  const body = h('div', { class: 'gshape', style: `width:${W}px;height:${H}px` }, svg, h('div', { class: 'gbar' }, barFill), h('div', { class: 'gtext' }, val, h('span', { class: 'geu' }, ' ' + ai.eu)), mark);
   el.append(tagLabel(tag), body);
   const decimals = (ai as unknown as { decimals?: number }).decimals ?? 1;
   return {
@@ -93,6 +94,7 @@ export function aiGem(app: App, tag: string, x: number, y: number): Gem {
       setAlarm();
       val.textContent = ai.status === 'BAD' ? '????' : fmt(ai.pv, decimals);
       el.classList.toggle('bad', ai.status === 'BAD');
+      barFill.style.width = Math.max(0, Math.min(100, ((ai.pv - ai.lo) / (ai.hi - ai.lo || 1)) * 100)) + '%';
     },
   };
 }

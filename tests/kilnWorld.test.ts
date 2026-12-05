@@ -59,3 +59,21 @@ describe('waste composition during operation', () => {
     expect(w.seq.tripped).toBe(false);
   });
 });
+
+describe('voeding geblokkeerd door de BMS', () => {
+  it('een cyclus na een brandertrip faalt meteen met de oorzaak, zonder de luchtsluis te bewegen', () => {
+    const w = buildKilnWorld('hot');
+    const p = w.plant;
+    w.feedAuto.on = false;
+    for (let i = 0; i < 300 && p.em('EM-01005').state === 'Running'; i++) p.tick(1);
+    w.seq.trip('Test');
+    p.tick(1);
+    expect(w.feedBlockReason()).toContain('SEQ-02001 tripped');
+    p.em('EM-01005').run('CYCLE');
+    for (let i = 0; i < 5; i++) p.tick(1);
+    expect(p.em('EM-01005').state).toBe('Failed');
+    expect(p.em('EM-01005').errorText).toContain('SEQ-02001 tripped');
+    expect(w.feed.upperClosed).toBe(true);
+    expect(w.seq.lastTrip?.text).toBe('Test');
+  });
+});
