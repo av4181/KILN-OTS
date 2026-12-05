@@ -1,0 +1,22 @@
+{
+  "name": "rotary-kiln-ots",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Operator Training Simulator rotary kiln incinerator – procesmodel (HTML + TypeScript)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "demo": "vite-node scripts/demo.ts",
+    "tags": "vite-node scripts/tags.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vite-node": "^5.0.0",
+    "vitest": "^5.1.1"
+  }
+}
