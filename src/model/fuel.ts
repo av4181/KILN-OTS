@@ -457,6 +457,18 @@ export function defaultFuels(): FuelSpec[] {
       pyro: DEFAULT_PYRO.fast,
     },
     {
+      // Struga: medisch afval via de bakkenliften C-01003/C-01004 (OTS-aanname: kunststof + textiel + vocht, PVC-chloor)
+      id: 'MED',
+      name: 'Medisch afval (bakken EN 840)',
+      phase: 'solid',
+      basis: 'ultimate',
+      ultimate: { C: 42, H: 6, O: 18, N: 0.6, S: 0.2, Cl: 1.5, F: 0, H2O: 22, ash: 9.7 },
+      fixedCarbon: 4,
+      density: 220,
+      ashFusionT: 1150,
+      pyro: DEFAULT_PYRO.fast,
+    },
+    {
       id: 'LHC',
       name: 'Hoogcalorisch vloeibaar afval (solventen)',
       phase: 'liquid',

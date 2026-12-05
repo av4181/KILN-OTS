@@ -65,7 +65,20 @@ const norm = (v: Vec): Vec => {
   return t > 0 ? scaleVec(v, 1 / t) : airVec(1);
 };
 
+/** voedingsbron voor de kiln (RAM-feeder van de referentie-installatie of het Struga-voedingssysteem) */
+export interface FeedSource {
+  delivered: Map<string, number>;
+  deliveredWater: number;
+  airAv: number;
+}
+/** frontbrander die de KBU vervangt (Struga B-02001 met de TO-101 brandstoftrein) */
+export interface FrontBurner {
+  step(dt: number, i: { tFront: number; tWall: number; pKiln: number; airKgs: number; airT: number }): { gas: GasIn; airKgs: number; fuelKgs: number; qFire: number; pilotAirKgs: number };
+}
+
 export class RotaryKilnPlant {
+  /** externe modules (Struga-configuratie); stap() roept ext.feed NIET aan – de eigenaar doet dat vóór plant.step */
+  readonly ext: { feed?: FeedSource; burner?: FrontBurner } = {};
   readonly d: Design;
   readonly fuels: FuelLibrary;
   t = 0; // s simulatietijd
@@ -233,22 +246,23 @@ export class RotaryKilnPlant {
   step(dt: number): void {
     const d = this.d;
     const tA = d.ambientT;
-    // ── 1. RAM-voeding ──
-    this.ram.step(dt);
+    // ── 1. RAM-voeding (of extern voedingssysteem, bv. Struga) ──
+    const feed: FeedSource = this.ext.feed ?? this.ram;
+    if (!this.ext.feed) this.ram.step(dt);
     let solidKg = 0;
     let solidKw = 0;
-    for (const [id, kg] of this.ram.delivered) {
+    for (const [id, kg] of feed.delivered) {
       if (kg <= 0) continue;
       const f = this.fuels.get(id);
       this.kiln.addSolid(f, kg, tA, 0);
       solidKg += kg;
       solidKw += (kg * f.lhv) / dt;
     }
-    if (this.ram.deliveredWater > 0) {
-      this.kiln.addSolid(WATER, this.ram.deliveredWater, tA, 0, 'WATER');
-      this.audit.in += WATER.lhv * this.ram.deliveredWater;
+    if (feed.deliveredWater > 0) {
+      this.kiln.addSolid(WATER, feed.deliveredWater, tA, 0, 'WATER');
+      this.audit.in += WATER.lhv * feed.deliveredWater;
     }
-    this.oRam.av = this.ram.airAv;
+    this.oRam.av = feed.airAv;
 
     // ── 2. lansen ──
     const kilnFront: GasIn[] = [];
@@ -291,18 +305,35 @@ export class RotaryKilnPlant {
     // ── 3. branders (lucht uit het netwerk van de vorige stap) ──
     this.kbu.airKgs = Math.max(0, this.oKbuReg.m);
     this.sbu.airKgs = Math.max(0, this.oSbuReg.m);
-    const kbuGas = this.kbu.step(dt, this.kiln.Tg[0], this.nKiln.p, tA);
+    const kcaT0 = tA + this.fanHeat(this.fKca) + d.kcaPreheat * Math.min(1, this.kiln.walls[0].tFace / 600);
+    let kbuGas: GasIn;
+    let kbuQFire: number;
+    let kbuFuelKgs: number;
+    let burnerAirKgs = 0;
+    if (this.ext.burner) {
+      // extern frontbrander (Struga B-02001): neemt een deel van de primaire lucht door het branderregister
+      const o = this.ext.burner.step(dt, { tFront: this.kiln.Tg[0], tWall: this.kiln.walls[0].tFace, pKiln: this.nKiln.p, airKgs: Math.max(0, this.tv2304.m), airT: kcaT0 });
+      kbuGas = o.gas;
+      kbuQFire = o.qFire;
+      kbuFuelKgs = o.fuelKgs;
+      burnerAirKgs = o.airKgs;
+      void o.pilotAirKgs; // instrumentlucht waakvlam: zit in o.gas en dus in de massaproductie (niet uit het netwerk)
+    } else {
+      kbuGas = this.kbu.step(dt, this.kiln.Tg[0], this.nKiln.p, tA);
+      kbuQFire = this.kbu.qFire;
+      kbuFuelKgs = this.kbu.mainKgs + this.kbu.pilotKgs;
+    }
     const sbuGas = this.sbu.step(dt, this.dc2.T, this.nDc.p, tA);
     const ng = this.fuels.get(d.burners.fuelId);
-    const burnerKw = (this.kbu.mainKgs + this.kbu.pilotKgs + this.sbu.mainKgs + this.sbu.pilotKgs) * ng.lhv;
+    const burnerKw = (kbuFuelKgs + this.sbu.mainKgs + this.sbu.pilotKgs) * ng.lhv;
 
     // ── 4. kiln ──
     const airIn = (kgs: number, t: number): GasIn => {
       const n = airVec(airKgToKmolDry(Math.max(0, kgs)));
       return { n, h: hFlow(n, t) };
     };
-    const kcaT = tA + this.fanHeat(this.fKca) + d.kcaPreheat * Math.min(1, this.kiln.walls[0].tFace / 600);
-    kilnFront.push(airIn(this.tv2304.m, kcaT));
+    const kcaT = kcaT0;
+    kilnFront.push(airIn(Math.max(0, this.tv2304.m) - burnerAirKgs, kcaT));
     kilnFront.push(airIn(this.oSealIn.m, tA));
     kilnFront.push(airIn(this.oRam.m, tA));
     kilnFront.push(kbuGas);
@@ -350,7 +381,7 @@ export class RotaryKilnPlant {
     const fgrUp = fgrKmol(this.tv2312.m);
     dc2In.push({ n: fgrUp, h: hFlow(fgrUp, fgrT) });
     this.dc2.step(dc2In, dt, this.nDc.p);
-    hSens += hFlow(fgrUp, fgrT) + sbuGas.h - this.sbu.qFire + kbuGas.h - this.kbu.qFire;
+    hSens += hFlow(fgrUp, fgrT) + sbuGas.h - this.sbu.qFire + kbuGas.h - kbuQFire;
 
     // ── 7. SCC (effectieve zone) ──
     const sOut = Math.max(0, this.oDcScc.m);
@@ -402,7 +433,7 @@ export class RotaryKilnPlant {
     {
       // brander-enthalpie: kbuGas.h = lucht + sluitterm + vlamwarmte; de LHV van het gas zit al in burnerKw
       const ng2 = this.fuels.get(d.burners.fuelId);
-      const pyroB = (this.kbu.mainKgs + this.kbu.pilotKgs + this.sbu.mainKgs + this.sbu.pilotKgs) * ng2.vol * ng2.qPyro;
+      const pyroB = (kbuFuelKgs + this.sbu.mainKgs + this.sbu.pilotKgs) * ng2.vol * ng2.qPyro;
       this.audit.in += (this.thermalInput + hSens - pyroB) * dt;
       const ao2 = this.kiln.ashOut;
       const ashH = (ao2.ash * 0.95 + ao2.char * 1.1 + ao2.org * 1.7) * (ao2.T - 25) + ao2.qChem + ao2.water * (4.18 * (ao2.T - 25) - 2442);

@@ -1,28 +1,39 @@
-# Operator Training Simulator – Rotary kiln (procesmodel)
+# Operator Training Simulator – Rotary kiln Struga (B14.10980)
 
-Webgebaseerde OTS (TypeScript, Vite) voor een draaitrommeloven voor afvalverbranding, opgebouwd zoals
-[HDPE-OTS](https://github.com/av4181/HDPE-OTS): **procesmodel → DCS-laag (DeltaV Live-look) → scenario's/instructeur → HMI**.
-Deze versie (v0.1) bevat **alleen het procesmodel** plus een tijdelijke basisregeling om het model te testen. De HMI's en de
-DCS-laag (incl. een **apart BMS-scherm** voor KBU/SBU) volgen.
+Webgebaseerde OTS (TypeScript, Vite) voor de draaitrommeloven van Remondis Struga, opgebouwd zoals
+[HDPE-OTS](https://github.com/av4181/HDPE-OTS) en [thermal-oxidizer-ots](https://github.com/av4181/thermal-oxidizer-ots):
+**procesmodel → DCS-laag (DeltaV Live-look) → scenario's/instructeur → HMI**.
 
-Scope: **voedingssysteem** (RAM-feeder, vloeistoflansen, afvalgas), **rotary kiln**, **ontslakkingskamer + naverbrandingskamer (SCC)**
-en **asafvoer (natte ontslakker/WAC)**. Ketel en rookgasreiniging zijn een randvoorwaarde (weerstand + ID-fan, 200 °C).
+v0.2 bevat de eerste HMI's, opgebouwd volgens de P&ID's B14.10980-ENG-PRO-PD-0001 en -0002:
+
+| Display | Inhoud |
+|---|---|
+| **Rotary kiln** (home) | kiln H-02001 met temperatuurprofiel, steunbrander B-02001, druk/temperatuur 2oo3, PIC-02006 (ID-fan), F-02001 primaire lucht (FICAS-02001, SIC-02002, TCV-02001 FO), F-02002 afdichtingslucht, aandrijving + rotatie/scheefloop, noodstoppen S1/S2/S3-02001, kiln-uitlaat/ontslakkingskamer (PID 0004 als referentie) |
+| **Feed** | apron feeder C-01002, voedingschute C-01005 (kleppen-luchtsluis, LIAS/WIAS/TIAS, stoom), pusher + kiln-luik, vatenlader C-01001, bakkenliften C-01003/C-01004, hydraulische groep P-01001-A/B, equipment modules EM-01005/01001/01003/01004, automatische voeding (cycli/h, batchgewicht) |
+| **BMS** | SEQ-02001 volledig overgenomen van TO-101 (SEQ-101): stappenketen, purge, valve proving A–E, waakvlam/hoofdvlam-TFI, opwarmcurve, startvoorwaarden, trips met first-out |
+| **Trends** | temperaturen, lucht/brandstof, voeding |
+
+Enkel DCS/SPLC-signalen (vierkante bubbels op de P&ID) staan op de schermen; lokale meters zijn weggelaten.
+Zie **docs/HMI.md** voor de tagkeuze, de voorlopige tags en de open punten.
 
 ```
 npm install
-npm run dev       # modelmonitor in de browser (http://localhost:5174)
-npm test          # vitest (39 tests, ≈ 45 s)
-npm run demo      # normaal bedrijf + samenstellingswijziging tijdens bedrijf
-npm run tags      # genereert docs/TAGS.md (alle tags + malfuncties)
+npm run dev       # OTS in de browser (DeltaV Live-shell); modelmonitor: /monitor.html
+npm test          # vitest (43 tests, ≈ 40 s)
+npm run world     # kiln-wereld (model + DCS + BMS + voeding) 40 min warm bedrijf in de console
+npm run demo      # alleen procesmodel: normaal bedrijf + samenstellingswijziging
+npm run tags      # genereert docs/TAGS.md (interne model-tags + malfuncties)
 npm run typecheck
 ```
 
-## Modelmonitor (`npm run dev`)
+Bediening: **Hot plant** laadt de kiln in bedrijf (1000 °C, voeding in AUTO), **Cold plant** een koude kiln met SEQ-02001 in 010.
+Klik een object voor de faceplate; rol INSTRUCTOR (wachtwoord `instructor`) opent het instructeurspaneel (afvalaanvoer, vaten,
+bakken, noodstoppen, malfuncties per apparaat). Scenario's K1–K4 onder **Scenarios**.
 
-Een tijdelijke ingenieursweergave (`index.html` + `src/main.ts`), géén DCS-HMI. Je ziet het temperatuurprofiel van de kiln, een trend,
-de proceswaarden (via de tags) en de bediening van de basisregeling. Verder kun je malfuncties zetten en de samenstelling van elke
-brandstof aanpassen (elementair of per component, of "copy composition" uit een LHV). Kies eerst **Koude installatie** of
-**Normaal bedrijf** (3 h voorsimuleren, ≈ 10 s) en druk dan op **▶ Start**.
+## Modelmonitor (`/monitor.html`)
+
+De ingenieursweergave van v0.1 (temperatuurprofiel, tags, basisregeling, malfuncties, brandstofeditor) staat nu op `/monitor.html`.
+Ze draait op de Blue Paper-referentieconfiguratie (RAM-feeder, KBU/SBU) en niet op de Struga-koppeling.
 
 ## Brandstoffen met eigen samenstelling
 
@@ -62,14 +73,15 @@ waarschuwingen (normalisatie, HHV-afwijking, LHV < 0). Standaardbibliotheek:
 
 | Laag | Map | Inhoud |
 |---|---|---|
-| 1. Procesmodel | `src/model/` | thermo, brandstoffen, kiln, gaszones, branders, lansen, RAM, WAC, aandrijving, ventilatoren/gasnet, bekleding, instrumenten |
-| Installatie | `src/plant/` | `RotaryKilnPlant` (koppeling + tag-IO + malfuncties + KPI's), `design.ts` (ontwerpdata), `scenarios.ts` (koude/normale begintoestand) |
-| Tijdelijk | `src/plant/basicControl.ts` | stand-in regeling (PI-lussen, minimale burner-sequentie, RAM-cyclus) – **wordt vervangen** door de DCS-laag uit HDPE-OTS |
-| 2. DCS | (volgt) | DeltaV-blokken, SFC's (main sequence, RAM, KILN, KCA, SCA, FGR, WAC), BMS KBU/SBU met lektest/purge/ontsteking |
-| 3. Scenario's/HMI | (volgt) | procesbeelden, apart BMS-scherm, instructeur |
+| 1. Procesmodel | `src/model/` | thermo, brandstoffen, kiln, gaszones, lansen, WAC, aandrijving, ventilatoren/gasnet, bekleding, instrumenten, **`feed.ts` Struga-voeding** |
+| TO-101-model | `src/to/` | ongewijzigde kopie van het thermal-oxidizer-model (brander, gasventielen, sensoren, thermo) – gebruikt door B-02001 |
+| Installatie | `src/plant/` | `RotaryKilnPlant` (kiln + ontslakkingskamer + SCC, gasnetwerk), **`burnerSkid.ts` B-02001** (TO-brandstoftrein), `design.ts`, `basicControl.ts` |
+| 2. DCS | `src/dcs/` | DeltaV-modules uit TO: AI, PID, DC, EM, SEQ-02001 (BMS), alarmen, journal, historian |
+| Koppeling | `src/scenarios/kilnWorld.ts` | P&ID-tags, regelingen, vergrendelingen, equipment modules, warme/koude begintoestand |
+| 3. Scenario's | `src/scenarios/` | engine (TO), `library.ts` K1–K4, alarmhelp |
+| 4. HMI | `src/ui/` | DeltaV Live-shell (TO), `kilnDisplays.ts` (KILN, FEED), `bmsDisplay.ts`, trendgroepen |
 
-Regel (zoals HDPE-OTS): de DCS praat alleen via de **tag-IO** (`plant.read/write`): AI/DI lezen, AO/DO schrijven
-(233 tags, zie `docs/TAGS.md`). Interne modelvariabelen (`plant.kpi`) zijn voor instructeur en tests.
+De SCC, secundaire lucht, FGR, ontslakker en lansen draaien nog op de tijdelijke basisregeling (`basicControl.ts`) tot hun P&ID's er zijn.
 
 ## Theorie → code
 
@@ -122,4 +134,5 @@ verblijftijd ≈ 2,6 s; ≈ 35 000 Nm³/h rookgas; energiebalans sluit op ≈ 0,
 - `basicControl.ts` is géén DCS: geen OXI/REDU-omschakeling, geen purge/lektest-sequentie, geen alarmen. Volgende stap: DCS-laag
   uit HDPE-OTS porteren, SFC's uit FD part 0–3 en 10, BMS-scherm, daarna de procesbeelden.
 - Nog geen snapshots/IC-opslag (komt met de scenario-engine).
-- De repo `thermal-oxidizer-ots` was niet bereikbaar; de opbouw volgt HDPE-OTS, de verbrandingsrekening Combus.
+- Struga stookt de steunbranders op LFO; B-02001 gebruikt (zoals TO-101) aardgas tot P&ID 0005/0018 beschikbaar zijn.
+- De vulgraad van de kiln (≈ 1 % bij 2 t/h) ligt onder het ontwerpvenster 3–12 %: het bedmodel verdient kalibratie op Struga-data.

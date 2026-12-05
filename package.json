@@ -1,16 +1,17 @@
 {
   "name": "rotary-kiln-ots",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Operator Training Simulator rotary kiln incinerator – procesmodel (HTML + TypeScript)",
+  "description": "Operator Training Simulator rotary kiln Struga – procesmodel, DCS, BMS en HMI (HTML + TypeScript)",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "demo": "vite-node scripts/demo.ts",
-    "tags": "vite-node scripts/tags.ts"
+    "tags": "vite-node scripts/tags.ts",
+    "world": "vite-node scripts/kiln-world.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
