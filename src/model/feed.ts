@@ -159,6 +159,9 @@ export class StrugaFeed implements Malfunctional {
   grabKg = 1800;
   drumQueue: { id: string; kg: number }[] = [];
   drumKgDefault = 180;
+  /** afvalsoort (id in de brandstofbibliotheek) van de vaten en van de bakken medisch afval */
+  drumFuel = 'PKG';
+  binFuel = 'MED';
   // ── toestand ──
   hopper: Mix = new Map();
   top: Mix = new Map();
@@ -243,7 +246,7 @@ export class StrugaFeed implements Malfunctional {
     return this.cfg.avHatch * h + short;
   }
 
-  addDrum(id = 'PKG', kg = this.drumKgDefault): void { this.drumQueue.push({ id, kg }); }
+  addDrum(id = this.drumFuel, kg = this.drumKgDefault): void { this.drumQueue.push({ id, kg }); }
   addBin(k: 0 | 1, kg = 90): void { this.bins[k].queue.push(kg); }
 
   step(dt: number): void {
@@ -267,7 +270,7 @@ export class StrugaFeed implements Malfunctional {
     }
     if (this.sprayValve) this.hopperWater += 0.8 * dt;
     // ── bakkenliften ──
-    this.bins.forEach((b) => b.step(dt, hyd, (kg) => addMix(this.hopper, 'MED', kg)));
+    this.bins.forEach((b) => b.step(dt, hyd, (kg) => addMix(this.hopper, this.binFuel, kg)));
     // ── apron feeder → bovenkant chute ──
     const hk = this.hopperKg;
     if (this.apronRun && this.apron2Run && hk > 1) {

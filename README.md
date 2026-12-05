@@ -19,7 +19,7 @@ Zie **docs/HMI.md** voor de tagkeuze, de voorlopige tags en de open punten.
 ```
 npm install
 npm run dev       # OTS in de browser (DeltaV Live-shell); modelmonitor: /monitor.html
-npm test          # vitest (43 tests, ≈ 40 s)
+npm test          # vitest (44 tests, ≈ 40 s)
 npm run world     # kiln-wereld (model + DCS + BMS + voeding) 40 min warm bedrijf in de console
 npm run demo      # alleen procesmodel: normaal bedrijf + samenstellingswijziging
 npm run tags      # genereert docs/TAGS.md (interne model-tags + malfuncties)
@@ -27,7 +27,7 @@ npm run typecheck
 ```
 
 Bediening: **Hot plant** laadt de kiln in bedrijf (1000 °C, voeding in AUTO), **Cold plant** een koude kiln met SEQ-02001 in 010.
-Klik een object voor de faceplate; rol INSTRUCTOR (wachtwoord `instructor`) opent het instructeurspaneel (afvalaanvoer, vaten,
+Knop **Waste composition** (OTS-strook, FEED- en KILN-display): bunkermengsel, afvalsoort van vaten en bakken, en de samenstelling van elke brandstof bekijken en wijzigen (elementair, componenten of copy composition uit LHV), ook tijdens bedrijf. Klik een object voor de faceplate; rol INSTRUCTOR (wachtwoord `instructor`) opent het instructeurspaneel (afvalaanvoer, vaten,
 bakken, noodstoppen, malfuncties per apparaat). Scenario's K1–K4 onder **Scenarios**.
 
 ## Modelmonitor (`/monitor.html`)

@@ -205,3 +205,21 @@ table.comp td.num { text-align: right; font-family: Consolas, monospace; }
 .em-steps { font: 12px 'Consolas', monospace; min-height: 16px; color: #1d3f8a; }
 .bms-btn.on { outline: 2px solid #2e9e55; }
 .estop.small { width: 62px; height: 62px; font-size: 10px; }
+
+/* ── venster afvalsamenstelling ── */
+.fe { display: flex; flex-direction: column; gap: 10px; font-size: 12px; max-height: 70vh; overflow: auto; padding: 4px; }
+.fe-sec { border: 1px solid #b7c0cf; padding: 6px 8px; background: #f6f8fb; display: flex; flex-direction: column; gap: 5px; }
+.fe-h { font-weight: 700; font-size: 11px; letter-spacing: .3px; color: #2a3a5c; }
+.fe-sub, .fe-note { font-size: 11px; color: #556; }
+.fe-tab { border-collapse: collapse; }
+.fe-tab td, .fe-tab th { padding: 1px 6px; text-align: left; }
+.fe-tab.props td.fe-v { font-family: 'Consolas', monospace; }
+.fe-k { color: #445; min-width: 120px; display: inline-block; }
+.fe-num { width: 64px; font-size: 12px; }
+.fe-formula { width: 90px; font-size: 12px; font-family: 'Consolas', monospace; }
+.fe-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fe-grid { display: grid; grid-template-columns: repeat(3, auto); gap: 4px 12px; justify-content: start; }
+.fe-cell { display: flex; align-items: center; gap: 4px; }
+.fe-cell span { width: 34px; text-align: right; }
+.fe-sum { font-family: 'Consolas', monospace; }
+.fe-sum.bad, .fe-warn { color: #c00000; }

@@ -15,6 +15,7 @@ import { buildGuide } from './guidePanel';
 import { SCENARIOS } from '../scenarios/library';
 import { buildPhv } from './trend';
 import { buildTrendGroups } from './trendGroups';
+import { buildFuelEditor } from './fuelEditor';
 import { WindowManager } from './wm';
 
 
@@ -136,6 +137,11 @@ export class App {
     this.loadScenario();
   }
 
+  /** venster afvalsamenstelling (FuelLibrary + routering van het afval) */
+  openFuelEditor(start?: string): void {
+    this.wm.open({ key: 'fuels', title: 'Waste / fuel composition', view: buildFuelEditor(this, start), w: 620 });
+  }
+
   openScenarioPanel(): void {
     this.wm.open({ key: 'scenario', title: 'Training scenario', view: buildScenarioPanel(this), w: 520 });
   }
@@ -186,6 +192,7 @@ export class App {
       h('span', { class: 'ots-spacer' }),
       h('button', { class: 'ots-btn', title: 'Installatie koud en stil (SEQ-02001 in 010)', onclick: () => this.loadScenario('cold') }, 'Cold plant'),
       h('button', { class: 'ots-btn', title: 'Kiln in bedrijf op 1000 °C, voeding in automaat (± 3 s laden)', onclick: () => this.loadScenario('hot') }, 'Hot plant'),
+      h('button', { class: 'ots-btn', title: 'Afvalsamenstelling bekijken en wijzigen (bunkermengsel, vaten, bakken, brandstoffen)', onclick: () => this.openFuelEditor() }, 'Waste composition'),
       h('button', { class: 'ots-btn', onclick: () => this.openScenarioPanel() }, 'Scenarios'),
       this.instructorBtn, roleSel, speedSel, pauseBtn, this.clockEl);
 
@@ -402,7 +409,7 @@ export class App {
         h('div', { class: 'watch-head' }, 'Aanvoer afval (klant / veld)'),
         h('div', { class: 'kv' }, h('span', { class: 'k' }, 'Bunkerafval (kraan)'), blendSel),
         chk('Bunkerkraan houdt de trechter C-01002 gevuld', () => f.craneAuto, (v) => (f.craneAuto = v)),
-        h('div', { class: 'inst-row' }, btn('Vat aanleveren (C-01001, 180 kg PKG)', () => f.addDrum('PKG', 180)), btn('Zwaar vat (450 kg)', () => f.addDrum('PKG', 450))),
+        h('div', { class: 'inst-row' }, btn('Vat aanleveren (C-01001, 180 kg)', () => f.addDrum(f.drumFuel, 180)), btn('Zwaar vat (450 kg)', () => f.addDrum(f.drumFuel, 450))),
         h('div', { class: 'inst-row' }, btn('Bak medisch afval → C-01003', () => f.addBin(0, 90)), btn('Bak → C-01004', () => f.addBin(1, 90))),
         h('div', { class: 'watch-head' }, 'Noodstoppen / systeem'),
         chk('S1-02001 noodstop links', () => w.esd.s[0], (v) => (w.esd.s[0] = v)),

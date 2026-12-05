@@ -45,3 +45,17 @@ describe('Struga kiln world (DCS + BMS + feed)', () => {
     expect(w.plant.ai('PIA-01001').pv).toBeLessThan(100);
   });
 });
+
+describe('waste composition during operation', () => {
+  it('bunker blend and composition changes reach the kiln', () => {
+    const w = buildKilnWorld('hot');
+    w.feed.blend = { SW2: 1 };
+    w.feed.hopper.clear();
+    const lhvBefore = w.k.fuels.get('SW2').lhv;
+    w.k.fuels.setFromLHV('SW2', 9, 50, 10);
+    expect(w.k.fuels.get('SW2').lhv).toBeLessThan(lhvBefore);
+    for (let i = 0; i < 600; i++) w.plant.tick(1);
+    expect(w.feed.hopper.get('SW2') ?? 0).toBeGreaterThan(0);
+    expect(w.seq.tripped).toBe(false);
+  });
+});

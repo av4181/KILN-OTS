@@ -229,12 +229,13 @@ export const feedDisplay: DisplayDef = {
     vb(142, 'Pusher section', () => `${fmt(f.zoneKg, 0)} kg`, 'Batch in front of the pusher (model value)');
     vb(178, 'Hydraulic pressure', () => `${fmt(f.hydP, 0)} bar`);
     vb(214, 'Pushes', () => `${f.pushes}`, 'Number of completed pusher strokes');
+    vb(286, 'Bunker waste', () => Object.entries(f.blend).map(([id, x]) => `${id} ${fmt((100 * x) / (Object.values(f.blend).reduce((a2, b2) => a2 + b2, 0) || 1), 0)}%`).join(' '), 'Crane mix into the apron feeder hopper – click "Waste composition" to change');
     vb(250, 'Feed rate (20 min avg)', () => `${fmt(w.k.solidFeedAvg, 0)} kg/h`, 'Solid waste into the kiln, 20-minute average');
-    vb(286, 'Kiln TIA-02001', () => `${fmt(p.ai('TIA-02001').pv, 0)} °C`);
     vb(322, 'Feeding permissive', () => (w.io.out.wasteRelease ? 'RELEASED' : 'BLOCKED'), 'SEQ-02001 in RUN and kiln at temperature', () => !w.io.out.wasteRelease);
     stage.append(h('div', { class: 'zs-legend', style: 'left:1325px;top:366px;width:250px' },
       h('div', null, h('span', { class: 'zs-dot on' }), ' limit switch active'), h('div', null, h('span', { class: 'zs-dot' }), ' limit switch not active'),
       h('div', { class: 'dim' }, 'Provisional actuator tags (XV/XY-010xx, C-010xx, EM-010xx): P&ID 0001 shows only the limit switches.')));
+    stage.append(h('button', { class: 'ots-btn fe-open', style: 'position:absolute;left:1325px;top:430px;width:250px', onclick: () => app.openFuelEditor(Object.keys(f.blend)[0]) }, 'Waste composition …'));
     add(seqGem(app, 1325, 470, 250));
     svg.append(connector(app, 1325, 540, 120, '◄ KILN', 'KILN'), connector(app, 1455, 540, 120, 'BMS ►', 'BMS'));
 
@@ -337,6 +338,7 @@ export const kilnDisplay: DisplayDef = {
       line([210, 405, 330, 405], 'liq', true), text(215, 399, 'L-02002 pasty waste (0003)', 'glabel dim'),
       text(360, 285, 'B-02001', 'glabel b'),
     );
+    stage.append(h('button', { class: 'ots-btn', style: 'position:absolute;left:570px;top:72px', onclick: () => app.openFuelEditor(Object.keys(w.feed.blend)[0]) }, 'Waste composition …'));
     svg.append(connector(app, 395, 70, 160, '◄ FEED (PID 0001)', 'FEED'), line([475, 94, 475, 130, 385, 150], 'waste dashed', true));
     // linkerkolom
     add(pidGem(app, 'PIC-02006', 40, 60));
