@@ -1,93 +1,272 @@
 /**
- * Operatortrainingsscenario's rotary kiln Struga (laag 3) – eerste set voor de HMI's voeding en kiln.
- *   K1 – Koude opstart kiln: SEQ-02001 starten (spoelen, valve proving, waakvlam, hoofdvlam) tot het opwarmen loopt.
- *   K2 – Voeding in dienst nemen: hydrauliek, apron feeder, voedingscyclus in automaat.
- *   K3 – Brand in de voedingschute: stoom naar chute/pushersectie, voeding stoppen.
- *   K4 – Uitval hydraulische pomp P-01001-A: reservepomp starten, voeding hervatten.
+ * Operatortrainingsscenario's rotary kiln Struga (laag 3).
+ *   K1 – Koude opstart kiln: ID-fan/kilndruk, afdichtingslucht, aandrijving, SEQ-02001 (spoelen, valve proving, ontsteken, opwarmen).
+ *   K2 – Voeding vast afval in dienst nemen: hydrauliek, apron feeder, batch, één cyclus, automaat.
+ *   K3 – Brand in de voedingschute: alarm, voeding stoppen, stoom, herstel.
+ *   K4 – Uitval hydraulische pomp P-01001-A (zonder gids).
+ * K1–K3 hebben een opstartgids zoals TO-101: links per stap wat, waarom, let op en welke waarden te bewaken; rechts de volgorde,
+ * het opstartblad en de kernwaarden.
  */
-import type { ScenarioDef, World } from './engine';
+import type { GuideDef, GuideStep, ScenarioDef, World } from './engine';
 
 const dcSp = (t: World, tag: string): number => t.plant.dc(tag).sp;
 const dcPv = (t: World, tag: string): number | null => t.plant.dc(tag).pv;
+/** alarm bevestigd (ook als het intussen al gewist is: dan houdt `notes` bij dat het bevestigd werd) */
+const acked = (t: World, id: string): boolean => {
+  const a = t.plant.alarms.alarms.get(id);
+  return (!!a && a.acked && a.active) || t.notes[`ack:${id}`] === true;
+};
+/** volgt een alarm: onthoudt dat het (actief) bevestigd werd */
+const trackAck = (t: World, id: string): void => {
+  t.plant.onPost(() => {
+    const a = t.plant.alarms.alarms.get(id);
+    if (a && a.acked && a.active) t.notes[`ack:${id}`] = true;
+  });
+};
 
-export const SCENARIOS: ScenarioDef[] = [
-  {
-    id: 'K1-COLDSTART',
-    title: 'K1 · Koude opstart kiln (BMS SEQ-02001)',
-    level: 'opstart',
-    initial: 'cold',
-    briefing:
-      'De kiln H-02001 staat koud, de ID-fan draait (PIC-02006). Start de afdichtingsluchtventilator F-02002 en de kilnaandrijving, ' +
-      'controleer de startvoorwaarden van SEQ-02001 en start de brander B-02001. Volg spoelen en valve proving op het BMS-scherm.',
-    instructorNote:
-      'Geen storingen. Doel: F-02002 en kilnaandrijving vóór de brander, startvoorwaarden lezen, START geven, spoelen (5 volumewisselingen ' +
-      'kiln + ontslakkingskamer + SCC) en valve proving volgen tot de hoofdvlam stabiel is en het opwarmen (stap 080) loopt. Versnel de simulatie tijdens het spoelen.',
-    timeline: [],
-    actions: [
-      { id: 'seal', text: 'Start de afdichtingsluchtventilator M-02002 (F-02002)', hint: 'KILN-display, F-02002 rechts onder.', from: 0, until: 600, points: 10, check: (t) => dcPv(t, 'M-02002') === 1, why: 'Zonder afdichtingslucht oververhit de kilnafdichting aan de uitlaatzijde.' },
-      { id: 'drive', text: 'Start de kilnaandrijving (M-02003 of M-02004)', hint: 'Een draaiende kiln verdeelt de warmte over de bekleding.', from: 0, until: 900, points: 10, check: (t) => dcPv(t, 'M-02003') === 1 || dcPv(t, 'M-02004') === 1, why: 'Een stilstaande kiln die opgewarmd wordt, vervormt (doorbuiging van de mantel).' },
-      { id: 'start', text: 'Start SEQ-02001 (BMS-display)', hint: 'Alle startvoorwaarden moeten groen zijn.', from: 0, until: 1200, points: 20, check: (t) => t.seq.step >= 20 && !t.seq.tripped, why: 'De sequentie bewaakt het spoelen en de valve proving (EN 746-2).' },
-      { id: 'flame', text: 'Hoofdvlam stabiel, opwarmen loopt (stap 080)', hint: 'Spoelen duurt ± 11 min; versnel de simulatie.', from: 0, until: 3600, points: 30, check: (t) => t.seq.step >= 80 && !t.seq.tripped, why: 'Opwarmen volgens de opwarmcurve (60 °C/h) spaart de vuurvaste bekleding.' },
-    ],
-    penalties: [{ id: 'trip', text: 'Brandertrip tijdens de opstart', points: 20, check: (t) => t.seq.tripped }],
-    maxTime: 5400,
-    speedHint: 10,
+type StepText = Pick<GuideStep, 'phase' | 'doit'> & Partial<Pick<GuideStep, 'watch' | 'screen' | 'caution'>>;
+/** gids: één uitlegstap per verwachte actie (zelfde volgorde) */
+function guide(def: ScenarioDef, g: Omit<GuideDef, 'steps'>, texts: Record<string, StepText>): ScenarioDef {
+  const steps: GuideStep[] = def.actions.map((a) => {
+    const tx = texts[a.id];
+    if (!tx) throw new Error(`gids: geen uitleg voor actie ${a.id}`);
+    return { id: a.id, title: a.text, why: a.why, ...tx, check: a.check };
+  });
+  return { ...def, guide: { ...g, steps } };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════════ K1 koude opstart
+const K1: ScenarioDef = {
+  id: 'K1-COLDSTART',
+  title: 'K1 · Koude opstart kiln (BMS SEQ-02001)',
+  level: 'opstart',
+  initial: 'cold',
+  briefing:
+    'De kiln H-02001 staat koud en stil; de ID-fan (PID 0014) draait en PIC-02006 houdt de kilndruk. Breng de kiln op temperatuur: ' +
+    'afdichtingslucht en aandrijving in dienst, daarna de steunbrander B-02001 via SEQ-02001. De voeding blijft uit tot de kiln op temperatuur is.',
+  instructorNote:
+    'Geen storingen. Doel: correcte volgorde – kilndruk controleren, F-02002 en kilnaandrijving vóór de brander, startvoorwaarden lezen, ' +
+    'START, spoelen (5 × kiln + ontslakkingskamer + SCC ≈ 11 min) en valve proving volgen, waakvlam/hoofdvlam, opwarmen 60 °C/h. ' +
+    'Versnel de simulatie tijdens het spoelen (10×) en het opwarmen (50×).',
+  timeline: [],
+  actions: [
+    { id: 'press', text: 'Controleer de kilndruk: PIC-02006 in AUTO op −1 mbar', hint: 'KILN-display linksboven.', from: 0, until: 600, points: 10, check: (t) => t.plant.pid('PIC-02006').target === 'AUTO' && Math.abs(t.plant.pid('PIC-02006').pv + 1) < 0.8, why: 'Een kiln in onderdruk lekt geen rookgas naar buiten; de ID-fan moet draaien vóór er lucht of vuur in de kiln komt.' },
+    { id: 'seal', text: 'Start de afdichtingsluchtventilator M-02002 (F-02002)', hint: 'KILN-display rechtsonder.', from: 0, until: 900, points: 10, check: (t) => dcPv(t, 'M-02002') === 1, why: 'De afdichting aan de kiln-uitlaat wordt met lucht gekoeld; zonder koeling verbrandt ze zodra de kiln warm wordt.' },
+    { id: 'drive', text: 'Start de kilnaandrijving (M-02003 en M-02004), SIC-02003 ± 0,4 rpm', hint: 'Beide motoren: één motor breekt de kiln niet los.', from: 0, until: 1200, points: 10, check: (t) => dcPv(t, 'M-02003') === 1 && dcPv(t, 'M-02004') === 1 && t.k.drive.rpm > 0.1, why: 'Een stilstaande kiln die opwarmt, buigt door (bovenkant warmer dan onderkant): de mantel en de banden raken beschadigd.' },
+    { id: 'start', text: 'Start SEQ-02001 (BMS-display)', hint: 'Alle startvoorwaarden groen.', from: 0, until: 1800, points: 15, check: (t) => t.seq.step >= 20 && !t.seq.tripped, why: 'De sequentie voert spoelen, lektest en ontsteking automatisch en in de juiste volgorde uit (EN 746-2).' },
+    { id: 'purge', text: 'Voorspoelen en valve proving geslaagd', hint: 'Spoelbalk en PT-05004 op het BMS-scherm.', from: 0, until: 3000, points: 15, check: (t) => t.seq.step >= 50 && t.seq.vpsResult === 'PASSED', why: 'Vijf volumewisselingen verwijderen een eventuele brandbare atmosfeer; de lektest bewijst dat de blokkleppen dicht zijn.' },
+    { id: 'flame', text: 'Hoofdvlam stabiel en vrijgegeven aan de regeling (stap 080)', hint: 'Waakvlam- en hoofdvlam-TFI 10 s; beide scanners BE-05011A/B.', from: 0, until: 3600, points: 15, check: (t) => t.seq.step >= 80 && !t.seq.tripped, why: 'Onderbroken waakvlam: de hoofdvlam moet zelfstandig door beide scanners gezien worden.' },
+    { id: 'heat', text: 'Opwarmen loopt: kiln-uitlaat voorbij 400 °C (stap 085)', hint: 'TICS-04002 in CAS volgt de helling van 60 °C/h; versnel de simulatie.', from: 0, until: 32000, points: 20, check: (t) => t.seq.step >= 85 && !t.seq.tripped, why: 'De vuurvaste bekleding mag niet sneller opwarmen dan de opwarmcurve (scheuren door thermische spanning).' },
+  ],
+  penalties: [
+    { id: 'trip', text: 'Brandertrip tijdens de opstart', points: 30, check: (t) => t.seq.tripped },
+    { id: 'standing', text: 'Brander aan met stilstaande kiln', points: 15, check: (t) => t.seq.step >= 80 && t.k.drive.rpm < 0.05 },
+    { id: 'esd', text: 'Noodstop gebruikt', points: 20, check: (t) => t.esd.s.some(Boolean) },
+  ],
+  maxTime: 32400,
+  speedHint: 10,
+};
+
+const K1_GUIDE = guide(K1, {
+  title: 'KOUDE OPSTART KILN',
+  intro: 'SEQ-02001 doet het veiligheidswerk (spoelen, lektest, ontsteken, opwarmen). Jij bereidt de kiln voor (druk, afdichting, draaien), geeft START en volgt de opbouw. Links staat per stap wat je doet en waarom.',
+  phases: [
+    { id: 'A', title: 'A · Kiln voorbereiden', why: 'Vóór er lucht en vuur in de kiln komen: onderdruk (ID-fan), gekoelde afdichting en een draaiende trommel.' },
+    { id: 'B', title: 'B · Brander starten, spoelen en lektest', why: 'Een koude kiln kan brandbaar gas bevatten (lekkende klep, vorige trip). Vijf volumewisselingen lucht maken kiln, ontslakkingskamer en SCC veilig; de lektest bewijst dat de blokkleppen dicht zijn.' },
+    { id: 'C', title: 'C · Ontsteken', why: 'Eerst een kleine waakvlam met de ontsteker, dan de hoofdvlam op laagvuur. Elke vlam moet binnen de veiligheidstijd (TFI) door beide scanners gezien worden, anders trip.' },
+    { id: 'D', title: 'D · Opwarmen', why: 'De sequentie stuurt het setpoint van TICS-04002 als helling van 60 °C/h naar 400, 700 en 1000 °C. Pas op 950 °C geeft de BMS de afvalvoeding vrij.' },
+  ],
+  sheet: [
+    { label: 'Kilndruk', value: 'PIC-02006 −1 mbar, SH +2 mbar (2oo3)' },
+    { label: 'Kilntoerental', value: '0,4 rpm (SIC-02003)' },
+    { label: 'Spoeldebiet', value: '9000 Nm³/h, 5 volumes (± 1640 m³), ≥ 60 s' },
+    { label: 'Ontsteken', value: 'lucht 3000 Nm³/h, FV-05001 60 %' },
+    { label: 'Veiligheidstijd (TFI)', value: 'waakvlam 10 s, hoofdvlam 10 s' },
+    { label: 'Opwarmen', value: '400 / 700 / 1000 °C, 60 °C/h' },
+    { label: 'Voedingsvrijgave', value: 'TICS-04002 ≥ 950 °C, TIA-02001 ≥ 850 °C' },
+  ],
+  keyTags: ['SEQ-02001', 'PIC-02006', 'TICS-04002', 'TIA-02001', 'FICAS-02001', 'FIC-05001', 'SAL-02001'],
+}, {
+  press: { phase: 'A', screen: 'KILN', watch: ['PIC-02006', 'PICS-02001'],
+    doit: 'Open het KILN-display. PIC-02006 (linksboven) stuurt de ID-fan (PID 0014) en moet in AUTO staan met SP −1,0 mbar. Controleer dat PI-02001A/B/C rond −1 mbar staan.',
+    caution: 'Staat de kiln in overdruk, start dan niets: hete gassen en rook komen dan via de afdichtingen en het luik naar buiten.' },
+  seal: { phase: 'A', screen: 'KILN', watch: ['M-02002', 'PIA-02002', 'SIC-02001'],
+    doit: 'Start M-02002 (faceplate → START). SIC-02001 staat in MAN op 100 %. PIA-02002 moet stijgen.',
+    caution: 'Bij een uitgevallen F-02002 in bedrijf loopt de temperatuur van de afdichting langzaam op: niet negeren.' },
+  drive: { phase: 'A', screen: 'KILN', watch: ['SAL-02001', 'SIC-02003', 'M-02003'],
+    doit: 'Start M-02003 en M-02004. SIC-02003 staat in MAN op 40 % (0,4 rpm). SAL-02001 toont het toerental van de rotatiedetectie.',
+    caution: 'Eén motor heeft niet genoeg koppel om de kiln los te breken: start altijd beide. Draait de kiln niet (SAL-02001 LO), stop dan de motoren en zoek de oorzaak.' },
+  start: { phase: 'B', screen: 'BMS', watch: ['SEQ-02001', 'PT-05001', 'PT-05003'],
+    doit: 'Open het BMS-scherm. Controleer de startvoorwaarden rechtsboven: alle lampen groen (geen trip, brandstofkleppen dicht, ventielen open, geen vlam, voeding in rust, kilndruk niet hoog, instrumentlucht en gasdruk OK, geen noodstop). Druk START.',
+    caution: 'Weigert de sequentie de start, dan staat de reden onder de knoppen. Een rode voorwaarde los je op in het veld, niet met een bypass.' },
+  purge: { phase: 'B', screen: 'BMS', watch: ['FICAS-02001', 'PT-05004', 'SEQ-02001'],
+    doit: 'Niets bedienen: SEQ-02001 start F-02001 (020), zet de primaire lucht op 9000 Nm³/h (030) en spoelt (040). Volg de spoelbalk. Tegelijk test de valve proving XV-05001A/B via PT-05004 in de fasen A–E. Zet de simulatie op 10×.',
+    caution: 'Zakt de lucht onder 2000 Nm³/h (FSLL), dan trip. Mislukt de lektest, dan lekt een blokklep: trip.' },
+  flame: { phase: 'C', screen: 'BMS', watch: ['BE-05011A', 'BE-05011B', 'FIC-05001', 'FICAS-02001'],
+    doit: 'SEQ-02001 zet laagvuur (050), opent het waakvlamgas met de ontsteker XMR-05011 (060) en daarna het hoofdgas (070). Beide scannerbalken moeten boven de vlamdrempel komen. In 075 gaat de waakvlam uit.',
+    caution: 'Geen vlam binnen 10 s → trip en opnieuw spoelen. Niet blijven herstarten zonder oorzaak (ontsteker, gasdruk, scanner).' },
+  heat: { phase: 'D', screen: 'KILN', watch: ['TICS-04002', 'TIA-02001', 'FIC-05001', 'FICAS-02001', 'SEQ-02001'],
+    doit: 'TICS-04002 staat in CAS: de sequentie verhoogt het setpoint met 60 °C/h. Boven 50 % uitgang stuurt TICS-04002 brandstof (FIC-05001), FY-02001 volgt met de lucht. Zet de simulatie op 50× en volg de kleuring van de kiln.',
+    caution: 'Zet TICS-04002, FIC-05001 of FICAS-02001 tijdens het opwarmen niet uit CAS: de sequentie gaat dan in HOLD en de helling staat stil.' },
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════════ K2 voeding in dienst
+const K2: ScenarioDef = {
+  id: 'K2-FEED',
+  title: 'K2 · Voeding vast afval in dienst nemen',
+  level: 'basis',
+  initial: 'hot',
+  setup: (t) => {
+    // voeding stilleggen: lopende cyclus afmaken, luik dicht, pusher terug, dan hydrauliek en apron feeder uit
+    t.feedAuto.on = false;
+    for (let i = 0; i < 400 && (t.plant.em('EM-01005').state === 'Running' || !t.feed.hatchClosed || !t.feed.ramRetracted); i++) t.plant.tick(1);
+    for (const tag of ['M-01001-A', 'M-01001-B', 'M-01001', 'M-01002']) t.plant.dc(tag).sp = 0;
+    t.notes.pushes0 = t.feed.pushes;
   },
-  {
-    id: 'K2-FEED',
-    title: 'K2 · Voeding vast afval in dienst nemen',
-    level: 'basis',
-    initial: 'hot',
-    setup: (t) => {
-      t.feedAuto.on = false;
-      for (const tag of ['M-01001-A', 'M-01001', 'M-01002']) { const d = t.plant.dc(tag); d.sp = 0; }
-    },
-    briefing:
-      'De kiln staat op temperatuur (SEQ-02001 in RUN) maar de afvalvoeding staat stil. Neem de voeding in dienst: hydraulische groep, ' +
-      'apron feeder C-01002 en de automatische voedingscyclus EM-01005 (± 20 cycli per uur).',
-    instructorNote:
-      'Volgorde: hydraulische pomp (anders bewegen kleppen/pusher/luik niet), apron feeder (M-01001 + M-01002) tot het batchgewicht, ' +
-      'daarna EM-01005 in AUTO. Let op de kilntemperatuur: zonder voeding vuurt de brander hoog.',
-    timeline: [],
-    actions: [
-      { id: 'hyd', text: 'Start een hydraulische pomp (M-01001-A of -B)', hint: 'FEED-display, hydraulische groep.', from: 0, until: 300, points: 20, check: (t) => dcPv(t, 'M-01001-A') === 1 || dcPv(t, 'M-01001-B') === 1, why: 'Alle kleppen, de pusher en het kiln-luik zijn hydraulisch.' },
-      { id: 'apron', text: 'Start de apron feeder (M-01001 en M-01002)', hint: 'De apron feeder vult de chute tot het batchgewicht (WIAS-01001).', from: 0, until: 600, points: 20, check: (t) => dcSp(t, 'M-01001') === 1 && dcSp(t, 'M-01002') === 1, why: 'Zonder batch in de chute heeft een voedingscyclus geen zin.' },
-      { id: 'auto', text: 'Zet de voedingscyclus EM-01005 in AUTO', hint: 'FEED-display, paneel EM-01005.', from: 0, until: 900, points: 30, check: (t) => t.feedAuto.on, why: 'De cyclus houdt de luchtsluis (kleppen) en de vergrendelingen luik/pusher/schuifdeur in acht.' },
-    ],
-    penalties: [],
-    maxTime: 1800,
-  },
-  {
-    id: 'K3-CHUTEFIRE',
-    title: 'K3 · Brand in de voedingschute C-01005',
-    level: 'gevorderd',
-    initial: 'hot',
-    briefing: 'Normaal bedrijf, voeding in automaat. Bewaak de voeding.',
-    instructorNote:
-      'Na 60 s ontstaat brand in de chute (afval tussen de kleppen). TIAS-01001 loopt op: AH 80 °C, SHH 120 °C (SPLC stopt de apron feeder). ' +
-      'Verwacht: stoom naar de chute (XV-01042) en de pushersectie (XV-01043) openen, automatische voeding stoppen; na het doven de stoom sluiten.',
-    timeline: [{ at: 60, label: 'Brand in de voedingschute', apply: (t) => t.feed.setMalfunction('chuteFire', 1) }],
-    actions: [
-      { id: 'steam', text: 'Open de stoom naar de chute XV-01042', hint: 'TIAS-01001 stijgt.', from: 60, until: 600, points: 30, check: (t) => dcSp(t, 'XV-01042') === 1, why: 'Stoom verdringt de zuurstof en dooft de brand (PD: stoom voor brandbestrijding).' },
-      { id: 'steam2', text: 'Open de stoom naar de pushersectie XV-01043', hint: '', from: 60, until: 900, points: 20, check: (t) => dcSp(t, 'XV-01043') === 1, why: 'De brand kan zich naar de pusherkamer verplaatsen.' },
-      { id: 'stopfeed', text: 'Stop de automatische voeding (EM-01005 AUTO uit)', hint: '', from: 60, until: 900, points: 20, check: (t) => !t.feedAuto.on, why: 'Geen nieuwe lading op een brandende chute.' },
-    ],
-    penalties: [],
-    maxTime: 1800,
-  },
-  {
-    id: 'K4-HYDPUMP',
-    title: 'K4 · Uitval hydraulische pomp P-01001-A',
-    level: 'basis',
-    initial: 'hot',
-    briefing: 'Normaal bedrijf, voeding in automaat.',
-    instructorNote: 'Na 60 s valt pomp A uit: de druk zakt (PIA-01001 AL), de voedingscyclus valt in Failed. Verwacht: pomp B starten, cyclus herstarten / AUTO terug aan.',
-    timeline: [{ at: 60, label: 'Hydraulische pomp P-01001-A defect', apply: (t) => t.feed.setMalfunction('pumpAFail', 1) }],
-    actions: [
-      { id: 'pumpb', text: 'Start de reservepomp M-01001-B', hint: 'PIA-01001 laag.', from: 60, until: 400, points: 40, check: (t) => dcPv(t, 'M-01001-B') === 1, why: 'Zonder hydraulische druk kan het kiln-luik niet sluiten (luchtinlaat in de kiln!).' },
-      { id: 'resume', text: 'Voeding terug in automaat', hint: 'Herstart EM-01005 of zet AUTO aan.', from: 60, until: 900, points: 30, check: (t) => t.feedAuto.on && t.plant.em('EM-01005').state !== 'Failed', why: 'De kiln heeft afval nodig om op temperatuur te blijven zonder brandstof.' },
-    ],
-    penalties: [],
-    maxTime: 1800,
-  },
-];
+  briefing:
+    'De kiln staat op temperatuur (SEQ-02001 in RUN), maar de afvalvoeding staat stil: de hydraulische groep en de apron feeder zijn uit. ' +
+    'Neem de voeding in dienst: hydrauliek, apron feeder, een eerste batch met één cyclus, daarna de automatische voeding (± 20 cycli/h).',
+  instructorNote:
+    'Volgorde: vrijgave controleren, hydraulische pomp (anders bewegen kleppen/pusher/luik niet), apron feeder (M-01001 + M-01002) tot het ' +
+    'batchgewicht, één cyclus EM-01005 en de reactie van de kiln volgen (druk-/temperatuurpiek), dan AUTO. Zonder voeding vuurt de brander hoog.',
+  timeline: [],
+  actions: [
+    { id: 'perm', text: 'Controleer de voedingsvrijgave (SEQ-02001 RUN, kiln op temperatuur)', hint: 'FEED-display, Feed status: Feeding permissive.', from: 0, until: 600, points: 5, check: (t) => t.io.out.wasteRelease && t.seq.step === 95, why: 'Afval mag enkel in een kiln die heet genoeg is voor volledige verbranding.' },
+    { id: 'hyd', text: 'Start een hydraulische pomp (M-01001-A of -B)', hint: 'FEED-display, hydraulische groep.', from: 0, until: 900, points: 15, check: (t) => dcPv(t, 'M-01001-A') === 1 || dcPv(t, 'M-01001-B') === 1, why: 'Kleppen, pusher, kiln-luik en schuifdeur zijn hydraulisch.' },
+    { id: 'press', text: 'Hydraulische druk opgebouwd (PIA-01001 > 120 bar)', hint: '', from: 0, until: 1000, points: 5, check: (t) => t.plant.ai('PIA-01001').pv > 120, why: 'Onder 100 bar bewegen de cilinders te traag of niet: een cyclus valt in Failed.' },
+    { id: 'apron', text: 'Start de apron feeder (M-01002 en M-01001)', hint: 'SIC-01001 in MAN op 50 %.', from: 0, until: 1200, points: 15, check: (t) => dcSp(t, 'M-01001') === 1 && dcSp(t, 'M-01002') === 1, why: 'De apron feeder brengt het afval uit de trechter naar de chute.' },
+    { id: 'batch', text: 'Eerste batch in de chute (WIAS-01001 ≥ batchgewicht)', hint: 'De apron feeder stopt zelf op het batchgewicht (150 kg).', from: 0, until: 1500, points: 10, check: (t) => t.plant.ai('WIAS-01001').pv >= 0.9 * t.feedAuto.batchKg, why: 'Een vaste batch geeft een voorspelbare warmtelast per push.' },
+    { id: 'single', text: 'Voer één voedingscyclus uit (EM-01005 "Single cycle")', hint: 'Volg de stappen in het EM-01005-paneel.', from: 0, until: 2100, points: 20, check: (t) => t.feed.pushes > (t.notes.pushes0 as number), why: 'Eén cyclus onder toezicht: je ziet de luchtsluis, het luik, de push en de reactie van de kiln (druk, temperatuur, O2).' },
+    { id: 'auto', text: 'Zet de voedingscyclus in AUTO (± 20 cycli/h)', hint: 'Knop AUTO in het EM-01005-paneel.', from: 0, until: 2700, points: 15, check: (t) => t.feedAuto.on, why: 'In automaat herhaalt de cyclus zich met de vergrendelingen luik/pusher/schuifdeur.' },
+    { id: 'stable', text: 'Stabiel bedrijf: voeding > 1500 kg/h, TICS-04002 950–1060 °C, brander teruggeregeld', hint: '20-minutengemiddelde in Feed status.', from: 1500, until: 4800, points: 15, check: (t) => t.k.solidFeedAvg > 1500 && Math.abs(t.plant.pid('TICS-04002').pv - 1000) < 60 && t.plant.ai('FT-05001').pv < 200, why: 'Doel: het afval levert de warmte, de steunbrander loopt terug naar minimum.' },
+  ],
+  penalties: [
+    { id: 'trip', text: 'Brandertrip', points: 30, check: (t) => t.seq.tripped },
+    { id: 'phh', text: 'Kilndruk hoog (PICS-02001 HI)', points: 10, check: (t) => t.plant.ai('PICS-02001').pv > 0 },
+  ],
+  maxTime: 4800,
+  speedHint: 5,
+};
+
+const K2_GUIDE = guide(K2, {
+  title: 'VOEDING IN DIENST',
+  intro: 'De kiln is heet, de brander houdt hem op temperatuur. Jij brengt de voeding in dienst: eerst de hulpsystemen, dan één cyclus onder toezicht, dan de automaat.',
+  phases: [
+    { id: 'A', title: 'A · Vrijgave en hydrauliek', why: 'Zonder vrijgave van de BMS opent het kiln-luik niet; zonder hydraulische druk beweegt geen enkele klep of cilinder.' },
+    { id: 'B', title: 'B · Batch klaarzetten', why: 'De apron feeder vult de chute boven de bovenste kleppen tot het batchgewicht. LIAS-01001 / WIAS-01001 SHH stoppen de apron feeder.' },
+    { id: 'C', title: 'C · Eerste cyclus', why: 'Luchtsluis: bovenste kleppen open → dicht, onderste kleppen open → dicht; dan luik open, pusher vooruit, terug naar de tussenstand, luik dicht, pusher terug. De kleppen zijn nooit samen open, zodat er geen valse lucht in de kiln komt.' },
+    { id: 'D', title: 'D · Automaat', why: 'Met ± 20 cycli/h en 150 kg per batch gaat er ± 3 t/h afval naar de kiln. De brander loopt terug naarmate het afval de warmte levert.' },
+  ],
+  sheet: [
+    { label: 'Hydraulische druk', value: '160 bar, AL 100 bar' },
+    { label: 'Batch', value: '150 kg (WIAS-01001), SHH 2000 kg' },
+    { label: 'Chuteniveau', value: 'LIAS-01001 AH 80 %, SHH 90 %' },
+    { label: 'Cyclus', value: '± 20 /h, ± 2 min per cyclus' },
+    { label: 'Kiln', value: 'TICS-04002 1000 °C, PIC-02006 −1 mbar' },
+  ],
+  keyTags: ['WIAS-01001', 'LIAS-01001', 'PIA-01001', 'EM-01005', 'TICS-04002', 'PICS-02001', 'FT-05001'],
+}, {
+  perm: { phase: 'A', screen: 'FEED', watch: ['SEQ-02001', 'TICS-04002', 'TIA-02001'],
+    doit: 'Open het FEED-display. In Feed status moet "Feeding permissive" op RELEASED staan: SEQ-02001 in 095, kiln-uitlaat ≥ 950 °C en kiln ≥ 850 °C.',
+    caution: 'Staat de vrijgave op BLOCKED, dan blijft de cyclus wachten vóór het luik opengaat.' },
+  hyd: { phase: 'A', screen: 'FEED', watch: ['M-01001-A', 'PIA-01001', 'TIAS-01003'],
+    doit: 'Start M-01001-A in de hydraulische groep (linksonder). M-01001-B is de reservepomp.' },
+  press: { phase: 'A', screen: 'FEED', watch: ['PIA-01001', 'TIAS-01003'],
+    doit: 'Wacht tot PIA-01001 boven 120 bar staat (± 160 bar in rust). Bij bewegende cilinders zakt de druk even.' },
+  apron: { phase: 'B', screen: 'FEED', watch: ['M-01001', 'M-01002', 'SIC-01001', 'WIAS-01001'],
+    doit: 'Start M-01002 en M-01001. SIC-01001 staat in MAN op 50 % (± 3 t/h). De transportband loopt (groene streep) en WIAS-01001 stijgt.',
+    caution: 'Stijgt LIAS-01001 naar 90 %, dan stopt de apron feeder (interlock). Bij een brand in de chute (TIAS-01001 SHH) ook.' },
+  batch: { phase: 'B', screen: 'FEED', watch: ['WIAS-01001', 'LIAS-01001'],
+    doit: 'De apron feeder stopt zelf zodra WIAS-01001 het batchgewicht bereikt (instelbaar in het EM-01005-paneel).' },
+  single: { phase: 'C', screen: 'FEED', watch: ['EM-01005', 'PICS-02001', 'TIA-02001', 'AIAS-08004'],
+    doit: 'Klik "Single cycle". Volg de stappen in het paneel en de lampjes ZSO/ZC bij de kleppen, het luik en de pusher. Kijk na de push op het KILN-display: korte drukpiek, temperatuur en O2 veranderen.',
+    caution: 'Faalt een stap (Failed), lees dan de tekst in het paneel: meestal hydraulische druk of een vergrendeling (schuifdeur niet dicht, geen vrijgave).' },
+  auto: { phase: 'D', screen: 'FEED', watch: ['EM-01005', 'WIAS-01001'],
+    doit: 'Klik AUTO (wordt groen "AUTO ON"). Het paneel toont wanneer de volgende cyclus start. Laat cycli/h op 20.' },
+  stable: { phase: 'D', screen: 'KILN', watch: ['TICS-04002', 'FIC-05001', 'FICAS-02001', 'AIAS-08004'],
+    doit: 'Volg op het KILN-display: TICS-04002 zakt onder 50 % uitgang (brander naar minimum, extra lucht), FY-02001 verhoogt de primaire lucht. Na ± 20 min staat de voeding boven 1500 kg/h. Zet de simulatie op 5×.' },
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════════ K3 brand in de chute
+const K3: ScenarioDef = {
+  id: 'K3-CHUTEFIRE',
+  title: 'K3 · Brand in de voedingschute C-01005',
+  level: 'gevorderd',
+  initial: 'hot',
+  setup: (t) => trackAck(t, 'TIAS-01001/HI_ALM'),
+  briefing: 'Normaal bedrijf, voeding in automaat. Bewaak de voeding en reageer op afwijkingen in de chute.',
+  instructorNote:
+    'Na 60 s ontstaat brand in de chute (afval tussen de kleppen). TIAS-01001 loopt op: AH 80 °C, SHH 120 °C (SPLC stopt de apron feeder). ' +
+    'Verwacht: alarm bevestigen, automatische voeding stoppen, stoom naar de chute (XV-01042) en de pushersectie (XV-01043). Na 15 min is ' +
+    'de brandhaard weg (instructeur); als TIAS-01001 < 60 °C: stoom dicht en voeding hervatten.',
+  timeline: [
+    { at: 60, label: 'Brand in de voedingschute', apply: (t) => t.feed.setMalfunction('chuteFire', 1) },
+    { at: 900, label: 'Brandhaard gedoofd / verwijderd (instructeur)', apply: (t) => t.feed.setMalfunction('chuteFire', 0) },
+  ],
+  actions: [
+    { id: 'ack', text: 'Bevestig het alarm TIAS-01001 HI (chutetemperatuur)', hint: 'Alarmbanner of FEED-display.', from: 60, until: 600, points: 10, check: (t) => acked(t, 'TIAS-01001/HI_ALM'), why: 'Een stijgende chutetemperatuur met de luik dicht wijst op smeulend afval in de chute.' },
+    { id: 'stopfeed', text: 'Stop de automatische voeding (EM-01005 AUTO uit)', hint: 'EM-01005-paneel.', from: 60, until: 900, points: 20, check: (t) => !t.feedAuto.on, why: 'Geen nieuwe lading op een brandende chute en het luik niet openen naar een brandende kamer.' },
+    { id: 'steam', text: 'Open de stoom naar de chute XV-01042', hint: 'FEED-display, rechts van de chute.', from: 60, until: 900, points: 25, check: (t) => dcSp(t, 'XV-01042') === 1, why: 'Stoom verdringt de zuurstof en dooft de brand (PD: stoom in de chute voor brandbestrijding).' },
+    { id: 'steam2', text: 'Open de stoom naar de pushersectie XV-01043', hint: '', from: 60, until: 1200, points: 15, check: (t) => dcSp(t, 'XV-01043') === 1, why: 'Brandend afval kan in de pushersectie liggen.' },
+    { id: 'cool', text: 'Chutetemperatuur terug normaal (TIAS-01001 < 60 °C)', hint: 'Stoom aan laten tot de temperatuur gezakt is.', from: 900, until: 2400, points: 10, check: (t) => t.plant.ai('TIAS-01001').pv < 60 && t.feed.fire < 0.05, why: 'Stoom te vroeg dicht → de brand kan opnieuw opflakkeren.' },
+    { id: 'closesteam', text: 'Sluit de stoom (XV-01042 en XV-01043)', hint: '', from: 900, until: 2700, points: 10, check: (t) => dcSp(t, 'XV-01042') === 0 && dcSp(t, 'XV-01043') === 0 && t.plant.ai('TIAS-01001').pv < 60, why: 'Stoom bevochtigt het afval en kost warmte in de kiln.' },
+    { id: 'resume', text: 'Hervat de voeding (apron feeder in dienst, EM-01005 AUTO)', hint: 'M-01001 kan door de SHH-interlock gestopt zijn: herstart.', from: 900, until: 3000, points: 10, check: (t) => t.feedAuto.on && dcPv(t, 'M-01001') === 1 && t.plant.ai('TIAS-01001').pv < 60, why: 'De kiln heeft afval nodig om zonder brandstof op temperatuur te blijven.' },
+  ],
+  penalties: [
+    { id: 'trip', text: 'Brandertrip', points: 30, check: (t) => t.seq.tripped },
+    { id: 'tshh', text: 'Chutetemperatuur hoog-hoog (SPLC) bereikt', points: 10, check: (t) => t.plant.ai('TIAS-01001').pv > 120 },
+  ],
+  maxTime: 3600,
+};
+
+const K3_GUIDE = guide(K3, {
+  title: 'BRAND IN DE CHUTE', strict: false,
+  intro: 'Normaal bedrijf. Bewaak de chutetemperatuur TIAS-01001 en reageer zodra ze stijgt. De uitleg links volgt de verwachte reacties.',
+  phases: [
+    { id: 'A', title: 'A · Herkennen en voeding stoppen', why: 'Smeulend afval in de chute (tussen de kleppen of in de pushersectie) warmt de chute op terwijl het luik dicht is. Eerst geen nieuwe lading meer.' },
+    { id: 'B', title: 'B · Blussen met stoom', why: 'LP-stoom naar de chute en de pushersectie verdringt de lucht. XV-01042/43 zijn FC: bij uitval van de instrumentlucht gaan ze dicht.' },
+    { id: 'C', title: 'C · Herstel', why: 'Pas als de temperatuur normaal is: stoom dicht en de voeding hervatten.' },
+  ],
+  sheet: [
+    { label: 'TIAS-01001', value: 'normaal 40–55 °C, AH 80 °C, SHH 120 °C (SPLC)' },
+    { label: 'SHH-actie', value: 'apron feeder M-01001 stopt (interlock)' },
+    { label: 'Stoom', value: 'XV-01042 chute, XV-01043 pushersectie' },
+    { label: 'Hervatten', value: 'TIAS-01001 < 60 °C' },
+  ],
+  keyTags: ['TIAS-01001', 'TIAS-01001A', 'TIAS-01001B', 'EM-01005', 'WIAS-01001', 'TIA-02001'],
+}, {
+  ack: { phase: 'A', screen: 'FEED', watch: ['TIAS-01001', 'TIAS-01001A', 'TIAS-01001B'],
+    doit: 'TIAS-01001 HI (80 °C): bevestig het alarm. Kijk op het FEED-display: beide sensoren A en B stijgen samen → echte temperatuurstijging, geen sensorfout.' },
+  stopfeed: { phase: 'A', screen: 'FEED', watch: ['EM-01005', 'WIAS-01001'],
+    doit: 'Zet AUTO uit in het EM-01005-paneel. Een lopende cyclus mag je laten uitlopen tot het luik dicht is.',
+    caution: 'Open het kiln-luik niet om de brandende lading "snel in de kiln te duwen": de chute staat dan open naar de kiln en de brand krijgt lucht.' },
+  steam: { phase: 'B', screen: 'FEED', watch: ['TIAS-01001', 'XV-01042'],
+    doit: 'Open XV-01042 (faceplate → OPEN). Volg TIAS-01001: de stijging stopt en de temperatuur daalt.' },
+  steam2: { phase: 'B', screen: 'FEED', watch: ['TIAS-01001', 'XV-01043'],
+    doit: 'Open ook XV-01043 naar de pushersectie.' },
+  cool: { phase: 'C', screen: 'FEED', watch: ['TIAS-01001'],
+    doit: 'Laat de stoom aan tot TIAS-01001 onder 60 °C is. Bij SHH (120 °C) is de apron feeder door de SPLC gestopt.' },
+  closesteam: { phase: 'C', screen: 'FEED', watch: ['TIAS-01001', 'XV-01042', 'XV-01043'],
+    doit: 'Sluit XV-01042 en XV-01043. Blijf TIAS-01001 even volgen: stijgt ze opnieuw, dan stoom terug open.' },
+  resume: { phase: 'C', screen: 'FEED', watch: ['M-01001', 'WIAS-01001', 'EM-01005'],
+    doit: 'Start M-01001 opnieuw als hij door de interlock gestopt is (reset first-out op de faceplate als dat gevraagd wordt) en zet EM-01005 terug op AUTO.' },
+});
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════════ K4 (zonder gids)
+const K4: ScenarioDef = {
+  id: 'K4-HYDPUMP',
+  title: 'K4 · Uitval hydraulische pomp P-01001-A',
+  level: 'basis',
+  initial: 'hot',
+  briefing: 'Normaal bedrijf, voeding in automaat.',
+  instructorNote: 'Na 60 s valt pomp A uit: de druk zakt (PIA-01001 AL), de voedingscyclus valt in Failed. Verwacht: pomp B starten, cyclus herstarten / AUTO terug aan.',
+  timeline: [{ at: 60, label: 'Hydraulische pomp P-01001-A defect', apply: (t) => t.feed.setMalfunction('pumpAFail', 1) }],
+  actions: [
+    { id: 'pumpb', text: 'Start de reservepomp M-01001-B', hint: 'PIA-01001 laag.', from: 60, until: 400, points: 40, check: (t) => dcPv(t, 'M-01001-B') === 1, why: 'Zonder hydraulische druk kan het kiln-luik niet sluiten (luchtinlaat in de kiln!).' },
+    { id: 'resume', text: 'Voeding terug in automaat', hint: 'Herstart EM-01005 of zet AUTO aan.', from: 60, until: 900, points: 30, check: (t) => t.feedAuto.on && t.plant.em('EM-01005').state !== 'Failed', why: 'De kiln heeft afval nodig om op temperatuur te blijven zonder brandstof.' },
+  ],
+  penalties: [],
+  maxTime: 1800,
+};
+
+export const SCENARIOS: ScenarioDef[] = [K1_GUIDE, K2_GUIDE, K3_GUIDE, K4];
