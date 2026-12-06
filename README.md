@@ -116,7 +116,8 @@ De SCC, secundaire lucht, FGR, ontslakker en lansen draaien nog op de tijdelijke
 | Verblijftijd vaste stof | OPLEIDING p. 38 (Brunner) | `kiln.ts` | τ = 1,77·√β·Z·L/(S·N·D); vullingsgraad R = 100·F·T/V |
 | Devolatilisatie | Lombardi et al. 2013, tabel 2 | `kiln.ts` | Arrhenius per brandstof aan het bedoppervlak, begrensd door de warmtestroom naar het pyrolysefront |
 | Charverbranding | – | `kiln.ts` | C + ½O2 → CO, kinetiek in serie met O2-stofoverdracht naar het tuimelende bed |
-| Warmteoverdracht kiln | Lombardi (straling gas/wand/vaste stof) | `kiln.ts` | grijs-gasstraling, regeneratief contact onder het bed, axiale straling in de trommel, interne recirculatie (wervel, braindump) |
+| Warmteoverdracht kiln | Lombardi (straling gas/wand/vaste stof) | `kiln.ts` | gasstraling (zie Straling), regeneratief contact onder het bed, axiale straling in de trommel, interne recirculatie (wervel, braindump) |
+| Straling | Seghers-VBA (TRADEBE EFW-sheet): FDBR-Handbuch, VDI-Wärmeatlas, Incropera | `radiation.ts` | `epsgas`/`absgas` (CO2/H2O), `vlem` (lichtgevende vlam), `epsstof` (stof), `emslak`/`emalo`/`emsic` (wanden); q = σ·(ε_w+1)/2·(ε_g·Tg⁴ − α_g·Tw⁴); getoetst tegen de VBA zelf (`tests/radiation.vba.json`) |
 | Bekleding + mantel | Braindump (tabel radiation losses) | `wall.ts` | meerlaagse 1D-geleiding (impliciet), mantelverlies uit de tabel (horizontale cilinder / verticaal) |
 | Naverbranding | Braindump SCC, PD §4 | `zone.ts` | DC onder (kiln-gas, SCA, FGR onder), DC boven (SBU, FGR boven, lansen), SCC-effectieve zone; verblijftijd ≥ 2 s |
 | Steunbranders | FD 2181-439-CL-02.10 | `burner.ts` | gastrein met drukken PT-x003/5/7 (lektest), piloot + ontsteking, vlamstabiliteit (λ), zelfontbranding > 750 °C, vlamscanner |

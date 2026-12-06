@@ -21,7 +21,6 @@ import {
   SIGMA,
   addTo,
   chemFlow,
-  gasEmissivity,
   hFlow,
   hs,
   o2Demand,
@@ -33,6 +32,7 @@ import {
   type Vec,
 } from '../thermo/thermo';
 import type { GasIn } from '../gas/zone';
+import { NO_DUST, absorptivity, beamCylinder, emissivity, gasToSurface, surfaceEmissivity, P_ATM_BAR, type DustCfg, type GasRad, type Surface } from '../thermo/radiation';
 
 export interface KilnCfg {
   D: number; // m binnendiameter (binnen de bekleding)
@@ -45,8 +45,13 @@ export interface KilnCfg {
   layers: Layer[];
   bulkOrg: number; // kg/m³ stortgewicht organisch deel + water
   bulkAsh: number; // kg/m³
-  epsWall: number;
-  epsBed: number;
+  /** stralend oppervlak van de bekleding en van het bed (radiation.ts: 'slag' = FDBR slakken/stofaanslag, 'alumina', 'sic' of een getal) */
+  wallSurface: Surface;
+  bedSurface: Surface;
+  /** stof in het kilngas (OTS-aanname) */
+  dust: DustCfg;
+  /** volumetrische warmteontwikkeling in de gasfase [kW/m³] waarbij een cel helemaal "vlam" is (lichtgevend, FDBR vlem) */
+  flameRef: number;
   hConv: number; // kW/m²/K
   hContact: number; // kW/m²/K bedekte wand → bed (regeneratief, bij rotatie)
   mix: number; // mengefficiëntie gasfase in de kiln
@@ -76,8 +81,10 @@ export const KILN_DEFAULT: KilnCfg = {
   layers: [DENSE_REFRACTORY(0.25, 3), INSULATING(0.05), STEEL(0.03)],
   bulkOrg: 450,
   bulkAsh: 900,
-  epsWall: 0.85,
-  epsBed: 0.9,
+  wallSurface: 'slag',
+  bedSurface: 'slag',
+  dust: { ...NO_DUST, loadNm3: 0.005 },
+  flameRef: 300,
   hConv: 0.015,
   hContact: 0.04,
   mix: 0.95,
@@ -151,6 +158,9 @@ export class RotaryKiln {
   private xPrev: Vec[];
   private hPrev: Float64Array;
   O2cell: Float64Array;
+  /** vlamfractie per cel [0..1] en emissiviteit van het gas (diagnose, radiation.ts) */
+  flameFrac: Float64Array;
+  epsGas: Float64Array;
   /** uitgangen */
   gasOut: Vec = vec();
   hOut = 0;
@@ -187,6 +197,8 @@ export class RotaryKiln {
     this.vap = z();
     this.Tg = z().fill(t0);
     this.O2cell = z();
+    this.flameFrac = z();
+    this.epsGas = z();
     this.fill = z();
     this.qBedPrev = z();
     this.devolHeat = z();
@@ -253,6 +265,19 @@ export class RotaryKiln {
     const c = this.cfg;
     return brunnerResidence(c.beta, c.Z, c.L, c.slopeDeg, this.rpm, c.D) * (1 + this.ringFactor);
   }
+  /** stralingseigenschappen van een gasmengsel n [kmol/s] in een kilncel */
+  private radOf(n: ArrayLike<number>, flame: number, S = beamCylinder(this.cfg.D)): GasRad {
+    const t = total(n);
+    return {
+      xCO2: t > 0 ? Math.max(0, n[I.CO2]) / t : 0,
+      xH2O: t > 0 ? Math.max(0, n[I.H2O]) / t : 0,
+      xSoot: t > 0 ? Math.max(0, n[I.C]) / t : 0,
+      pBar: P_ATM_BAR,
+      S,
+      dust: this.cfg.dust,
+      flame,
+    };
+  }
   /** positie [m] van de "vuurfront": cel met de grootste vrijzetting van vluchtige stof */
   flameFront = 0;
   /** gemiddelde wand-(hot face)temperatuur */
@@ -288,11 +313,14 @@ export class RotaryKiln {
     // ── axiale straling door de holle trommel (vorige-stap-temperaturen): de kiln is een caviteit, de voorkant ziet de
     //    vlamzone. Uitwisseling via de doorsnede A tussen naburige cellen (tot 3 cellen ver, verzwakt door het gas).
     const gasAx = new Float64Array(this.n);
+    const S = beamCylinder(c.D);
+    const eCell = new Float64Array(this.n);
+    for (let i = 0; i < this.n; i++) eCell[i] = emissivity(this.radOf(this.gas[i], this.flameFrac[i]), this.Tg[i]);
     for (let i = 0; i < this.n; i++) {
-      const ei = gasEmissivity(this.gas[i], 0.9 * c.D);
+      const ei = eCell[i];
       for (let dj = 1; dj <= 3 && i + dj < this.n; dj++) {
         const j = i + dj;
-        const ej = gasEmissivity(this.gas[j], 0.9 * c.D);
+        const ej = eCell[j];
         const tau = Math.pow(1 - 0.5 * (ei + ej), dj - 1);
         const fw = this.aCross * 0.9 * tau * (1 - 0.5 * (ei + ej)) * (dj === 1 ? 1 : 0.5);
         const qw = SIGMA * fw * (K(this.walls[i].tFace) ** 4 - K(this.walls[j].tFace) ** 4);
@@ -402,21 +430,27 @@ export class RotaryKiln {
       const qr = oxidize(n, eta);
       this.qRx += qr;
       H += qr;
-      // ── straling/convectie ──
-      const epsg = gasEmissivity(n, 0.9 * c.D);
+      // ── straling/convectie (radiation.ts: FDBR-gasstraling, vlam, roet, stof; wand en bed als slakoppervlak) ──
+      const vGas = this.aCross * this.dL * (1 - f);
+      this.flameFrac[i] = Math.min(1, Math.max(0, qr) / (vGas * c.flameRef));
+      const rad = this.radOf(n, this.flameFrac[i], S);
       const tw = this.walls[i].tFace;
       const tb = this.Tb[i];
-      const kW = SIGMA * epsg * ((1 + c.epsWall) / 2);
-      const kB = SIGMA * epsg * ((1 + c.epsBed) / 2);
-      const lossW = (t: number): number => aWg * (kW * (K(t) ** 4 - K(tw) ** 4) + c.hConv * (t - tw));
-      const lossB = (t: number): number => aBed * (kB * (K(t) ** 4 - K(tb) ** 4) + c.hConv * (t - tb));
+      const ew = surfaceEmissivity(c.wallSurface, tw);
+      const eb = surfaceEmissivity(c.bedSurface, tb);
+      const lossW = (t: number): number => aWg * (gasToSurface(rad, t, tw, ew) + c.hConv * (t - tw));
+      const lossB = (t: number): number => aBed * (gasToSurface(rad, t, tb, eb) + c.hConv * (t - tb));
       let tg: number;
       if (total(n) > 1e-9) tg = solveT(n, H, (t) => lossW(t) + lossB(t), this.Tg[i]);
       else tg = this.Tg[i] + (tw - this.Tg[i]) * Math.min(1, dt / 60);
       const qW = total(n) > 1e-9 ? lossW(tg) : 0;
       const qB = total(n) > 1e-9 ? lossB(tg) : 0;
-      // wand → bed: straling door het (deels transparante) gas + regeneratief contact onder het bed
-      const qWB = aBed * SIGMA * 0.8 * (1 - epsg) * (K(tw) ** 4 - K(tb) ** 4) + aCov * c.hContact * (0.15 + 0.85 * rotC) * (tw - tb);
+      this.epsGas[i] = emissivity(rad, tg);
+      // wand → bed: straling door het gas (transmissie 1 − α bij de wandtemperatuur) tussen twee grijze oppervlakken,
+      // + regeneratief contact onder het bed
+      const fWB = 1 / (1 / ew + 1 / eb - 1);
+      const qWB =
+        aBed * SIGMA * fWB * (1 - absorptivity(rad, tg, tw)) * (K(tw) ** 4 - K(tb) ** 4) + aCov * c.hContact * (0.15 + 0.85 * rotC) * (tw - tb);
       wallQ[i] += qW - qWB;
       bedQ[i] = qB + qWB + qCharBed;
       this.Tg[i] = tg;

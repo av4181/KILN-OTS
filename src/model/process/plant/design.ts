@@ -11,6 +11,7 @@
  */
 import { DENSE_REFRACTORY, INSULATING, STEEL } from '../kiln/wall';
 import type { KilnCfg } from '../kiln/kiln';
+import { beamLength } from '../thermo/radiation';
 import type { LanceCfg } from '../kiln/lance';
 import type { BurnerCfg } from '../burner/supportBurner';
 
@@ -29,9 +30,9 @@ export const DESIGN = {
   } satisfies Partial<KilnCfg>,
   /** ontslakkingskamer (DC1 onder, DC2 boven = branderzone) en SCC-effectieve zone; 4 × 4 m doorsnede (aanname) */
   zones: {
-    dc1: { name: 'DC onder (kiln-uitlaat, secundaire lucht, FGR onder)', volume: 64, wallArea: 74, beam: 3.1, mix: 0.97 },
-    dc2: { name: 'DC boven (SBU, FGR boven, SCC-lansen)', volume: 48, wallArea: 48, beam: 3.6, mix: 0.985 },
-    scc: { name: 'SCC effectieve zone', volume: 128, wallArea: 128, beam: 3.6, mix: 0.995 },
+    dc1: { name: 'DC onder (kiln-uitlaat, secundaire lucht, FGR onder)', volume: 64, wallArea: 74, beam: beamLength(64, 74), mix: 0.97 },
+    dc2: { name: 'DC boven (SBU, FGR boven, SCC-lansen)', volume: 48, wallArea: 48, beam: beamLength(48, 48), mix: 0.985 },
+    scc: { name: 'SCC effectieve zone', volume: 128, wallArea: 128, beam: beamLength(128, 128), mix: 0.995 },
     layers: [DENSE_REFRACTORY(0.3, 3), INSULATING(0.1), STEEL(0.01)],
   },
   /** volumes drukknopen [m³] */

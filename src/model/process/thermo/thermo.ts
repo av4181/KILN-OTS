@@ -291,12 +291,4 @@ export function oxidationEta(o2: number, demand: number, tC: number, mix = 0.98,
   return Math.min(1, Math.max(0, mix * s * fT));
 }
 
-/** Gasstraling (grijs gas, Hottel/Leckner-benadering): ε = 1 − exp(−(k_g·(x_CO2+x_H2O) + k_s·x_roet·1000 + k_p)·L) */
-export function gasEmissivity(n: ArrayLike<number>, beamLength: number, kParticles = 0.04): number {
-  const t = total(n);
-  if (t <= 0) return 0.05;
-  const xg = (n[I.CO2] + n[I.H2O]) / t;
-  const xs = n[I.C] / t;
-  const kappa = 1.1 * xg + 60 * xs + kParticles;
-  return Math.min(0.92, Math.max(0.05, 1 - Math.exp(-kappa * beamLength)));
-}
+// Gas- en wandstraling: zie radiation.ts (FDBR-correlaties uit de Seghers-VBA).

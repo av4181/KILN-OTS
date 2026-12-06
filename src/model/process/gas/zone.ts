@@ -12,11 +12,9 @@ import {
   H_FG_WATER,
   I,
   MW,
-  SIGMA,
   K,
   addTo,
   chemFlow,
-  gasEmissivity,
   hFlow,
   o2Demand,
   oxidationEta,
@@ -27,6 +25,7 @@ import {
   type Vec,
 } from '../thermo/thermo';
 import type { Wall } from '../kiln/wall';
+import { NO_DUST, emissivity, gasToSurface, surfaceEmissivity, P_ATM_BAR, type DustCfg, type GasRad, type Surface } from '../thermo/radiation';
 
 export interface GasIn {
   n: Vec; // kmol/s
@@ -59,9 +58,14 @@ export interface ZoneCfg {
   name: string;
   volume: number; // m³
   wallArea: number; // m²
-  beam: number; // m (gemiddelde straalweglengte ≈ 3,6 V/A)
+  beam: number; // m equivalente straallengte (FDBR: S = 0,85·4·V/A, radiation.beamLength)
   mix: number; // mengefficiëntie (0..1)
-  epsWall?: number;
+  /** stralend wandoppervlak (radiation.ts), standaard 'slag' (FDBR slakken/stofaanslag) */
+  wallSurface?: Surface;
+  /** stof in het gas, standaard 5 g/Nm³ (OTS-aanname) */
+  dust?: DustCfg;
+  /** volumetrische warmteontwikkeling [kW/m³] waarbij de zone helemaal "vlam" is, standaard 300 */
+  flameRef?: number;
   hConv?: number; // kW/m²/K
 }
 
@@ -79,6 +83,9 @@ export class GasZone {
   /** werkelijk volumedebiet [m³/s] en gemiddelde verblijftijd [s] */
   qAct = 0;
   residence = 0;
+  /** vlamfractie [0..1] en emissiviteit van het gas (diagnose) */
+  flame = 0;
+  epsGas = 0;
   constructor(readonly cfg: ZoneCfg, readonly wall: Wall, t0 = 20) {
     this.T = t0;
   }
@@ -97,16 +104,28 @@ export class GasZone {
     this.eta = oxidationEta(n[I.O2], dem, Math.max(this.T, this.wall.tFace), this.cfg.mix);
     this.qRx = oxidize(n, this.eta);
     H += this.qRx;
-    const epsg = gasEmissivity(n, this.cfg.beam);
-    const ew = this.cfg.epsWall ?? 0.85;
-    const hc = this.cfg.hConv ?? 0.012;
-    const A = this.cfg.wallArea;
+    const c = this.cfg;
+    const t = total(n);
+    this.flame = Math.min(1, Math.max(0, this.qRx) / (c.volume * (c.flameRef ?? 300)));
+    const rad: GasRad = {
+      xCO2: t > 0 ? Math.max(0, n[I.CO2]) / t : 0,
+      xH2O: t > 0 ? Math.max(0, n[I.H2O]) / t : 0,
+      xSoot: t > 0 ? Math.max(0, n[I.C]) / t : 0,
+      pBar: P_ATM_BAR,
+      S: c.beam,
+      dust: c.dust ?? { ...NO_DUST, loadNm3: 0.005 },
+      flame: this.flame,
+    };
+    const hc = c.hConv ?? 0.012;
+    const A = c.wallArea;
     const tw = this.wall.tFace;
-    const lw = (t: number): number => A * (SIGMA * epsg * ((1 + ew) / 2) * (K(t) ** 4 - K(tw) ** 4) + hc * (t - tw));
+    const ew = surfaceEmissivity(c.wallSurface ?? 'slag', tw);
+    const lw = (tg: number): number => A * (gasToSurface(rad, tg, tw, ew) + hc * (tg - tw));
     if (total(n) > 1e-9) {
       this.T = solveT(n, H, (t) => lw(t) + extraLoss(t), this.T);
       this.qWall = lw(this.T);
       this.qExtra = extraLoss(this.T);
+      this.epsGas = emissivity(rad, this.T);
     } else {
       // geen doorstroming: zone volgt de wand (natuurlijke convectie)
       this.T += (tw - this.T) * Math.min(1, dt / 60);

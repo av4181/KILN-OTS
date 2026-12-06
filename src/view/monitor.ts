@@ -311,6 +311,8 @@ function renderKpi(): void {
     ['Kiln λ / modus', `${q.kilnLambda > 20 ? '>20' : q.kilnLambda.toFixed(2)} ${q.kilnMode}`, '', q.kilnMode === 'REDU' ? 'bad' : 'ok'],
     ['Kiln O2 / CO uitlaat', `${q.kilnO2.toFixed(1)} / ${q.kilnCOppm.toFixed(0)}`, '% / ppm'],
     ['Vuurfront', q.flameFront.toFixed(1), 'm'],
+    ['ε gas kiln voor / uitlaat (FDBR)', `${p.kiln.epsGas[0].toFixed(2)} / ${p.kiln.epsGas[p.kiln.n - 1].toFixed(2)}`, '-'],
+    ['ε gas SCC · vlamfractie', `${p.scc.epsGas.toFixed(2)} · ${p.scc.flame.toFixed(2)}`, '-'],
     ['Vulling (bed / Brunner)', `${q.holdup.toFixed(1)} / ${q.holdingRateBrunner.toFixed(1)}`, '%'],
     ['Verblijftijd vaste stof', isFinite(q.residenceMin) ? q.residenceMin.toFixed(0) : '∞', 'min'],
     ['LOI bodemas', q.ashLOI.toFixed(1), '%', q.ashLOI > 5 ? 'bad' : ''],
