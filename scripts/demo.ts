@@ -2,7 +2,7 @@
  * Demo: normaal bedrijf, daarna een samenstellingswijziging van het vaste afval tijdens bedrijf.
  *   npm run demo            (≈ 10 s)
  */
-import { normalOperation, runWith } from '../src/plant/scenarios';
+import { normalOperation, runWith } from '../src/model/process/plant/modelRuns';
 
 const { p, c } = normalOperation();
 const line = (label: string): void => {

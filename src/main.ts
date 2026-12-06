@@ -1,7 +1,7 @@
-import './style.css';
-import './dv.css';
-import './kiln.css';
-import { App } from './ui/app';
+import './view/style.css';
+import './view/dv.css';
+import './view/kiln.css';
+import { App } from './view/app';
 
 const root = document.querySelector<HTMLDivElement>('#app')!;
 const app = new App(root);

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { coldPlant, normalOperation, runWith } from '../src/plant/scenarios';
-import type { RotaryKilnPlant } from '../src/plant/plant';
-import type { BasicControl } from '../src/plant/basicControl';
+import { coldPlant, normalOperation, runWith } from '../src/model/process/plant/modelRuns';
+import type { RotaryKilnPlant } from '../src/model/process/plant/plant';
+import type { BasicControl } from '../src/model/process/plant/basicControl';
 
 describe('normaal bedrijf (OXI, 3000 kg/h vast afval + 300 kg/h HiCal in de SCC)', () => {
   let p: RotaryKilnPlant;

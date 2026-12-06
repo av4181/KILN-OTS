@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ScenarioEngine } from '../src/scenarios/engine';
-import { SCENARIOS } from '../src/scenarios/library';
+import { ScenarioEngine } from '../src/training/engine';
+import { SCENARIOS } from '../src/training/library';
 
 /** "ideale operator": voert de stappen van de gids uit en controleert dat elke stap afgevinkt wordt */
 const run = (id: string, ops: (e: ScenarioEngine, t: number) => void, secs: number): ScenarioEngine => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildKilnWorld } from '../src/scenarios/kilnWorld';
+import { buildKilnWorld } from '../src/controller/kilnWorld';
 
 describe('Struga kiln world (DCS + BMS + feed)', () => {
   it('hot start: burner in RUN, kiln outlet near setpoint, feeding cycles running', () => {

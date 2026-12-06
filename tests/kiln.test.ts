@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { brunnerResidence, holdingRate, segmentAngle } from '../src/model/kiln';
-import { shellLoss, Wall, DENSE_REFRACTORY, INSULATING, STEEL } from '../src/model/wall';
-import { DESIGN } from '../src/plant/design';
-import { FuelLibrary } from '../src/model/fuel';
+import { brunnerResidence, holdingRate, segmentAngle } from '../src/model/process/kiln/kiln';
+import { shellLoss, Wall, DENSE_REFRACTORY, INSULATING, STEEL } from '../src/model/process/kiln/wall';
+import { DESIGN } from '../src/model/process/plant/design';
+import { FuelLibrary } from '../src/model/process/thermo/fuel';
 
 describe('kiln-ontwerp (OPLEIDING Rotary kiln incineration systems, Braindump Europem)', () => {
   it('Brunner-voorbeeld: 8 ft × 25 ft, 45°, 2,39°, 1,25 rpm → 12,5 min', () => {

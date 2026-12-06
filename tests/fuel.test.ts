@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FuelLibrary, compositionFromLHV, resolveFuel } from '../src/model/fuel';
-import { LHV_SPECIES, SPECIES } from '../src/model/thermo';
+import { FuelLibrary, compositionFromLHV, resolveFuel } from '../src/model/process/thermo/fuel';
+import { LHV_SPECIES, SPECIES } from '../src/model/process/thermo/thermo';
 
 describe('brandstoffen met instelbare samenstelling', () => {
   const lib = new FuelLibrary();

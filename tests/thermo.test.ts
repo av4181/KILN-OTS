@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { I, LHV_SPECIES, airVec, chemFlow, hFlow, hs, oxidize, oxidationEta, solveT, vec } from '../src/model/thermo';
+import { I, LHV_SPECIES, airVec, chemFlow, hFlow, hs, oxidize, oxidationEta, solveT, vec } from '../src/model/process/thermo/thermo';
 
 describe('thermo (Shomate, NIST)', () => {
   it('voelbare enthalpie H(1000 K) − H(298 K) volgens NIST', () => {

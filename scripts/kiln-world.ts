@@ -1,4 +1,4 @@
-import { buildKilnWorld } from '../src/scenarios/kilnWorld';
+import { buildKilnWorld } from '../src/controller/kilnWorld';
 const t0 = Date.now();
 const w = buildKilnWorld('hot');
 console.log('init ms', Date.now() - t0);

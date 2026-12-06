@@ -19,7 +19,7 @@ Zie **docs/HMI.md** voor de tagkeuze, de voorlopige tags en de open punten.
 ```
 npm install
 npm run dev       # OTS in de browser (DeltaV Live-shell); modelmonitor: /monitor.html
-npm test          # vitest (47 tests, ≈ 40 s)
+npm test          # vitest (49 tests, ≈ 50 s)
 npm run world     # kiln-wereld (model + DCS + BMS + voeding) 40 min warm bedrijf in de console
 npm run demo      # alleen procesmodel: normaal bedrijf + samenstellingswijziging
 npm run tags      # genereert docs/TAGS.md (interne model-tags + malfuncties)
@@ -37,7 +37,7 @@ Ze draait op de Blue Paper-referentieconfiguratie (RAM-feeder, KBU/SBU) en niet 
 
 ## Brandstoffen met eigen samenstelling
 
-Vast, vloeibaar en gasvormig, allemaal in één `FuelLibrary` (`src/model/fuel.ts`), **tijdens de simulatie aanpasbaar**:
+Vast, vloeibaar en gasvormig, allemaal in één `FuelLibrary` (`src/model/process/thermo/fuel.ts`), **tijdens de simulatie aanpasbaar**:
 
 ```ts
 const p = new RotaryKilnPlant();
@@ -69,19 +69,42 @@ waarschuwingen (normalisatie, HHV-afwijking, LHV < 0). Standaardbibliotheek:
 | NG | aardgas (9,65 Nm³ lucht/Nm³, FD part 10: 9,6) | gas | 36,2 MJ/Nm³ |
 | WG | afvalgas / ventgas | gas | 4,0 MJ/Nm³ |
 
-## Architectuur
+## Architectuur (Model – View – Controller)
 
-| Laag | Map | Inhoud |
+```
+src/
+  model/
+    process/        procesmodel (de fysica), één eenhedenstelsel: °C, kPa/Pa, kg/s, kmol/s (Vec)
+      core/         eenheden, spline, geometrie, transmitters
+      thermo/       Shomate-thermo, formules, brandstoffen (FuelLibrary), compounds.json
+      gas/          druknetwerk (GasNetwork), drukknopen, kleppen, gaszones
+      kiln/         kiln, bekleding, aandrijving, natte ontslakker, lansen
+      feed/         Struga-voeding (feed.ts), RAM van de referentie-installatie
+      burner/       B-02001: vlam (flame.ts), gasklep, brandstoftrein (burnerSkid.ts); SupportBurner (SCC)
+      plant/        RotaryKilnPlant (alles samen), ontwerpgegevens, tijdelijke basisregeling
+    control/        regelsysteem zoals DeltaV: AI, PID, DC, EM, SEQ-02001 (BMS), alarmen, journaal, historian
+  controller/       simulator.ts (klok, snelheid, pauze, laden), kilnWorld.ts (P&ID-tags ↔ procesmodel ↔ regelsysteem)
+  training/         scenario-engine, scenario's K1–K4 met gidsen, alarmhulp
+  view/             DeltaV Live-schermen, faceplates, trends, instructeurspaneel, modelmonitor, CSS
+  main.ts
+```
+
+| MVC | Map | Rol |
 |---|---|---|
-| 1. Procesmodel | `src/model/` | thermo, brandstoffen, kiln, gaszones, lansen, WAC, aandrijving, ventilatoren/gasnet, bekleding, instrumenten, **`feed.ts` Struga-voeding** |
-| TO-101-model | `src/to/` | ongewijzigde kopie van het thermal-oxidizer-model (brander, gasventielen, sensoren, thermo) – gebruikt door B-02001 |
-| Installatie | `src/plant/` | `RotaryKilnPlant` (kiln + ontslakkingskamer + SCC, gasnetwerk), **`burnerSkid.ts` B-02001** (TO-brandstoftrein), `design.ts`, `basicControl.ts` |
-| 2. DCS | `src/dcs/` | DeltaV-modules uit TO: AI, PID, DC, EM, SEQ-02001 (BMS), alarmen, journal, historian |
-| Koppeling | `src/scenarios/kilnWorld.ts` | P&ID-tags, regelingen, vergrendelingen, equipment modules, warme/koude begintoestand |
-| 3. Scenario's | `src/scenarios/` | engine (TO), `library.ts` K1–K4, alarmhelp |
-| 4. HMI | `src/ui/` | DeltaV Live-shell (TO), `kilnDisplays.ts` (KILN, FEED), `bmsDisplay.ts`, trendgroepen |
+| **Model** | `model/process/` | wat er fysisch gebeurt (verbranding, warmte, druk, voeding) |
+| **Model** | `model/control/` | het gesimuleerde regelsysteem: wat de echte DCS/SPLC zou doen |
+| **Controller** | `controller/` | zet de tijd vooruit en verbindt de DCS-tags met het procesmodel |
+| (taak) | `training/` | scenario's, beoordeling, gidsen |
+| **View** | `view/` | tekent en vangt klikken op; rekent niets |
 
-De SCC, secundaire lucht, FGR, ontslakker en lansen draaien nog op de tijdelijke basisregeling (`basicControl.ts`) tot hun P&ID's er zijn.
+**Regel: pijlen wijzen alleen naar beneden** (view → training → controller → model). `model/process` en `model/control`
+importeren niets buiten zichzelf. `tests/architecture.test.ts` bewaakt dit.
+
+Let op het woord "controller": in MVC is dat de map `controller/`. De PID-regelaars en sequenties (in de procesindustrie
+ook "controllers") zitten in `model/control/`, want ze maken deel uit van de gesimuleerde installatie.
+
+De SCC, secundaire lucht, FGR, ontslakker en lansen draaien nog op de tijdelijke basisregeling
+(`model/process/plant/basicControl.ts`) tot hun P&ID's er zijn.
 
 ## Theorie → code
 
@@ -103,7 +126,7 @@ De SCC, secundaire lucht, FGR, ontslakker en lansen draaien nog op de tijdelijke
 | Aandrijving | PD §3.1 | `drive.ts` | 2 motoren (1 motor: niet herstarten), rotatie-/scheefloopdetectie, koppel |
 | Drukken/debieten | PressNode/Valve (HDPE-OTS) | `gasnet.ts` | impliciet gasnet met Newton-iteraties: KCA, SCA, FGR, ID-fan, branderventilatoren, lekken, openingen |
 
-## Referentie-installatie (`src/plant/design.ts`)
+## Referentie-installatie (`src/model/process/plant/design.ts`)
 
 Kiln Ø 3,0 × 12,5 m (L/D 4,2), helling 1,5°, 0–1 rpm (normaal 0,4 → τ ≈ 73 min), bekleding 250 mm dense + 50 mm isolatie.
 DC 4 × 4 m (onder 64 m³, boven 48 m³), SCC-effectieve zone 128 m³. KCA ≈ 24 000 Nm³/h, SCA ≈ 15 000 Nm³/h, FGR ≈ 20 000 Nm³/h

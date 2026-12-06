@@ -1,6 +1,6 @@
 /** Genereert docs/TAGS.md: alle tags die het procesmodel aan de (toekomstige) DCS-laag aanbiedt. */
 import { writeFileSync, mkdirSync } from 'node:fs';
-import { RotaryKilnPlant } from '../src/plant/plant';
+import { RotaryKilnPlant } from '../src/model/process/plant/plant';
 
 const p = new RotaryKilnPlant();
 const rows = [...p.io.values()].sort((a, b) => a.kind.localeCompare(b.kind) || a.tag.localeCompare(b.tag));

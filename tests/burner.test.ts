@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { SupportBurner } from '../src/model/burner';
-import { FuelLibrary } from '../src/model/fuel';
-import { DESIGN } from '../src/plant/design';
+import { SupportBurner } from '../src/model/process/burner/supportBurner';
+import { FuelLibrary } from '../src/model/process/thermo/fuel';
+import { DESIGN } from '../src/model/process/plant/design';
 
 const lib = new FuelLibrary();
 const mk = (): SupportBurner => new SupportBurner(DESIGN.burners.kbu, () => lib.get('NG'));
