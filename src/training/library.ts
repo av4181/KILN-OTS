@@ -54,8 +54,8 @@ const K1: ScenarioDef = {
     { id: 'seal', text: 'Start de afdichtingsluchtventilator M-02002 (F-02002)', hint: 'KILN-display rechtsonder.', from: 0, until: 900, points: 10, check: (t) => dcPv(t, 'M-02002') === 1, why: 'De afdichting aan de kiln-uitlaat wordt met lucht gekoeld; zonder koeling verbrandt ze zodra de kiln warm wordt.' },
     { id: 'drive', text: 'Start de kilnaandrijving (M-02003 en M-02004), SIC-02003 ± 0,4 rpm', hint: 'Beide motoren: één motor breekt de kiln niet los.', from: 0, until: 1200, points: 10, check: (t) => dcPv(t, 'M-02003') === 1 && dcPv(t, 'M-02004') === 1 && t.k.drive.rpm > 0.1, why: 'Een stilstaande kiln die opwarmt, buigt door (bovenkant warmer dan onderkant): de mantel en de banden raken beschadigd.' },
     { id: 'start', text: 'Start SEQ-02001 (BMS-display)', hint: 'Alle startvoorwaarden groen.', from: 0, until: 1800, points: 15, check: (t) => t.seq.step >= 20 && !t.seq.tripped, why: 'De sequentie voert spoelen, lektest en ontsteking automatisch en in de juiste volgorde uit (EN 746-2).' },
-    { id: 'purge', text: 'Voorspoelen en valve proving geslaagd', hint: 'Spoelbalk en PT-05004 op het BMS-scherm.', from: 0, until: 3000, points: 15, check: (t) => t.seq.step >= 50 && t.seq.vpsResult === 'PASSED', why: 'Vijf volumewisselingen verwijderen een eventuele brandbare atmosfeer; de lektest bewijst dat de blokkleppen dicht zijn.' },
-    { id: 'flame', text: 'Hoofdvlam stabiel en vrijgegeven aan de regeling (stap 080)', hint: 'Waakvlam- en hoofdvlam-TFI 10 s; beide scanners BE-05011A/B.', from: 0, until: 3600, points: 15, check: (t) => t.seq.step >= 80 && !t.seq.tripped, why: 'Onderbroken waakvlam: de hoofdvlam moet zelfstandig door beide scanners gezien worden.' },
+    { id: 'purge', text: 'Voorspoelen en valve proving geslaagd', hint: 'Spoelbalk en PIAS-05006 op het BMS-scherm.', from: 0, until: 3000, points: 15, check: (t) => t.seq.step >= 50 && t.seq.vpsResult === 'PASSED', why: 'Vijf volumewisselingen verwijderen een eventuele brandbare atmosfeer; de lektest bewijst dat de blokkleppen dicht zijn.' },
+    { id: 'flame', text: 'Hoofdvlam stabiel en vrijgegeven aan de regeling (stap 080)', hint: 'Waakvlam-TFI 10 s op BA-05001 (ionisatie), hoofdvlam-TFI 10 s op BI-05001 (IR).', from: 0, until: 3600, points: 15, check: (t) => t.seq.step >= 80 && !t.seq.tripped, why: 'Onderbroken waakvlam: na 075 moet de hoofdvlam zelfstandig door BI-05001 gezien worden.' },
     { id: 'heat', text: 'Opwarmen loopt: kiln-uitlaat voorbij 400 °C (stap 085)', hint: 'TICS-04002 in CAS volgt de helling van 60 °C/h; versnel de simulatie.', from: 0, until: 32000, points: 20, check: (t) => t.seq.step >= 85 && !t.seq.tripped, why: 'De vuurvaste bekleding mag niet sneller opwarmen dan de opwarmcurve (scheuren door thermische spanning).' },
   ],
   penalties: [
@@ -85,7 +85,7 @@ const K1_GUIDE = guide(K1, {
     { label: 'Opwarmen', value: '400 / 700 / 1000 °C, 60 °C/h' },
     { label: 'Voedingsvrijgave', value: 'TICS-04002 ≥ 950 °C, TIA-02001 ≥ 850 °C' },
   ],
-  keyTags: ['SEQ-02001', 'PIC-02006', 'TICS-04002', 'TIA-02001', 'FICAS-02001', 'FIC-05001', 'SAL-02001'],
+  keyTags: ['SEQ-02001', 'PIC-02006', 'TICS-04002', 'TIA-02001', 'FICAS-02001', 'FIA-05003', 'SAL-02001'],
 }, {
   press: { phase: 'A', screen: 'KILN', watch: ['PIC-02006', 'PICS-02001'],
     doit: 'Open het KILN-display. PIC-02006 (linksboven) stuurt de ID-fan (PID 0014) en moet in AUTO staan met SP −1,0 mbar. Controleer dat PI-02001A/B/C rond −1 mbar staan.',
@@ -96,18 +96,18 @@ const K1_GUIDE = guide(K1, {
   drive: { phase: 'A', screen: 'KILN', watch: ['SAL-02001', 'SIC-02003', 'M-02003'],
     doit: 'Start M-02003 en M-02004. SIC-02003 staat in MAN op 40 % (0,4 rpm). SAL-02001 toont het toerental van de rotatiedetectie.',
     caution: 'Eén motor heeft niet genoeg koppel om de kiln los te breken: start altijd beide. Draait de kiln niet (SAL-02001 LO), stop dan de motoren en zoek de oorzaak.' },
-  start: { phase: 'B', screen: 'BMS', watch: ['SEQ-02001', 'PT-05001', 'PT-05003'],
+  start: { phase: 'B', screen: 'BMS', watch: ['SEQ-02001', 'PIAS-05005', 'FICAS-05004'],
     doit: 'Open het BMS-scherm. Controleer de startvoorwaarden rechtsboven: alle lampen groen (geen trip, brandstofkleppen dicht, ventielen open, geen vlam, voeding in rust, kilndruk niet hoog, instrumentlucht en gasdruk OK, geen noodstop). Druk START.',
     caution: 'Weigert de sequentie de start, dan staat de reden onder de knoppen. Een rode voorwaarde los je op in het veld, niet met een bypass.' },
-  purge: { phase: 'B', screen: 'BMS', watch: ['FICAS-02001', 'PT-05004', 'SEQ-02001'],
-    doit: 'Niets bedienen: SEQ-02001 start F-02001 (020), zet de primaire lucht op 9000 Nm³/h (030) en spoelt (040). Volg de spoelbalk. Tegelijk test de valve proving XV-05001A/B via PT-05004 in de fasen A–E. Zet de simulatie op 10×.',
+  purge: { phase: 'B', screen: 'BMS', watch: ['FICAS-02001', 'PIAS-05006', 'SEQ-02001'],
+    doit: 'Niets bedienen: SEQ-02001 start F-02001 (020), zet de primaire lucht op 9000 Nm³/h (030) en spoelt (040). Volg de spoelbalk. Tegelijk test de valve proving XV-05007/XV-05008 via PIAS-05006 in de fasen A–E (olie: geen ventiel, TCV-05001 ontlast naar de brander). Zet de simulatie op 10×.',
     caution: 'Zakt de lucht onder 2000 Nm³/h (FSLL), dan trip. Mislukt de lektest, dan lekt een blokklep: trip.' },
-  flame: { phase: 'C', screen: 'BMS', watch: ['BE-05011A', 'BE-05011B', 'FIC-05001', 'FICAS-02001'],
-    doit: 'SEQ-02001 zet laagvuur (050), opent het waakvlamgas met de ontsteker XMR-05011 (060) en daarna het hoofdgas (070). Beide scannerbalken moeten boven de vlamdrempel komen. In 075 gaat de waakvlam uit.',
+  flame: { phase: 'C', screen: 'BMS', watch: ['BA-05001', 'BI-05001', 'FIA-05003', 'FICAS-05004'],
+    doit: 'SEQ-02001 zet laagvuur (050), opent de waakvlamolie XV-05005/006 met de ontsteker BZY-05001 (060) en daarna de hoofdolie XV-05007/008 (070). BA-05001 (waakvlam) en daarna BI-05001 (hoofdvlam) moeten boven de vlamdrempel komen. In 075 gaat de waakvlam uit.',
     caution: 'Geen vlam binnen 10 s → trip en opnieuw spoelen. Niet blijven herstarten zonder oorzaak (ontsteker, gasdruk, scanner).' },
-  heat: { phase: 'D', screen: 'KILN', watch: ['TICS-04002', 'TIA-02001', 'FIC-05001', 'FICAS-02001', 'SEQ-02001'],
-    doit: 'TICS-04002 staat in CAS: de sequentie verhoogt het setpoint met 60 °C/h. Boven 50 % uitgang stuurt TICS-04002 brandstof (FIC-05001), FY-02001 volgt met de lucht. Zet de simulatie op 50× en volg de kleuring van de kiln.',
-    caution: 'Zet TICS-04002, FIC-05001 of FICAS-02001 tijdens het opwarmen niet uit CAS: de sequentie gaat dan in HOLD en de helling staat stil.' },
+  heat: { phase: 'D', screen: 'KILN', watch: ['TICS-04002', 'TIA-02001', 'FIA-05003', 'FICAS-02001', 'SEQ-02001'],
+    doit: 'TICS-04002 staat in CAS: de sequentie verhoogt het setpoint met 60 °C/h. Boven 50 % uitgang opent TICS-04002 de olieregelklep TCV-05001 (scherm RK burner); de branderlucht FICAS-05004 volgt met λ 1,15. Zet de simulatie op 50× en volg de kleuring van de kiln.',
+    caution: 'Zet TICS-04002, FICAS-05004 of FICAS-02001 tijdens het opwarmen niet uit CAS: de sequentie gaat dan in HOLD en de helling staat stil.' },
 });
 
 // ═══════════════════════════════════════════════════════════════════════════════════════════════ K2 voeding in dienst
@@ -138,7 +138,7 @@ const K2: ScenarioDef = {
     { id: 'batch', text: 'Eerste batch in de chute (WIAS-01001 ≥ batchgewicht)', hint: 'De apron feeder stopt zelf op het batchgewicht (150 kg).', from: 0, until: 1500, points: 10, check: (t) => t.plant.ai('WIAS-01001').pv >= 0.9 * t.feedAuto.batchKg, why: 'Een vaste batch geeft een voorspelbare warmtelast per push.' },
     { id: 'single', text: 'Voer één voedingscyclus uit (EM-01005 "Single cycle")', hint: 'Volg de stappen in het EM-01005-paneel.', from: 0, until: 2100, points: 20, check: (t) => t.feed.pushes > (t.notes.pushes0 as number), why: 'Eén cyclus onder toezicht: je ziet de luchtsluis, het luik, de push en de reactie van de kiln (druk, temperatuur, O2).' },
     { id: 'auto', text: 'Zet de voedingscyclus in AUTO (± 20 cycli/h)', hint: 'Knop AUTO in het EM-01005-paneel.', from: 0, until: 2700, points: 15, check: (t) => t.feedAuto.on, why: 'In automaat herhaalt de cyclus zich met de vergrendelingen luik/pusher/schuifdeur.' },
-    { id: 'stable', text: 'Stabiel bedrijf: voeding > 1500 kg/h, TICS-04002 950–1060 °C, brander teruggeregeld', hint: '20-minutengemiddelde in Feed status.', from: 1500, until: 4800, points: 15, check: (t) => t.k.solidFeedAvg > 1500 && Math.abs(t.plant.pid('TICS-04002').pv - 1000) < 60 && t.plant.ai('FT-05001').pv < 200, why: 'Doel: het afval levert de warmte, de steunbrander loopt terug naar minimum.' },
+    { id: 'stable', text: 'Stabiel bedrijf: voeding > 1500 kg/h, TICS-04002 950–1060 °C, brander teruggeregeld', hint: '20-minutengemiddelde in Feed status.', from: 1500, until: 4800, points: 15, check: (t) => t.k.solidFeedAvg > 1500 && Math.abs(t.plant.pid('TICS-04002').pv - 1000) < 60 && t.plant.ai('FIA-05003').pv < 250, why: 'Doel: het afval levert de warmte, de steunbrander loopt terug naar minimum.' },
   ],
   penalties: [
     { id: 'trip', text: 'Brandertrip', points: 30, check: (t) => t.seq.tripped },
@@ -164,7 +164,7 @@ const K2_GUIDE = guide(K2, {
     { label: 'Cyclus', value: '± 20 /h, ± 2 min per cyclus' },
     { label: 'Kiln', value: 'TICS-04002 1000 °C, PIC-02006 −1 mbar' },
   ],
-  keyTags: ['WIAS-01001', 'LIAS-01001', 'PIA-01001', 'EM-01005', 'TICS-04002', 'PICS-02001', 'FT-05001'],
+  keyTags: ['WIAS-01001', 'LIAS-01001', 'PIA-01001', 'EM-01005', 'TICS-04002', 'PICS-02001', 'FIA-05003'],
 }, {
   perm: { phase: 'A', screen: 'FEED', watch: ['SEQ-02001', 'TICS-04002', 'TIA-02001'],
     doit: 'Open het FEED-display. In Feed status moet "Feeding permissive" op RELEASED staan: SEQ-02001 in 095, kiln-uitlaat ≥ 950 °C en kiln ≥ 850 °C. Controleer op het KILN-display dat de noodstoppen S1/S2/S3-02001 niet ingedrukt zijn.',
@@ -183,7 +183,7 @@ const K2_GUIDE = guide(K2, {
     caution: 'Weigert de knop of valt de cyclus in Failed, dan staat de reden in het paneel en als melding: geen vrijgave (SEQ-02001 niet in 095 RUN, noodstop S1/S2/S3 ingedrukt) of geen hydraulische druk. Een getripte brander eerst herstarten (BMS: RESET, START).' },
   auto: { phase: 'D', screen: 'FEED', watch: ['EM-01005', 'WIAS-01001'],
     doit: 'Klik AUTO (wordt groen "AUTO ON"). Het paneel toont wanneer de volgende cyclus start. Laat cycli/h op 20.' },
-  stable: { phase: 'D', screen: 'KILN', watch: ['TICS-04002', 'FIC-05001', 'FICAS-02001', 'AIAS-08004'],
+  stable: { phase: 'D', screen: 'KILN', watch: ['TICS-04002', 'FIA-05003', 'FICAS-02001', 'AIAS-08004'],
     doit: 'Volg op het KILN-display: TICS-04002 zakt onder 50 % uitgang (brander naar minimum, extra lucht), FY-02001 verhoogt de primaire lucht. Na ± 20 min staat de voeding boven 1500 kg/h. Zet de simulatie op 5×.' },
 });
 

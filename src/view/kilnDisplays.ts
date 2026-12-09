@@ -3,7 +3,7 @@
  *   FEED – P&ID B14.10980-ENG-PRO-PD-0001 "Solid waste feeding": bakkenliften, vatenlader, apron feeder, voedingschute,
  *          pusher, kiln-luik en hydraulische groep.
  *   KILN – P&ID B14.10980-ENG-PRO-PD-0002 "Rotary kiln": kiln H-02001, steunbrander B-02001, F-02001 primaire lucht,
- *          F-02002 afdichtingslucht, kilnaandrijving + de kiln-uitlaat / ontslakkingskamer (PID 0004, referentie).
+ *          F-02002 afdichtingslucht, kilnaandrijving; links naar de SCC (PID 0004), lansen (0003) en branders (0005/0006).
  * Alleen DCS/SPLC-signalen (vierkante bubbels) staan op het scherm; lokale meters (PI/TI in een cirkel) niet.
  * Eindschakelaars staan als terugmeldlampje (groen = actief) bij hun apparaat.
  */
@@ -15,14 +15,15 @@ import { area, connector, heat, line, panel, pts, sig, text, title, valueBox } f
 
 const W = 1600, H = 900;
 
-/** gem voor SEQ-02001: staptekst, kleur volgens toestand; klik opent het BMS-display */
-export function seqGem(app: App, x: number, y: number, w = 260): Gem {
-  const seq = app.cat.seq;
+/** gem voor een brandersequentie (SEQ-02001 kiln / SEQ-04001 SCC): staptekst, kleur volgens toestand; klik opent het BMS-display */
+export function seqGem(app: App, x: number, y: number, w = 260, which: 'rk' | 'scc' = 'rk'): Gem {
+  const seq = app.cat[which].seq;
+  const target = which === 'rk' ? 'BMS' : 'BMS2';
   const st = h('div', { class: 'seq-st' });
   const fo = h('div', { class: 'seq-fo' });
-  const el = h('div', { class: 'gem gem-seq', style: `left:${x}px;top:${y}px;width:${w}px`, title: 'SEQ-02001 burner sequence – click: BMS display' },
-    h('div', { class: 'bhead' }, h('span', { class: 'btag' }, 'SEQ-02001'), h('span', { class: 'bmode' }, 'BMS')), st, fo);
-  el.addEventListener('click', () => app.showDisplay('BMS'));
+  const el = h('div', { class: 'gem gem-seq', style: `left:${x}px;top:${y}px;width:${w}px`, title: `${seq.tag} burner sequence – click: BMS display` },
+    h('div', { class: 'bhead' }, h('span', { class: 'btag' }, seq.tag), h('span', { class: 'bmode' }, 'BMS')), st, fo);
+  el.addEventListener('click', () => app.showDisplay(target));
   return {
     el,
     refresh: () => {
@@ -38,7 +39,7 @@ export function seqGem(app: App, x: number, y: number, w = 260): Gem {
 }
 
 /** eindschakelaar (DCS-ingang): lampje + tag; `get` = schakelaar actief */
-function zs(tag: string, x: number, y: number, get: () => boolean, tip = '', alarm = false): Gem {
+export function zs(tag: string, x: number, y: number, get: () => boolean, tip = '', alarm = false): Gem {
   const dot = h('span', { class: 'zs-dot' });
   const el = h('div', { class: 'zs', style: `left:${x}px;top:${y}px`, title: `${tag}${tip ? ` – ${tip}` : ''}` }, dot, h('span', { class: 'zs-t' }, tag));
   return { el, refresh: () => { const v = get(); dot.className = 'zs-dot' + (v ? (alarm ? ' alm' : ' on') : ''); } };
@@ -53,7 +54,7 @@ const setFill = (r: SVGElement, x: number, yBottom: number, w: number, ht: numbe
 
 // ======================================================================================= FEED (P&ID 0001)
 export const feedDisplay: DisplayDef = {
-  id: 'FEED', nav: 'Feed', title: 'SOLID WASTE FEEDING – C-01001 / C-01002 / C-01003 / C-01004 / C-01005', revisions: ['P&ID B14.10980-ENG-PRO-PD-0001 rev.02'], level: 2, parent: 'KILN',
+  id: 'FEED', nav: 'Feed', title: 'SOLID WASTE FEEDING – C-01001 / C-01002 / C-01003 / C-01004 / C-01005', revisions: ['P&ID B14.10980-ENG-PRO-PD-0001 rev.02'], level: 2, parent: 'HOME',
   units: ['C-01002', 'C-01005', 'C-01001', 'C-01003', 'C-01004', 'P-01001'],
   build(app) {
     const { outer, stage } = makeStage(W, H);
@@ -244,7 +245,7 @@ export const feedDisplay: DisplayDef = {
       h('div', { class: 'dim' }, 'Provisional actuator tags (XV/XY-010xx, C-010xx, EM-010xx): P&ID 0001 shows only the limit switches.')));
     stage.append(h('button', { class: 'ots-btn fe-open', style: 'position:absolute;left:1325px;top:430px;width:250px', onclick: () => app.openFuelEditor(Object.keys(f.blend)[0]) }, 'Waste composition …'));
     add(seqGem(app, 1325, 470, 250));
-    svg.append(connector(app, 1325, 540, 120, '◄ KILN', 'KILN'), connector(app, 1455, 540, 120, 'BMS ►', 'BMS'));
+    svg.append(connector(app, 1325, 540, 120, 'ROTARY KILN ►', 'KILN'), connector(app, 1455, 540, 120, 'BMS ►', 'BMS'));
 
     stage.prepend(svg);
     stage.append(title(this.title, W));
@@ -301,8 +302,8 @@ export const feedDisplay: DisplayDef = {
 
 // ======================================================================================= KILN (P&ID 0002)
 export const kilnDisplay: DisplayDef = {
-  id: 'KILN', nav: 'Rotary kiln', title: 'ROTARY KILN H-02001 – SUPPORT BURNER B-02001 – AIR FANS F-02001 / F-02002', revisions: ['P&ID B14.10980-ENG-PRO-PD-0002 rev.02'], level: 1,
-  units: ['H-02001', 'F-02001', 'F-02002', 'B-02001', 'DEASHING'],
+  id: 'KILN', nav: 'Rotary kiln', title: 'ROTARY KILN H-02001 – SUPPORT BURNER B-02001 – AIR FANS F-02001 / F-02002', revisions: ['P&ID B14.10980-ENG-PRO-PD-0002 rev.02'], level: 2, parent: 'HOME',
+  units: ['H-02001', 'F-02001', 'F-02002', 'B-02001', 'F-05001', 'I-04001'],
   build(app) {
     const { outer, stage } = makeStage(W, H);
     const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'pid-svg' });
@@ -312,7 +313,7 @@ export const kilnDisplay: DisplayDef = {
     svg.append(
       area(20, 40, 290, 640, 'KILN FRONT – PRESSURE / TEMPERATURE / BURNER'),
       area(320, 40, 860, 520, 'H-02001 ROTARY KILN'),
-      area(1190, 40, 400, 640, 'KILN OUTLET / DEASHING CHAMBER (PID 0004 – ref.)'),
+      area(1190, 40, 400, 640, 'KILN OUTLET → SCC I-04001 (PID 0004)'),
       area(320, 570, 860, 110, 'DRIVE / ROTATION / EMERGENCY STOPS'),
       area(20, 690, 1570, 200, 'F-02001 RK PRIMARY COMBUSTION AIR FAN  –  F-02002 RK SEALING COOLING AIR BLOWER'),
     );
@@ -338,13 +339,14 @@ export const kilnDisplay: DisplayDef = {
     svg.append(tProfile);
     const flame = s('path', { class: 'flame', d: '' });
     svg.append(flame);
-    // brander + lansen (PID 0003/0005/0018 niet aangeleverd)
+    // brander + lansen (detail op RK BURNER / LANCES)
     svg.append(
-      line([210, 268, 330, 268], 'gas', true), text(215, 262, 'fuel B-02001 (PID 0005)', 'glabel dim'),
-      line([210, 300, 330, 300], 'liq', true), text(215, 294, 'HCV liquid/halogen (0005)', 'glabel dim'),
+      line([210, 268, 330, 268], 'oil', true), text(215, 262, 'LFO B-02001 (PID 0005)', 'glabel dim'),
+      line([210, 300, 330, 300], 'liq', true), text(215, 294, 'L-02003 HCV / halogen (0005)', 'glabel dim'),
       line([210, 380, 330, 380], 'liq', true), text(215, 374, 'L-02001 LCV liquid (0003)', 'glabel dim'),
       line([210, 405, 330, 405], 'liq', true), text(215, 399, 'L-02002 pasty waste (0003)', 'glabel dim'),
       text(360, 285, 'B-02001', 'glabel b'),
+      connector(app, 200, 320, 110, 'RK BURNER ►', 'RKBURNER'), connector(app, 200, 412, 110, 'LANCES ►', 'RKLANCES'),
     );
     stage.append(h('button', { class: 'ots-btn', style: 'position:absolute;left:570px;top:72px', onclick: () => app.openFuelEditor(Object.keys(w.feed.blend)[0]) }, 'Waste composition …'));
     svg.append(connector(app, 395, 70, 160, '◄ FEED (PID 0001)', 'FEED'), line([475, 94, 475, 130, 385, 150], 'waste dashed', true));
@@ -358,25 +360,25 @@ export const kilnDisplay: DisplayDef = {
     add(aiGem(app, 'TIA-02001', 175, 468));
     svg.append(sig([158, 447, 166, 447, 166, 485, 175, 485]), sig([158, 523, 166, 523, 166, 485]));
     add(seqGem(app, 30, 560, 270));
-    add(pidGem(app, 'FIC-05001', 30, 615));
+    add(aiGem(app, 'FIA-05003', 30, 615));
     svg.append(connector(app, 190, 625, 110, 'BMS ►', 'BMS'));
-    // ── uitlaat / ontslakkingskamer ──
+    // ── uitlaat → SCC (detail op het SCC-display) ──
     svg.append(
       s('rect', { x: 1120, y: 120, width: 170, height: 420, class: 'deash' }),
       s('polygon', { points: pts([1150, 540, 1260, 540, 1235, 600, 1175, 600]), class: 'deash' }),
-      text(1205, 112, 'deashing chamber', 'glabel b', 'middle'),
-      line([1290, 150, 1380, 150, 1380, 100, 1560, 100], 'flue', true), text(1560, 92, 'FLUE GAS TO SCC (PID 0004)', 'glabel dim', 'end'),
-      line([1205, 600, 1205, 650, 1300, 650], 'ash', true), text(1305, 655, 'wet ash extractor', 'glabel dim'),
+      text(1205, 112, 'SCC I-04001 (kiln zone)', 'glabel b', 'middle'),
+      line([1290, 150, 1380, 150, 1380, 100, 1560, 100], 'flue', true), text(1560, 92, 'SCC OUTLET → BOILER (PID 0008)', 'glabel dim', 'end'),
+      line([1205, 600, 1205, 650, 1300, 650], 'ash', true), text(1305, 655, 'C-04001 submerged ash conveyor', 'glabel dim'),
+      connector(app, 1430, 560, 140, 'SCC ►', 'SCC'),
     );
     const dcFill = s('rect', { x: 1124, y: 124, width: 162, height: 412, class: 'k-cell' });
     svg.append(dcFill);
-    add(aiGem(app, 'TI-04002A', 1300, 200)); add(aiGem(app, 'TI-04002B', 1300, 238));
+    add(aiGem(app, 'TIA-04002A', 1300, 200)); add(aiGem(app, 'TIA-04002B', 1300, 238)); add(aiGem(app, 'TIA-04002C', 1300, 276));
     add(pidGem(app, 'TICS-04002', 1430, 200));
-    svg.append(sig([1418, 217, 1430, 217]), sig([1418, 255, 1424, 255, 1424, 217]));
-    add(aiGem(app, 'TI-04001', 1300, 320));
-    add(aiGem(app, 'PI-04001', 1300, 358));
-    add(aiGem(app, 'LI-04001', 1300, 560));
-    add(aiGem(app, 'TI-04003', 1430, 120));
+    svg.append(sig([1418, 217, 1430, 217]), sig([1418, 255, 1424, 255, 1424, 217]), sig([1418, 293, 1424, 293, 1424, 255]));
+    add(pidGem(app, 'TICAS-04001', 1430, 120));
+    add(seqGem(app, 1300, 400, 270, 'scc'));
+    add(aiGem(app, 'LIAS-04001', 1300, 600));
     add(aiGem(app, 'AIAS-08004', 1430, 300));
     add(pidGem(app, 'AIC-08004', 1430, 345));
     svg.append(text(1430, 292, 'boiler outlet O2 (PID 0008)', 'glabel dim'));
@@ -425,7 +427,7 @@ export const kilnDisplay: DisplayDef = {
         // bed onderaan, dikte volgens de vulgraad
         const hb = 10 + 8 * Math.min(15, kl.holdup);
         bed.setAttribute('points', pts([X0, yB0 - hb, X1, yB1 - hb * 0.6, X1, yB1, X0, yB0]));
-        const b = w.bs.burner;
+        const b = w.rk.skid.burner;
         const kk = Math.max(0.25, Math.min(1, b.firingKW / 6000));
         const L = 40 + 220 * kk, Wf = 10 + 18 * kk, wob = Math.sin(Date.now() / 90) * 3, yb = 268;
         flame.setAttribute('d', b.mainFlame ? `M380,${yb - Wf} Q${380 + L * 0.5},${yb - Wf * 1.3} ${380 + L},${yb + wob} Q${380 + L * 0.5},${yb + Wf * 1.3} 380,${yb + Wf} Z`

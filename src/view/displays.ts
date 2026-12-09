@@ -1,7 +1,9 @@
 import type { App } from './app';
 import type { Gem } from './gems';
 import { feedDisplay, kilnDisplay } from './kilnDisplays';
-import { bmsDisplay } from './bmsDisplay';
+import { bmsDisplay, bmsSccDisplay } from './bmsDisplay';
+import { lancesDisplay, rkBurnerDisplay, rkLancesDisplay, sccBurnerDisplay, sccDisplay, sccLancesDisplay } from './pidDisplays';
+import { homeDisplay } from './homeDisplay';
 import { h, makeStage } from './dom';
 import { title } from './draw';
 import { TrendChart } from './trend';
@@ -31,7 +33,7 @@ export interface DisplayDef {
 }
 
 const trendDisplay: DisplayDef = {
-  id: 'TRENDS', nav: 'Trends', title: 'ROTARY KILN TRENDS', revisions: [], level: 2, parent: 'KILN',
+  id: 'TRENDS', nav: 'Trends', title: 'ROTARY KILN TRENDS', revisions: [], level: 2,
   build(app) {
     const W = 1600, H = 900;
     const { outer, stage } = makeStage(W, H);
@@ -41,8 +43,8 @@ const trendDisplay: DisplayDef = {
       return chart;
     };
     const c = [
-      mk(60, 'Temperatures °C (0–1400): TICS-04002 PV / SP (dashed), TIA-02001 kiln front, TI-04001 deashing chamber', [['TICS-04002/PV', 0, 1400], ['TICS-04002/SP', 0, 1400], ['TIA-02001/PV.CV', 0, 1400], ['TI-04001/PV.CV', 0, 1400]], ['TICS-04002/SP']),
-      mk(330, 'Air / fuel: FICAS-02001 primary air (0–25000 Nm³/h, SP dashed), FIC-05001 fuel gas (0–800 Nm³/h), O2 AIAS-08004 (0–25 %)', [['FICAS-02001/PV', 0, 25000], ['FICAS-02001/SP', 0, 25000], ['FIC-05001/PV', 0, 800], ['AIAS-08004/PV.CV', 0, 25]], ['FICAS-02001/SP']),
+      mk(60, 'Temperatures °C (0–1400): TICS-04002 PV / SP (dashed), TIA-02001 kiln front, TICAS-04001 SCC outlet', [['TICS-04002/PV', 0, 1400], ['TICS-04002/SP', 0, 1400], ['TIA-02001/PV.CV', 0, 1400], ['TICAS-04001/PV', 0, 1400]], ['TICS-04002/SP']),
+      mk(330, 'Air / fuel: FICAS-02001 primary air (0–25000 Nm³/h, SP dashed), LFO B-02001 FIA-05003 / B-04001 FIA-06003 (0–800 kg/h), O2 AIAS-08004 (0–25 %)', [['FICAS-02001/PV', 0, 25000], ['FICAS-02001/SP', 0, 25000], ['FIA-05003/PV.CV', 0, 800], ['FIA-06003/PV.CV', 0, 800], ['AIAS-08004/PV.CV', 0, 25]], ['FICAS-02001/SP']),
       mk(600, 'Feeding: WIAS-01001 chute weight (0–3000 kg), TIAS-01001 chute temperature (0–200 °C), PICS-02001 kiln pressure (−5…5 mbarg)', [['WIAS-01001/PV.CV', 0, 3000], ['TIAS-01001/PV.CV', 0, 200], ['PICS-02001/PV.CV', -5, 5]]),
     ];
     stage.append(title(this.title, W));
@@ -50,7 +52,18 @@ const trendDisplay: DisplayDef = {
   },
 };
 
-/** Volgorde = tabvolgorde (P&ID-volgorde: kiln-overzicht → voeding → BMS → trends). */
-export const DISPLAYS: DisplayDef[] = [kilnDisplay, feedDisplay, bmsDisplay, trendDisplay];
-export const DISPLAY_SET = { name: 'H-02001', home: 'KILN' };
+/**
+ * Hiërarchie (DeltaV Live display set):
+ *   L1 HOME
+ *   L2 FEED · KILN (rotary kiln) · SCC · LANCES      ← tabs in de navigatiebalk, in deze volgorde
+ *   L3 onder KILN: RKLANCES, RKBURNER, BMS · onder SCC: SCCLANCES, SCCBURNER, BMS2   ← dropdown ▾ van de tab
+ *   TRENDS hangt nergens onder (bereikbaar via het home-display en de trendknop).
+ */
+export const DISPLAYS: DisplayDef[] = [
+  homeDisplay, feedDisplay, kilnDisplay, sccDisplay, lancesDisplay,
+  rkLancesDisplay, rkBurnerDisplay, bmsDisplay,
+  sccLancesDisplay, sccBurnerDisplay, bmsSccDisplay,
+  trendDisplay,
+];
+export const DISPLAY_SET = { name: 'Struga', home: 'HOME' };
 export const displayChildren = (id: string): DisplayDef[] => DISPLAYS.filter((d) => d.parent === id);

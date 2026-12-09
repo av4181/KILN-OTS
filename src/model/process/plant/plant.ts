@@ -71,14 +71,16 @@ export interface FeedSource {
   deliveredWater: number;
   airAv: number;
 }
-/** frontbrander die de KBU vervangt (Struga B-02001 met de TO-101 brandstoftrein) */
+/** externe steunbrander die de KBU of SBU vervangt (Struga B-02001 / B-04001, LFO-skid P&ID 0005/0006).
+ *  airKgs = verbrandingslucht door de registerklep (FCV-05003 / FCV-06003) uit het gasnetwerk; het resultaat bevat
+ *  brandstof + alle lucht, al verbrand. pilotAirKgs = perslucht (reiniging/waakvlam) die niet uit het netwerk komt. */
 export interface FrontBurner {
-  step(dt: number, i: { tFront: number; tWall: number; pKiln: number; airKgs: number; airT: number }): { gas: GasIn; airKgs: number; fuelKgs: number; qFire: number; pilotAirKgs: number };
+  step(dt: number, i: { tFront: number; tWall: number; pKiln: number; airKgs: number; airT: number }): { gas: GasIn; airKgs: number; fuelKgs: number; qFire: number; pilotAirKgs: number; fuel?: ResolvedFuel };
 }
 
 export class RotaryKilnPlant {
   /** externe modules (Struga-configuratie); stap() roept ext.feed NIET aan – de eigenaar doet dat vóór plant.step */
-  readonly ext: { feed?: FeedSource; burner?: FrontBurner } = {};
+  readonly ext: { feed?: FeedSource; burner?: FrontBurner; sccBurner?: FrontBurner } = {};
   readonly d: Design;
   readonly fuels: FuelLibrary;
   t = 0; // s simulatietijd
@@ -124,10 +126,14 @@ export class RotaryKilnPlant {
   readonly oSealOut: Opening;
   readonly oRam: Opening;
   readonly oKiln: Opening;
-  readonly oScaNz: Opening;
+  /** secundaire lucht naar de nozzles van de SCC (Struga TCV-04001, FO) */
+  readonly oScaNz: Damper;
+  /** noodschoorsteen bovenaan de SCC (Struga XV-04001, emergency release) */
+  readonly xvRelease: Damper;
   readonly oSealAir: Opening;
-  readonly oKbuReg: Opening;
-  readonly oSbuReg: Opening;
+  /** registerkleppen verbrandingslucht steunbranders (Struga FCV-05003 / FCV-06003, FO) */
+  readonly oKbuReg: Damper;
+  readonly oSbuReg: Damper;
   readonly oWac: Opening;
   readonly oDcScc: Opening;
   readonly oDown: Opening;
@@ -198,20 +204,27 @@ export class RotaryKilnPlant {
     this.oSealIn = add(new Opening('SEAL.IN', av.sealIn), this.atm, this.nKiln);
     this.oRam = add(new Opening('RAM.DOOR', 0), this.atm, this.nKiln);
     this.fKbu = add(new Fan('145M005.1', d.fans.kbu), this.atm, this.nKbu);
-    this.oKbuReg = add(new Opening('KBU.REG', av.burnerRegister), this.nKbu, this.nKiln);
+    this.oKbuReg = add(new Damper('KBU.REG', { avMax: av.burnerRegister, strokeTime: 8, failPos: 1, avMin: 0.0015 }), this.nKbu, this.nKiln);
+    this.oKbuReg.cmd = 1;
+    this.oKbuReg.pos = 1;
     this.oKiln = add(new Opening('KILN.OUT', av.kilnOutlet), this.nKiln, this.nDc);
     this.oSealOut = add(new Opening('SEAL.OUT', av.sealOut), this.atm, this.nDc);
     const sealHdr = node('SEAL.HDR', 0.5);
     this.fSeal = add(new Fan('145M008.1', d.fans.seal), this.atm, sealHdr);
     this.oSealAir = add(new Opening('SEAL.AIR', av.sealAir), sealHdr, this.nDc);
     this.fSca = add(new Fan('145M013.1', d.fans.sca), this.atm, this.nSca);
-    this.oScaNz = add(new Opening('SCA.NOZZLES', av.scaNozzles), this.nSca, this.nDc);
+    this.oScaNz = add(new Damper('SCA.NOZZLES', { avMax: av.scaNozzles, strokeTime: 10, failPos: 1, avMin: 0.004 }), this.nSca, this.nDc);
+    this.oScaNz.cmd = 1;
+    this.oScaNz.pos = 1;
     this.hv2313 = add(new Damper('145HV-2313', { avMax: av.scaBypass, strokeTime: 3, onOff: true, failPos: 0 }), this.nSca, this.nDc);
     this.fSbu = add(new Fan('145M017.1', d.fans.sbu), this.atm, this.nSbu);
-    this.oSbuReg = add(new Opening('SBU.REG', av.burnerRegister), this.nSbu, this.nDc);
+    this.oSbuReg = add(new Damper('SBU.REG', { avMax: av.burnerRegister, strokeTime: 8, failPos: 1, avMin: 0.0015 }), this.nSbu, this.nDc);
+    this.oSbuReg.cmd = 1;
+    this.oSbuReg.pos = 1;
     this.oWac = add(new Opening('WAC.SEAL', 0), this.atm, this.nDc);
     this.oDcScc = add(new Opening('DC.SCC', av.dcToScc), this.nDc, this.nScc);
     this.oDown = add(new Opening('BOILER.FGT', av.downstream), this.nScc, this.nIdf);
+    this.xvRelease = add(new Damper('SCC.RELEASE', { avMax: av.emergencyRelease ?? 1.2, strokeTime: 3, onOff: true, failPos: 0 }), this.nScc, this.atm);
     this.fIdf = add(new Fan('145M112.1', d.fans.idf), this.nIdf, this.atm);
     this.hv2820 = add(new Damper('145HV-2820', { avMax: av.fgrShutoff, strokeTime: 15, onOff: true, failPos: 0, avMin: 1e-4 }), this.nIdf, this.nFgrSuc);
     this.fFgr = add(new Fan('145M014.1', d.fans.fgr), this.nFgrSuc, this.nFgr);
@@ -272,6 +285,16 @@ export class RotaryKilnPlant {
     for (const l of this.lances) {
       const chamberP = l.cfg.target === 'kiln' ? this.nKiln.p : this.nDc.p;
       l.step(dt, chamberP);
+      if (l.atomKgs > 0) {
+        // geregelde vernevelingslucht (perslucht, niet uit het gasnetwerk)
+        const na = airVec(airKgToKmolDry(l.atomKgs));
+        const g = { n: na, h: hFlow(na, tA) };
+        if (l.cfg.target === 'kiln') kilnFront.push(g);
+        else {
+          dc2In.push(g);
+          dcGenKgs += l.atomKgs;
+        }
+      }
       if (l.kgs <= 0) continue;
       const f = this.fuels.get(l.cfg.fuelId);
       liqKw += l.kgs * f.lhv;
@@ -309,23 +332,42 @@ export class RotaryKilnPlant {
     let kbuGas: GasIn;
     let kbuQFire: number;
     let kbuFuelKgs: number;
-    let burnerAirKgs = 0;
+    const ng = this.fuels.get(d.burners.fuelId);
+    let kbuFuel = ng;
     if (this.ext.burner) {
-      // extern frontbrander (Struga B-02001): neemt een deel van de primaire lucht door het branderregister
-      const o = this.ext.burner.step(dt, { tFront: this.kiln.Tg[0], tWall: this.kiln.walls[0].tFace, pKiln: this.nKiln.p, airKgs: Math.max(0, this.tv2304.m), airT: kcaT0 });
+      // externe frontbrander (Struga B-02001): eigen ventilator F-05001, lucht door FCV-05003 (zit al in o.gas);
+      // perslucht van reiniging/waakvlam zit ook in o.gas → via kilnGen in de massaproductie
+      const kbuT = tA + this.fanHeat(this.fKbu);
+      const o = this.ext.burner.step(dt, { tFront: this.kiln.Tg[0], tWall: this.kiln.walls[0].tFace, pKiln: this.nKiln.p, airKgs: Math.max(0, this.oKbuReg.m), airT: kbuT });
       kbuGas = o.gas;
       kbuQFire = o.qFire;
       kbuFuelKgs = o.fuelKgs;
-      burnerAirKgs = o.airKgs;
-      void o.pilotAirKgs; // instrumentlucht waakvlam: zit in o.gas en dus in de massaproductie (niet uit het netwerk)
+      kbuFuel = o.fuel ?? ng;
     } else {
       kbuGas = this.kbu.step(dt, this.kiln.Tg[0], this.nKiln.p, tA);
       kbuQFire = this.kbu.qFire;
       kbuFuelKgs = this.kbu.mainKgs + this.kbu.pilotKgs;
     }
-    const sbuGas = this.sbu.step(dt, this.dc2.T, this.nDc.p, tA);
-    const ng = this.fuels.get(d.burners.fuelId);
-    const burnerKw = (kbuFuelKgs + this.sbu.mainKgs + this.sbu.pilotKgs) * ng.lhv;
+    let sbuGas: GasIn;
+    let sbuQFire: number;
+    let sbuFuelKgs: number;
+    let sbuFuel = ng;
+    let sbuExtraKgs = 0; // massa die niet uit het netwerk komt (brandstof + perslucht)
+    if (this.ext.sccBurner) {
+      const sbuT = tA + this.fanHeat(this.fSbu);
+      const o = this.ext.sccBurner.step(dt, { tFront: this.dc2.T, tWall: this.dc2.wall.tFace, pKiln: this.nDc.p, airKgs: Math.max(0, this.oSbuReg.m), airT: sbuT });
+      sbuGas = o.gas;
+      sbuQFire = o.qFire;
+      sbuFuelKgs = o.fuelKgs;
+      sbuFuel = o.fuel ?? ng;
+      sbuExtraKgs = o.fuelKgs + o.pilotAirKgs;
+    } else {
+      sbuGas = this.sbu.step(dt, this.dc2.T, this.nDc.p, tA);
+      sbuQFire = this.sbu.qFire;
+      sbuFuelKgs = this.sbu.mainKgs + this.sbu.pilotKgs;
+      sbuExtraKgs = sbuFuelKgs;
+    }
+    const burnerKw = kbuFuelKgs * kbuFuel.lhv + sbuFuelKgs * sbuFuel.lhv;
 
     // ── 4. kiln ──
     const airIn = (kgs: number, t: number): GasIn => {
@@ -333,7 +375,7 @@ export class RotaryKilnPlant {
       return { n, h: hFlow(n, t) };
     };
     const kcaT = kcaT0;
-    kilnFront.push(airIn(Math.max(0, this.tv2304.m) - burnerAirKgs, kcaT));
+    kilnFront.push(airIn(Math.max(0, this.tv2304.m), kcaT));
     kilnFront.push(airIn(this.oSealIn.m, tA));
     kilnFront.push(airIn(this.oRam.m, tA));
     kilnFront.push(kbuGas);
@@ -377,11 +419,11 @@ export class RotaryKilnPlant {
     // ── 6. DC2 (branderzone) ──
     dc2In.push({ n: this.dc1.out, h: this.dc1.hOut });
     dc2In.push(sbuGas);
-    dcGenKgs += this.sbu.mainKgs + this.sbu.pilotKgs;
+    dcGenKgs += sbuExtraKgs;
     const fgrUp = fgrKmol(this.tv2312.m);
     dc2In.push({ n: fgrUp, h: hFlow(fgrUp, fgrT) });
     this.dc2.step(dc2In, dt, this.nDc.p);
-    hSens += hFlow(fgrUp, fgrT) + sbuGas.h - this.sbu.qFire + kbuGas.h - kbuQFire;
+    hSens += hFlow(fgrUp, fgrT) + sbuGas.h - sbuQFire + kbuGas.h - kbuQFire;
 
     // ── 7. SCC (effectieve zone) ──
     const sOut = Math.max(0, this.oDcScc.m);
@@ -432,8 +474,7 @@ export class RotaryKilnPlant {
     this.acc.fuelIn += this.thermalInput * dt;
     {
       // brander-enthalpie: kbuGas.h = lucht + sluitterm + vlamwarmte; de LHV van het gas zit al in burnerKw
-      const ng2 = this.fuels.get(d.burners.fuelId);
-      const pyroB = (kbuFuelKgs + this.sbu.mainKgs + this.sbu.pilotKgs) * ng2.vol * ng2.qPyro;
+      const pyroB = kbuFuelKgs * kbuFuel.vol * kbuFuel.qPyro + sbuFuelKgs * sbuFuel.vol * sbuFuel.qPyro;
       this.audit.in += (this.thermalInput + hSens - pyroB) * dt;
       const ao2 = this.kiln.ashOut;
       const ashH = (ao2.ash * 0.95 + ao2.char * 1.1 + ao2.org * 1.7) * (ao2.T - 25) + ao2.qChem + ao2.water * (4.18 * (ao2.T - 25) - 2442);

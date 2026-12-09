@@ -58,7 +58,7 @@ export class App {
   private tabsEl!: HTMLElement;
   private tabEls = new Map<string, { el: HTMLElement; badge: HTMLElement }>();
   theme: 'silver' | 'night' = 'silver';
-  displayId = 'KILN';
+  displayId = 'HOME';
   private navHistory: string[] = [];
   private navPos = 0;
 
@@ -271,16 +271,15 @@ export class App {
   private buildTabs(): void {
     clear(this.tabsEl);
     this.tabEls.clear();
-    const label = h('span', { class: 'lv-setname', title: 'Display Set' }, DISPLAY_SET.name);
-    this.tabsEl.append(label);
-    for (const d of displayChildren(DISPLAY_SET.home)) {
+    const homeDef = DISPLAYS.find((d) => d.id === DISPLAY_SET.home)!;
+    for (const d of [homeDef, ...displayChildren(DISPLAY_SET.home)]) {
       const badge = h('span', { class: 'lv-badge hidden' });
       const main = h('button', { class: 'lv-tabmain', onclick: () => this.showDisplay(d.id) }, badge, d.nav);
-      const kids = displayChildren(d.id);
+      const kids = d === homeDef ? [] : displayChildren(d.id);
       const arrow = kids.length
         ? h('button', { class: 'lv-tabarrow', title: 'Displays below this one', onclick: (e: MouseEvent) => {
             const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-            showMenu(r.left, r.bottom, [{ label: d.title, onClick: () => this.showDisplay(d.id) }, ...kids.map((k) => ({ label: k.title, onClick: () => this.showDisplay(k.id) }))]);
+            showMenu(r.left, r.bottom, [{ label: `${d.nav} – ${d.title}`, onClick: () => this.showDisplay(d.id) }, ...kids.map((k) => ({ label: `   ${k.nav} – ${k.title}`, onClick: () => this.showDisplay(k.id) }))]);
           } }, '▾')
         : null;
       const el = h('div', { class: 'lv-tab' }, main, arrow);
@@ -397,7 +396,7 @@ export class App {
     };
     const btn = (label: string, fn: () => void) => h('button', { class: 'ots-btn', onclick: () => { fn(); this.logInstructor(label, 'GIVEN'); } }, label);
     const mal: HTMLElement[] = [];
-    for (const t of [f, ...w.bs.malfunctionTargets(), ...w.k.malfunctionables()]) {
+    for (const t of [f, ...w.rk.skid.malfunctionTargets(), ...w.scc.skid.malfunctionTargets(), ...w.k.malfunctionables()]) {
       const defs = t.malfunctions();
       if (!defs.length) continue;
       const kids = defs.map((d) => (d.min === 0 && d.max === 1
@@ -421,7 +420,7 @@ export class App {
         chk('S2-02001 noodstop rechts', () => w.esd.s[1], (v) => (w.esd.s[1] = v)),
         chk('CTLR-RK1 Primary Network Fail', () => !w.plant.nodes[0].primaryOk, (v) => (w.plant.nodes[0].primaryOk = !v)),
         h('div', { class: 'watch-head' }, 'DCS-signaalfouten (AI)'),
-        ...['TI-02001A', 'TI-02001B', 'PI-02001A', 'TI-04002A', 'LIAS-01001', 'WIAS-01001', 'TIAS-01001A', 'FT-05001', 'PT-05001'].map(faultSel),
+        ...['TI-02001A', 'TI-02001B', 'PI-02001A', 'TIA-04002A', 'TI-04001A', 'LIAS-01001', 'WIAS-01001', 'TIAS-01001A', 'FIA-05003', 'PIAS-05005', 'LIAS-04001'].map(faultSel),
         h('div', { class: 'watch-head' }, 'Veldstoringen per apparaat'),
         ...mal,
       ));
@@ -429,7 +428,7 @@ export class App {
 
   // ---- Window / Navigatie acties ----
   openFaceplate(tag: string): void {
-    if (this.plant.mod(tag)?.kind === 'SEQ') { this.showDisplay('BMS'); return; }
+    if (this.plant.mod(tag)?.kind === 'SEQ') { this.showDisplay(tag === 'SEQ-04001' ? 'BMS2' : 'BMS'); return; }
     const def = buildFaceplate(this, tag);
     if (!def) return;
     this.wm.open({ key: `fp:${tag}`, title: def.title, view: def.view, w: def.w });
@@ -517,7 +516,7 @@ export class App {
       const r = this.alarms.rollup(mods);
       t.badge.textContent = r.count ? String(r.count) : '';
       t.badge.className = 'lv-badge' + (r.count && r.top ? ` p-${r.top.toLowerCase()}` : ' hidden');
-      t.el.classList.toggle('current', chain.has(id));
+      t.el.classList.toggle('current', id === DISPLAY_SET.home ? this.displayId === id : chain.has(id));
     }
     this.graphic?.update();
 

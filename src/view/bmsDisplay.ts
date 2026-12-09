@@ -12,48 +12,61 @@ const START_CHAIN = [10, 20, 30, 40, 50, 60, 65, 70, 75, 80, 85, 90, 95];
 const STOP_CHAIN = [100, 110, 120, 130, 140, 150];
 const TRIP_CHAIN = [1, 0];
 
-/** korte omschrijving van wat de sequentie in elke stap doet (tooltip + infopaneel) */
-const STEP_INFO: Record<number, string> = {
-  0: 'TRIP. Alle brandstofkleppen dicht, ventielen open. Ventilator gestopt. Oorzaak wegnemen en RESET geven.',
-  1: 'TRIP met draaiende ventilator: naspoelen van de kamer (5 volumewisselingen) voor een herstart.',
-  10: 'Safe-start check: alle startvoorwaarden moeten groen zijn. START geeft de sequentie vrij.',
-  20: 'Primaire luchtventilator F-02001 (M-02001) starten, wachten op terugmelding en luchtdebiet.',
-  30: 'Lucht naar spoelpositie (FICAS-02001 SP = spoeldebiet).',
-  40: 'Voorspoelen: 5 × volume kiln + ontslakkingskamer + SCC bij spoeldebiet, minimum 60 s. Tegelijk valve proving (VPS) van XV-05001A/B.',
-  50: 'Lucht naar ontstekingsdebiet, FV-05001 naar laagvuurpositie.',
-  60: 'Waakvlam: XV-05002A/B open, ventiel XV-05002C dicht, ontsteker aan. Veiligheidstijd (TFI) 10 s.',
-  65: 'Waakvlam stabiel (ontsteker uit), vlambewaking actief.',
-  70: 'Hoofdvlam: XV-05001A/B open, ventiel XV-05001C dicht. TFI hoofdvlam.',
-  75: 'Hoofdvlam stabiel, waakvlam uit.',
-  80: 'Opwarmen tot 400 °C met 60 °C/h (TICS-04002 in CAS, SP-helling uit de sequentie). Staat TICS-04002, FIC-05001 of FICAS-02001 niet in CAS, dan gaat de sequentie in HOLD: de helling bevriest tot de kring terug in CAS staat.',
-  85: 'Opwarmen tot 700 °C.',
-  90: 'Opwarmen tot het setpoint (1000 °C).',
-  95: 'Op temperatuur: TICS-04002 in AUTO, AIC-08004 vrijgegeven, afvalvoeding vrijgegeven zodra TIA-02001 ≥ 850 °C.',
-  100: 'Stop: afvalvoeding stoppen (luik dicht).',
-  110: 'Afbouwen naar laagvuur.',
-  120: 'Hoofdgas dicht (XV-05001A/B), ventiel open.',
-  130: 'Naspoelen van de kamer.',
-  140: 'Afkoelen met lucht tot de kiln-uitlaat < 250 °C.',
-  150: 'Ventilator stoppen; terug naar 010.',
-};
+/** korte omschrijving van wat de sequentie in elke stap doet (tooltip + infopaneel), met de tags van de brander */
+function stepInfo(which: 'rk' | 'scc'): Record<number, string> {
+  const n = which === 'rk' ? '05' : '06';
+  const fan = which === 'rk' ? 'F-05001 (M-05001) en de primaire lucht F-02001 (M-02001)' : 'F-06001 (M-06001)';
+  const t = which === 'rk' ? 'TICS-04002' : 'TICAS-04001';
+  const purge = which === 'rk' ? '5 × volume kiln + ontslakkingskamer + SCC bij spoeldebiet (FICAS-02001 + FICAS-05004)' : '5 × volume burner zone + SCC (alle lucht door de SCC)';
+  return {
+    0: 'TRIP. Alle olieafsluiters dicht. Oorzaak wegnemen en RESET geven.',
+    1: 'TRIP met draaiende ventilator: naspoelen (5 volumewisselingen) voor een herstart.',
+    10: 'Safe-start check: alle startvoorwaarden moeten groen zijn. START geeft de sequentie vrij.',
+    20: `Ventilator ${fan} starten, wachten op terugmelding en luchtdebiet.`,
+    30: 'Lucht naar spoelpositie.',
+    40: `Voorspoelen: ${purge}, minimum 60 s. Tegelijk valve proving van XV-${n}007/XV-${n}008 via PIAS-${n}006 (fasen A–E, geen ventiel: ontlasten via XV-${n}008 en TCV-${n}001).`,
+    50: `Branderlucht naar ontstekingsdebiet, TCV-${n}001 naar laagvuurpositie, waakvlamlucht XV-${n}012 open (voorventileren).`,
+    60: `Waakvlam: XV-${n}005/XV-${n}006 open, ontsteker BZY-${n}001 aan. TFI 10 s, bewaking door BA-${n}001 (ionisatie).`,
+    65: 'Waakvlam stabiel (ontsteker uit).',
+    70: `Hoofdvlam: XV-${n}007/XV-${n}008 open. TFI 10 s, bewaking door BI-${n}001 (IR).`,
+    75: 'Hoofdvlam stabiel, waakvlam uit (onderbroken waakvlam).',
+    80: `Opwarmen tot 400 °C (${t} in CAS, SP-helling uit de sequentie). Staat ${t} of de luchtkring niet in CAS, dan gaat de sequentie in HOLD.`,
+    85: 'Opwarmen tot 700 °C.',
+    90: 'Opwarmen tot het setpoint.',
+    95: which === 'rk' ? 'Op temperatuur: TICS-04002 in AUTO, AIC-08004 vrijgegeven, afvalvoeding vrijgegeven zodra TIA-02001 ≥ 850 °C.' : 'Op temperatuur: TICAS-04001 in AUTO; de SCC houdt ≥ 850 °C (voorwaarde voor de afvalvoeding).',
+    100: which === 'rk' ? 'Stop: afvalvoeding stoppen (luik dicht).' : 'Stop.',
+    110: 'Afbouwen naar laagvuur.',
+    120: `Olie dicht (XV-${n}007/XV-${n}008); reinigingslucht blaast de olielans leeg.`,
+    130: 'Naspoelen.',
+    140: 'Afkoelen met lucht.',
+    150: 'Ventilator stoppen; terug naar 010.',
+  };
+}
 
-export const bmsDisplay: DisplayDef = {
-  id: 'BMS', nav: 'BMS', title: 'BURNER MANAGEMENT SYSTEM – SEQ-02001 (B-02001)', revisions: ['EN 746-2'], unit: 'B-02001', units: ['B-02001', 'F-02001'], level: 2, parent: 'KILN',
+export function makeBmsDisplay(which: 'rk' | 'scc'): DisplayDef {
+  const n = which === 'rk' ? '05' : '06';
+  const burner = which === 'rk' ? 'B-02001' : 'B-04001';
+  const seqTag = which === 'rk' ? 'SEQ-02001' : 'SEQ-04001';
+  const tempPid = which === 'rk' ? 'TICS-04002' : 'TICAS-04001';
+  const airPid = which === 'rk' ? 'FICAS-02001' : 'FICAS-06008';
+  const STEP_INFO = stepInfo(which);
+  return {
+  id: which === 'rk' ? 'BMS' : 'BMS2', nav: which === 'rk' ? 'BMS kiln' : 'BMS SCC', title: `BURNER MANAGEMENT SYSTEM – ${seqTag} (${burner}, LFO)`, revisions: ['EN 746-2'], unit: burner, units: [burner, which === 'rk' ? 'F-05001' : 'F-06001'], level: 3, parent: which === 'rk' ? 'KILN' : 'SCC',
   build(app) {
     const { outer, stage } = makeStage(W, H);
     const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'pid-svg' });
     const gems: Gem[] = [];
     const add = (g: Gem) => { gems.push(g); stage.append(g.el); };
-    const w = app.cat, seq = w.seq, io = w.io, p = w.plant;
+    const w = app.cat, bu = w[which], seq = bu.seq, io = bu.io, p = w.plant, sk = bu.skid;
 
     svg.append(
-      area(20, 40, 460, 850, 'SEQ-02001 STEP CHAIN'),
+      area(20, 40, 460, 850, `${seqTag} STEP CHAIN`),
       area(495, 40, 370, 300, 'COMMANDS'),
       area(880, 40, 300, 300, 'PRE-PURGE'),
-      area(495, 355, 685, 535, 'BURNER B-02001 – DOUBLE BLOCK & BLEED'),
+      area(495, 355, 685, 535, `BURNER ${burner} – LFO DOUBLE BLOCK (no vent)`),
       area(1195, 40, 385, 300, 'START PERMISSIVES (SAFE START)'),
       area(1195, 355, 385, 330, 'TRIP CAUSES (trip) – FIRST-OUT'),
-      area(1195, 700, 385, 190, 'VALVE PROVING XV-05001A/B'),
+      area(1195, 700, 385, 190, `VALVE PROVING XV-${n}007 / XV-${n}008`),
     );
 
     // ---------------------------------------------------------------- stappenketen
@@ -114,7 +127,7 @@ export const bmsDisplay: DisplayDef = {
         cmd('START', 'start', () => res(seq.start()), 'Start the burner sequence (only from 010, all permissives OK)'),
         cmd('STOP', 'stop', () => res(seq.stop()), 'Normal shutdown: waste feed off, low fire, gas off, post-purge, cool down'),
         cmd('RESET', 'reset', () => res(seq.reset()), 'Reset after TRIP (cause must be cleared)'),
-        cmd('TRIP', 'mft', () => { if (window.confirm('Manual burner trip of B-02001?')) { seq.trip('Handmatige brandertrip (operator)'); } }, 'Manual burner trip'),
+        cmd('TRIP', 'mft', () => { if (window.confirm(`Manual burner trip of ${burner}?`)) { seq.trip('Handmatige brandertrip (operator)'); } }, 'Manual burner trip'),
       ), estop)));
 
     // ---------------------------------------------------------------- voorspoelen
@@ -123,38 +136,36 @@ export const bmsDisplay: DisplayDef = {
     const airBar = bar(270, 0, 25000, [{ v: seq.cfg.purgeFlow, cls: 'hi', title: 'purge flow' }, { v: seq.cfg.fsll, cls: 'lo', title: 'FSLL' }]);
     const purgeTxt = h('div', { class: 'dvp-line' });
     stage.append(h('div', { class: 'bms-purge', style: 'left:895px;top:66px;width:270px' },
-      h('div', { class: 'bl' }, 'Purged volume (5 × kiln + deashing ch. + SCC)'), purgeBar.el,
+      h('div', { class: 'bl' }, which === 'rk' ? 'Purged volume (5 × kiln + deashing ch. + SCC)' : 'Purged volume (5 × burner zone + SCC)'), purgeBar.el,
       h('div', { class: 'bl' }, `Purge time (min ${seq.cfg.purgeMinTime} s)`), purgeTime.el,
-      h('div', { class: 'bl' }, `Air flow FICAS-02001 (purge ${seq.cfg.purgeFlow} Nm³/h)`), airBar.el, purgeTxt));
+      h('div', { class: 'bl' }, `Air flow ${airPid} (FSLL ${seq.cfg.fsll} Nm³/h)`), airBar.el, purgeTxt));
 
-    // ---------------------------------------------------------------- brander-mimic (double block & bleed)
+    // ---------------------------------------------------------------- brander-mimic (olie, dubbele blokklep zonder ventiel)
     const ym1 = 470, ym2 = 640, xb = 1080;
     svg.append(
-      text(515, ym1 - 14, 'Main gas', 'glabel b'), line([515, ym1, xb - 20, ym1], 'gas', true),
-      line([700, ym1, 700, 400, 760, 400], 'gas', true), text(766, 404, 'vent', 'glabel dim'),
-      text(515, ym2 - 14, 'Pilot gas', 'glabel b'), line([515, ym2, xb - 20, ym2], 'gas', true),
-      line([700, ym2, 700, 570, 760, 570], 'gas', true), text(766, 574, 'vent', 'glabel dim'),
-      line([515, 800, xb - 20, 800], 'air', true), text(515, 786, 'Primary air F-02001 → burner register', 'glabel b'),
-      s('rect', { x: xb - 20, y: 380, width: 60, height: 470, class: 'windbox' }), text(xb + 10, 870, 'B-02001', 'glabel b', 'middle'),
+      text(515, ym1 - 14, 'Main LFO', 'glabel b'), line([515, ym1, xb - 20, ym1], 'oil', true),
+      text(515, ym2 - 14, 'Pilot LFO', 'glabel b'), line([515, ym2, xb - 20, ym2], 'oil', true),
+      line([515, 800, xb - 20, 800], 'air', true), text(515, 786, `Burner air F-${n}001 → FCV-${n}003 (FO)`, 'glabel b'),
+      s('rect', { x: xb - 20, y: 380, width: 60, height: 470, class: 'windbox' }), text(xb + 10, 870, burner, 'glabel b', 'middle'),
     );
-    add(lineValveGem(app, 'XV-05001A', 620, ym1, false));
-    add(lineValveGem(app, 'XV-05001C', 700, 430, true));
-    add(lineValveGem(app, 'XV-05001B', 780, ym1, false));
-    add(lineControlValveGem(app, 'FIC-05001', 900, ym1, false, 'FV-05001', () => p.pid('FIC-05001').out));
-    add(lineValveGem(app, 'XV-05002A', 620, ym2, false));
-    add(lineValveGem(app, 'XV-05002C', 700, 600, true));
-    add(lineValveGem(app, 'XV-05002B', 780, ym2, false));
-    add(aiGem(app, 'PT-05001', 520, ym1 + 28)); add(aiGem(app, 'PT-05004', 650, ym1 + 28)); add(aiGem(app, 'PT-05002', 940, ym1 + 28));
-    add(motorGem(app, 'M-02001', 520, 690)); add(pidGem(app, 'FICAS-02001', 740, 812));
-    add(lineValveGem(app, 'XMR-05011', 980, 720, true));
-    svg.append(text(1004, 724, 'HEI', 'glabel dim'));
+    add(lineValveGem(app, `XV-${n}007`, 620, ym1, false));
+    add(lineValveGem(app, `XV-${n}008`, 780, ym1, false));
+    add(lineControlValveGem(app, tempPid, 900, ym1, false, `TCV-${n}001`, () => 100 * sk.tcv.vsp));
+    add(lineValveGem(app, `XV-${n}005`, 620, ym2, false));
+    add(lineValveGem(app, `XV-${n}006`, 780, ym2, false));
+    add(lineValveGem(app, `XV-${n}012`, 900, ym2, false));
+    add(aiGem(app, `PIAS-${n}005`, 520, ym1 + 28)); add(aiGem(app, `PIAS-${n}006`, 650, ym1 + 28)); add(aiGem(app, `ZI-${n}001`, 940, ym1 + 28));
+    add(motorGem(app, `M-${n}001`, 520, 690)); add(pidGem(app, which === 'rk' ? 'FICAS-05004' : 'FICAS-06008', 740, 812));
+    if (which === 'rk') add(motorGem(app, 'M-02001', 620, 690));
+    add(lineValveGem(app, `BZY-${n}001`, 980, 720, true));
+    svg.append(text(1004, 724, 'ign.', 'glabel dim'));
     const fl = s('path', { class: 'flame', d: '' });
     svg.append(fl);
-    // scanners
+    // vlamdetectie: hoofdvlam (IR) en waakvlam (ionisatie)
     const scA = bar(150, 0, 100, [{ v: seq.cfg.flameOn, cls: 'hi', title: 'flame ON threshold' }]);
     const scB = bar(150, 0, 100, [{ v: seq.cfg.flameOn, cls: 'hi', title: 'flame ON threshold' }]);
     const tfi = h('div', { class: 'dvp-line' });
-    stage.append(panel(860, 560, 190, 0, 'FLAME SCANNERS (2oo2)', h('div', { class: 'bl' }, 'BE-05011A'), scA.el, h('div', { class: 'bl' }, 'BE-05011B'), scB.el, tfi));
+    stage.append(panel(860, 560, 190, 0, 'FLAME DETECTION', h('div', { class: 'bl' }, `BI-${n}001 main (IR)`), scA.el, h('div', { class: 'bl' }, `BA-${n}001 pilot (ion.)`), scB.el, tfi));
 
     // ---------------------------------------------------------------- permissieven / trips / VPS
     const perms = seq.startPermissives.map((x) => lamp(x.text));
@@ -163,10 +174,10 @@ export const bmsDisplay: DisplayDef = {
     const foTxt = h('div', { class: 'fo-txt' });
     stage.append(h('div', { class: 'lamps', style: 'left:1205px;top:380px;width:365px' }, ...trips.map((l) => l.el), foTxt));
     const phases = ['A', 'B', 'C', 'D', 'E'];
-    const phEls = phases.map((ph) => h('div', { class: 'vps-ph', title: ({ A: 'Vent closed, stabilise', B: 'XV-05001B open: depressurise, test XV-05001A', C: 'XV-05001B closed: no pressure rise (XV-05001A tight)', D: 'XV-05001A open: pressurise', E: 'XV-05001A closed: no pressure decay (XV-05001B tight)' } as Record<string, string>)[ph] }, ph));
-    const vpsBar = bar(355, 0, 2000, [{ v: seq.cfg.vps.lowLim, cls: 'lo', title: 'low limit' }, { v: seq.cfg.vps.highLim, cls: 'hi', title: 'high limit' }]);
+    const phEls = phases.map((ph) => h('div', { class: 'vps-ph', title: ({ A: `Valves closed, TCV-${n}001 open, stabilise`, B: `XV-${n}008 open: depressurise to the burner, test XV-${n}007`, C: `XV-${n}008 closed: no pressure rise (XV-${n}007 tight)`, D: `XV-${n}007 open: pressurise`, E: `XV-${n}007 closed: no pressure decay (XV-${n}008 tight)` } as Record<string, string>)[ph] }, ph));
+    const vpsBar = bar(355, 0, 10000, [{ v: seq.cfg.vps.lowLim, cls: 'lo', title: 'low limit' }, { v: seq.cfg.vps.highLim, cls: 'hi', title: 'high limit' }]);
     const vpsTxt = h('div', { class: 'dvp-line' });
-    stage.append(h('div', { class: 'bms-vps', style: 'left:1205px;top:724px;width:365px' }, h('div', { class: 'vps-row' }, ...phEls), h('div', { class: 'bl' }, 'PT-05004 between the block valves (mbarg)'), vpsBar.el, vpsTxt));
+    stage.append(h('div', { class: 'bms-vps', style: 'left:1205px;top:724px;width:365px' }, h('div', { class: 'vps-row' }, ...phEls), h('div', { class: 'bl' }, `PIAS-${n}006 between the block valves (mbarg)`), vpsBar.el, vpsTxt));
 
     stage.prepend(svg);
     stage.append(title(this.title, W));
@@ -186,8 +197,8 @@ export const bmsDisplay: DisplayDef = {
         stepTxt.textContent = `${String(cur).padStart(3, '0')}  ${seq.stepName}`;
         stepTxt.className = 'bms-step' + (seq.tripped ? ' mft' : seq.hold ? ' hold' : cur === 95 ? ' run' : '');
         if (seq.hold) stepTxt.textContent += '  – HOLD';
-        stTxt.textContent = `Step time ${fmtT(seq.stepTime)} · flame ${w.bs.burner.mainFlame ? 'MAIN' : w.bs.burner.pilotFlame ? 'PILOT' : 'OFF'} · waste ${io.out.wasteRelease ? 'released' : 'blocked'}`;
-        heatTxt.textContent = cur >= 80 && cur <= 95 ? `Heat-up: TICS-04002 SP ${fmt(p.pid('TICS-04002').sp, 0)} °C · PV ${fmt(p.pid('TICS-04002').pv, 0)} °C (${seq.cfg.heat.rate} °C/h)` : '';
+        stTxt.textContent = `Step time ${fmtT(seq.stepTime)} · flame ${sk.burner.mainFlame ? 'MAIN' : sk.burner.pilotFlame ? 'PILOT' : 'OFF'}${which === 'rk' ? ` · waste ${io.out.wasteRelease ? 'released' : 'blocked'}` : ''}`;
+        heatTxt.textContent = cur >= 80 && cur <= 95 ? `Heat-up: ${tempPid} SP ${fmt(p.pid(tempPid).sp, 0)} °C · PV ${fmt(p.pid(tempPid).pv, 0)} °C (${seq.cfg.heat.rate} °C/h)` : '';
         rejTxt.textContent = seq.hold ? `HOLD: ${seq.hold}. Zet de kring terug in CAS.` : seq.lastReject ? `Rejected: ${seq.lastReject}` : '';
         estop.classList.toggle('on', w.esd.s[2]);
         // purge
@@ -195,15 +206,15 @@ export const bmsDisplay: DisplayDef = {
         const purging = cur === 40 || cur === 1 || cur === 130;
         purgeBar.set(pp, `${fmt(seq.purgedVolume, 0)} / ${fmt(5 * seq.cfg.purgeVolume, 0)} m³`, pp >= 100 ? 'ok' : purging ? 'busy' : '');
         purgeTime.set(seq.purgeTime, `${fmt(seq.purgeTime, 0)} s`, seq.purgeTime >= seq.cfg.purgeMinTime ? 'ok' : '');
-        airBar.set(p.pid('FICAS-02001').pv, `${fmt(p.pid('FICAS-02001').pv, 0)} Nm³/h`, p.pid('FICAS-02001').pv < seq.cfg.fsll ? 'bad' : '');
+        airBar.set(p.pid(airPid).pv, `${fmt(p.pid(airPid).pv, 0)} Nm³/h`, p.pid(airPid).pv < seq.cfg.fsll ? 'bad' : '');
         purgeTxt.textContent = seq.purgeDone ? 'PURGE COMPLETE' : purging ? 'Purging…' : '';
         // flame
-        const b = w.bs.burner, wob = Math.sin(Date.now() / 90) * 3;
+        const b = sk.burner, wob = Math.sin(Date.now() / 90) * 3;
         fl.setAttribute('d', b.mainFlame ? `M${xb + 40},${ym1 - 40} Q${xb + 90},${ym1 + 60 + wob} ${xb + 150},${ym1 + 120} Q${xb + 90},${ym1 + 180 - wob} ${xb + 40},${ym2 + 60} Z`
           : b.pilotFlame ? `M${xb + 40},${ym2 - 10} Q${xb + 60},${ym2 - 12} ${xb + 75},${ym2} Q${xb + 60},${ym2 + 12} ${xb + 40},${ym2 + 10} Z` : '');
         scA.set(io.flameA, `${fmt(io.flameA, 0)} %`, io.flameA >= seq.cfg.flameOn ? 'ok' : '');
         scB.set(io.flameB, `${fmt(io.flameB, 0)} %`, io.flameB >= seq.cfg.flameOn ? 'ok' : '');
-        tfi.textContent = cur === 60 || cur === 70 ? `TFI running: ${fmt(seq.stepTime, 1)} s` : io.flameA >= seq.cfg.flameOn !== io.flameB >= seq.cfg.flameOn ? 'Scanner discrepancy!' : '';
+        tfi.textContent = cur === 60 || cur === 70 ? `TFI running: ${fmt(seq.stepTime, 1)} s` : '';
         // permissieven
         seq.startPermissives.forEach((x, i) => perms[i]?.set(x.ok ? 'ok' : 'bad'));
         seq.tripCauses.forEach((x, i) => {
@@ -218,10 +229,14 @@ export const bmsDisplay: DisplayDef = {
           const idx = phases.indexOf(ph);
           e.className = 'vps-ph' + (seq.vpsResult === 'PASSED' ? ' ok' : seq.vpsResult === 'FAILED' && phases[i] === ph ? ' bad' : seq.vpsResult === 'RUNNING' && phases[i] === ph ? ' act' : seq.vpsResult === 'RUNNING' && i < idx ? ' ok' : '');
         });
-        vpsBar.set(p.ai('PT-05004').pv, `${fmt(p.ai('PT-05004').pv, 0)} mbarg`, seq.vpsResult === 'FAILED' ? 'bad' : '');
+        const pv6 = 1000 * p.ai(`PIAS-${n}006`).pv;
+        vpsBar.set(pv6, `${fmt(pv6, 0)} mbarg`, seq.vpsResult === 'FAILED' ? 'bad' : '');
         vpsTxt.textContent = `Result: ${seq.vpsResult}${seq.vpsResult === 'FAILED' ? ` – ${seq.vpsPhase}` : ''}`;
         vpsTxt.className = 'dvp-line' + (seq.vpsResult === 'FAILED' ? ' bad' : seq.vpsResult === 'PASSED' ? ' ok' : '');
       },
     };
   },
 };
+}
+export const bmsDisplay = makeBmsDisplay('rk');
+export const bmsSccDisplay = makeBmsDisplay('scc');

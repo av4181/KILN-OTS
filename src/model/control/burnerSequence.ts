@@ -44,6 +44,10 @@ export interface BurnerIo {
   wasteClosed: boolean; // afvalvoeding in rust: kiln-luik dicht (ZC-01012), pusher terug (ZSO-01009)
   pChamberHH: boolean; // PICS-02001 SH (2oo3)
   eStop: boolean;
+  /** externe trip (bv. noodschoorsteen XV-04001 open) */
+  extTrip?: boolean;
+  /** luchtdebiet voor het voorspoelen [Nm³/h] (standaard = airFlow) */
+  purgeFlow?: number;
   /** eerste regelkring die tijdens het opwarmen niet in CAS staat (TIC-02001, FIC-05001, FICAS-02001) of null */
   loopNotCas: string | null;
   // uitgangen (worden door toWorld naar de kleppen/regelaars geschreven)
@@ -63,7 +67,43 @@ export interface BurnerIo {
   };
 }
 
+/** teksten in permissieven, trip-oorzaken en meldingen (tags van de installatie) */
+export interface SeqLabels {
+  esd: string; ia: string; blower: string; fsll: string; pll: string; phh: string; flame: string; tchh: string; tsthh: string; kphh: string; ext: string;
+  permValves: string; permVents: string; permFlame: string; permWaste: string; permP: string; permIa: string; permFuel: string;
+  fanNoStart: string; lowFire: string; valves: string;
+}
+export const DEFAULT_LABELS: SeqLabels = {
+  esd: 'Noodstop S1/S2/S3-02001',
+  ia: 'Instrumentlucht laag PT-05003 (PALL)',
+  blower: 'Verbrandingsluchtventilator F-02001 gestopt',
+  fsll: 'Verbrandingslucht laag-laag FT-02001 (FSLL)',
+  pll: 'Aardgasdruk laag-laag PT-05001',
+  phh: 'Aardgasdruk hoog-hoog PT-05002',
+  flame: 'Vlamverlies BE-05011A/B (2oo2)',
+  tchh: 'Temperatuur uitlaat kiln hoog-hoog TT-04002A/B (2oo2)',
+  tsthh: 'Kilntemperatuur hoog-hoog TIA-02001',
+  kphh: 'Kilndruk hoog PICS-02001 (2oo3, SH)',
+  ext: 'Externe trip',
+  permValves: 'Brandstofkleppen dicht (ZSC XV-05001A/B, XV-05002A/B)',
+  permVents: 'Ventielen open (ZSO XV-05001C, XV-05002C)',
+  permFlame: 'Geen vlam gezien (BE-05011A/B)',
+  permWaste: 'Afvalvoeding in rust (ZC-01012 luik dicht, ZSO-01009 pusher terug)',
+  permP: 'Kilndruk niet hoog (PICS-02001)',
+  permIa: 'Instrumentlucht OK (PT-05003)',
+  permFuel: 'Aardgasdruk OK (PT-05001)',
+  fanNoStart: 'Primaire luchtventilator F-02001 start niet',
+  lowFire: 'Laagvuurpositie niet bevestigd (ZSL FV-05001 / luchtdebiet)',
+  valves: 'XV-05001A/B',
+};
+
 export interface BurnerSeqCfg {
+  /** teksten met de tags van deze brander */
+  labels?: Partial<SeqLabels>;
+  /** '2oo2' = twee scanners zien waakvlam en hoofdvlam (TO-101); 'pilotMain' = B bewaakt de waakvlam, A de hoofdvlam */
+  flameMode?: '2oo2' | 'pilotMain';
+  /** brandstoftrein met ontluchtingskleppen (gas, double block & bleed); olie: geen ventielen */
+  vents?: boolean;
   purgeFlow: number; // Nm³/h
   lightOffFlow: number; // Nm³/h
   coolFlow: number; // Nm³/h
@@ -119,6 +159,8 @@ export class BurnerSequence implements SimModule {
   private holdDef: AlarmDef;
   /** reden waarom de sequentie wacht (HOLD) of null */
   hold: string | null = null;
+  /** teksten met de tags van deze brander */
+  readonly L!: SeqLabels;
 
   constructor(
     private ctx: SimContext,
@@ -135,18 +177,20 @@ export class BurnerSequence implements SimModule {
     this.holdDef = { ...base, param: 'HOLD', type: 'PROCESS', priority: 'WARNING' };
     const gasInUse = (s: BurnerSequence): boolean => s.step >= 60 && s.step < 130;
     const flameExpected = (s: BurnerSequence): boolean => (s.step >= 65 && s.step < 120);
+    const L = (this.L = { ...DEFAULT_LABELS, ...cfg.labels });
     this.causes = [
-      { id: 'ESD', text: 'Noodstop S1/S2/S3-02001', active: (io) => io.eStop },
-      { id: 'IA', text: 'Instrumentlucht laag PT-05003 (PALL)', active: (io, s) => s.step >= 20 && io.pIa < cfg.pIaL },
-      { id: 'BLOWER', text: 'Verbrandingsluchtventilator F-02001 gestopt', active: (io, s) => s.step >= 30 && s.step < 150 && !io.blowerRunning },
-      { id: 'FSLL', text: 'Verbrandingslucht laag-laag FT-02001 (FSLL)', active: (io, s) => s.step >= 40 && s.step < 150 && io.airFlow < cfg.fsll },
-      { id: 'PLL', text: 'Aardgasdruk laag-laag PT-05001', active: (io, s) => gasInUse(s) && io.pFuelUp < cfg.pFuelLL },
-      { id: 'PHH', text: 'Aardgasdruk hoog-hoog PT-05002', active: (io, s) => s.step >= 70 && s.step < 120 && io.pFuelDown > cfg.pFuelHH },
-      { id: 'FLAME', text: 'Vlamverlies BE-05011A/B (2oo2)', active: (io, s) => flameExpected(s) && s.flameLostT >= cfg.ffrt },
-      { id: 'TCHHH', text: 'Temperatuur uitlaat kiln hoog-hoog TT-04002A/B (2oo2)', active: (io) => io.tChamberHH },
-      { id: 'TSTHH', text: 'Kilntemperatuur hoog-hoog TIA-02001', active: (io) => io.tStack > cfg.tStackHH },
-      { id: 'KPHH', text: 'Kilndruk hoog PICS-02001 (2oo3, SH)', active: (io) => io.pChamberHH },
+      { id: 'ESD', text: L.esd, active: (io) => io.eStop },
+      { id: 'IA', text: L.ia, active: (io, s) => s.step >= 20 && io.pIa < cfg.pIaL },
+      { id: 'BLOWER', text: L.blower, active: (io, s) => s.step >= 30 && s.step < 150 && !io.blowerRunning },
+      { id: 'FSLL', text: L.fsll, active: (io, s) => s.step >= 40 && s.step < 150 && io.airFlow < cfg.fsll },
+      { id: 'PLL', text: L.pll, active: (io, s) => gasInUse(s) && io.pFuelUp < cfg.pFuelLL },
+      { id: 'PHH', text: L.phh, active: (io, s) => s.step >= 70 && s.step < 120 && io.pFuelDown > cfg.pFuelHH },
+      { id: 'FLAME', text: L.flame, active: (io, s) => flameExpected(s) && s.flameLostT >= cfg.ffrt },
+      { id: 'TCHHH', text: L.tchh, active: (io) => io.tChamberHH },
+      { id: 'TSTHH', text: L.tsthh, active: (io) => io.tStack > cfg.tStackHH },
+      { id: 'KPHH', text: L.kphh, active: (io) => io.pChamberHH },
     ];
+    if (io.extTrip !== undefined) this.causes.push({ id: 'EXT', text: L.ext, active: (io) => !!io.extTrip });
     this.resetOutputs();
   }
 
@@ -160,18 +204,20 @@ export class BurnerSequence implements SimModule {
   }
   /** voorwaarden om te starten (safe-start check) */
   get startPermissives(): { text: string; ok: boolean }[] {
-    const io = this.io;
-    return [
+    const io = this.io, L = this.L;
+    const list = [
       { text: 'Geen TRIP / gereset', ok: !this.tripped && this.step === 10 },
-      { text: 'Brandstofkleppen dicht (ZSC XV-05001A/B, XV-05002A/B)', ok: io.fuelValvesClosed },
-      { text: 'Ventielen open (ZSO XV-05001C, XV-05002C)', ok: io.ventsOpen },
-      { text: 'Geen vlam gezien (BE-05011A/B)', ok: io.flameA < this.cfg.flameOn && io.flameB < this.cfg.flameOn },
-      { text: 'Afvalvoeding in rust (ZC-01012 luik dicht, ZSO-01009 pusher terug)', ok: io.wasteClosed },
-      { text: 'Kilndruk niet hoog (PICS-02001)', ok: !io.pChamberHH },
-      { text: 'Instrumentlucht OK (PT-05003)', ok: io.pIa >= this.cfg.pIaL },
-      { text: 'Aardgasdruk OK (PT-05001)', ok: io.pFuelUp >= this.cfg.pFuelLL },
+      { text: L.permValves, ok: io.fuelValvesClosed },
+      ...(this.cfg.vents === false ? [] : [{ text: L.permVents, ok: io.ventsOpen }]),
+      { text: L.permFlame, ok: io.flameA < this.cfg.flameOn && io.flameB < this.cfg.flameOn },
+      { text: L.permWaste, ok: io.wasteClosed },
+      { text: L.permP, ok: !io.pChamberHH },
+      { text: L.permIa, ok: io.pIa >= this.cfg.pIaL },
+      { text: L.permFuel, ok: io.pFuelUp >= this.cfg.pFuelLL },
       { text: 'Noodstop niet actief', ok: !io.eStop },
     ];
+    if (io.extTrip !== undefined) list.push({ text: `Geen externe trip (${L.ext})`, ok: !io.extTrip });
+    return list;
   }
 
   // ── operatoropdrachten ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -248,9 +294,14 @@ export class BurnerSequence implements SimModule {
     this.stepTime += dt;
     // vlambewaking (2oo2: trip pas als beide scanners de vlam verliezen; discrepantie = alarm)
     const fA = io.flameA >= c.flameOn, fB = io.flameB >= c.flameOn;
-    this.flameLostT = !fA && !fB ? this.flameLostT + dt : 0;
+    const pm = c.flameMode === 'pilotMain';
+    // 2oo2: vlam = A of B; pilotMain: B bewaakt de waakvlam (tot de hoofdvlam bewezen is), A de hoofdvlam
+    const fPilot = pm ? fB : fA || fB;
+    const fMain = pm ? fA : fA || fB;
+    const lost = pm ? (this.step < 75 ? !fB : !fA) : !fA && !fB;
+    this.flameLostT = lost ? this.flameLostT + dt : 0;
     const flameExpected = this.step >= 65 && this.step < 120;
-    this.ctx.alarms.set(this.flameDiscDef, flameExpected && fA !== fB, `Vlamdetectie ongelijk: A ${io.flameA.toFixed(0)} % / B ${io.flameB.toFixed(0)} %`, null);
+    this.ctx.alarms.set(this.flameDiscDef, !pm && flameExpected && fA !== fB, `Vlamdetectie ongelijk: A ${io.flameA.toFixed(0)} % / B ${io.flameB.toFixed(0)} %`, null);
     // vlam gezien zonder brandstof (stap 010–050) > 20 s → TRIP (safe-start check)
     this.flameSeenIdleT = this.step >= 10 && this.step <= 50 && (fA || fB) ? this.flameSeenIdleT + dt : 0;
     if (this.flameSeenIdleT > 20) this.mft('Vlam gezien zonder brandstof (safe-start check)');
@@ -280,31 +331,31 @@ export class BurnerSequence implements SimModule {
         o.blower = true;
         o.airForce = c.lightOffFlow;
         if (io.blowerRunning && io.airFlow > c.fsll) this.goto(30);
-        else if (this.stepTime > 60) this.mft('Primaire luchtventilator F-02001 start niet');
+        else if (this.stepTime > 60) this.mft(this.L.fanNoStart);
         break;
       case 30:
         o.airForce = c.purgeFlow;
-        if (io.airFlow >= 0.9 * c.purgeFlow) { this.purgedVolume = 0; this.purgeTime = 0; this.vpsResult = 'RUNNING'; this.vpsPhase = ''; this.goto(40); }
+        if ((io.purgeFlow ?? io.airFlow) >= 0.9 * c.purgeFlow) { this.purgedVolume = 0; this.purgeTime = 0; this.vpsResult = 'RUNNING'; this.vpsPhase = ''; this.goto(40); }
         else if (this.stepTime > 240) this.mft('Spoeldebiet niet bereikt binnen 4 min (FSH)');
         break;
       case 40:
         o.airForce = c.purgeFlow;
-        if (io.airFlow < 0.8 * c.purgeFlow) { this.mft('Spoeldebiet verloren tijdens voorspoelen'); break; }
+        if ((io.purgeFlow ?? io.airFlow) < 0.8 * c.purgeFlow) { this.mft('Spoeldebiet verloren tijdens voorspoelen'); break; }
         this.purge(dt);
         this.vps(dt);
-        if (this.vpsResult === 'FAILED') { this.mft(`Valve proving XV-05001A/B mislukt (${this.vpsPhase})`); break; }
+        if (this.vpsResult === 'FAILED') { this.mft(`Valve proving ${this.L.valves} mislukt (${this.vpsPhase})`); break; }
         if (this.purgeDone && this.vpsResult === 'PASSED') this.goto(50);
         break;
       case 50:
         o.airForce = c.lightOffFlow;
         o.fvForce = c.lowFirePos;
         if (Math.abs(io.airFlow - c.lightOffFlow) < 0.2 * c.lightOffFlow && io.fvLowFire && this.stepTime > 5) this.goto(60);
-        else if (this.stepTime > 120) this.mft('Laagvuurpositie niet bevestigd (ZSL FV-05001 / luchtdebiet)');
+        else if (this.stepTime > 120) this.mft(this.L.lowFire);
         break;
       case 60: // waakvlam trial for ignition
         o.xv102c = false; o.xv102a = true; o.xv102b = true; o.igniter = true;
         if (this.stepTime >= 10) {
-          if (fA || fB) this.goto(65);
+          if (fPilot) this.goto(65);
           else this.mft('Geen waakvlam na TFI 10 s');
         }
         break;
@@ -315,7 +366,7 @@ export class BurnerSequence implements SimModule {
       case 70: // hoofdvlam trial for ignition
         o.xv101c = false; o.xv101a = true; o.xv101b = true; o.fvForce = c.lowFirePos;
         if (this.stepTime >= 10) {
-          if (fA || fB) this.goto(75);
+          if (fMain) this.goto(75);
           else this.mft('Geen hoofdvlam na TFI 10 s');
         }
         break;
@@ -350,7 +401,7 @@ export class BurnerSequence implements SimModule {
         o.fvForce = c.lowFirePos; o.airForce = c.lightOffFlow * 1.5; o.ticSp = null;
         if (this.stepTime >= 60) this.goto(120);
         break;
-      case 120: // hoofdgas dicht
+      case 120: // hoofdbrandstof dicht
         o.xv101a = false; o.xv101b = false; o.xv101c = true; o.fvForce = 0;
         if (io.fuelValvesClosed && this.stepTime > 3) { this.purgedVolume = 0; this.purgeTime = 0; this.goto(130); }
         break;
@@ -377,7 +428,7 @@ export class BurnerSequence implements SimModule {
 
   /** spoelvolume integreren (Nm³/h lucht → werkelijke m³ bij ~20 °C is voldoende nauwkeurig, conservatief bij hete kamer) */
   private purge(dt: number): void {
-    this.purgedVolume += (this.io.airFlow / 3600) * dt;
+    this.purgedVolume += ((this.io.purgeFlow ?? this.io.airFlow) / 3600) * dt;
     this.purgeTime += dt;
   }
   get purgeDone(): boolean { return this.purgedVolume >= 5 * this.cfg.purgeVolume && this.purgeTime >= this.cfg.purgeMinTime; }
@@ -385,6 +436,8 @@ export class BurnerSequence implements SimModule {
 
   /** valve proving (narrative PK-2002 stappen A–E): lek-test XV-05001A met B open naar de kamer, daarna XV-05001B met A open */
   private vpsT = 0;
+  private get vpsA(): string { return this.L.valves.split('/')[0]; }
+  private get vpsB(): string { const [a, b] = this.L.valves.split('/'); return b?.includes('-') ? b : a.slice(0, a.length - (b?.length ?? 0)) + (b ?? ''); }
   private vps(dt: number): void {
     if (this.vpsResult !== 'RUNNING') return;
     const o = this.io.out, v = this.cfg.vps, p = this.io.pVps;
@@ -394,15 +447,18 @@ export class BurnerSequence implements SimModule {
     switch (this.vpsPhase) {
       case 'A': // ventiel sluiten
         o.xv101c = false; o.xv101a = false; o.xv101b = false;
+        // olie (geen ventiel): de tussenruimte ontlast naar de brander via XV-b en de regelklep → regelklep alvast open
+        if (this.cfg.vents === false) o.fvForce = 100;
         if (this.vpsT >= v.stab) next('B');
         break;
       case 'B': // XV-05001B open: tussenruimte drukloos maken, snelle drukdaling-test XV-05001A
         o.xv101b = true;
-        if (this.vpsT >= v.quick) { if (p > v.lowLim) { this.vpsResult = 'FAILED'; this.vpsPhase = 'B: XV-05001A lekt (druk blijft)'; } else next('C'); }
+        if (this.vpsT >= v.quick) { if (p > v.lowLim) { this.vpsResult = 'FAILED'; this.vpsPhase = `B: ${this.vpsA} lekt (druk blijft)`; } else next('C'); }
         break;
       case 'C': // XV-05001B dicht, 22 s: druk mag niet stijgen (XV-05001A lek)
         o.xv101b = false;
-        if (this.vpsT >= v.test) { if (p > v.lowLim) { this.vpsResult = 'FAILED'; this.vpsPhase = 'C: XV-05001A lekt (drukopbouw)'; } else next('D'); }
+        if (this.cfg.vents === false) o.fvForce = 0;
+        if (this.vpsT >= v.test) { if (p > v.lowLim) { this.vpsResult = 'FAILED'; this.vpsPhase = `C: ${this.vpsA} lekt (drukopbouw)`; } else next('D'); }
         break;
       case 'D': // XV-05001A open: tussenruimte op druk
         o.xv101a = true;
@@ -411,7 +467,7 @@ export class BurnerSequence implements SimModule {
       case 'E': // XV-05001A dicht, 22 s: druk mag niet zakken (XV-05001B lek)
         o.xv101a = false;
         if (this.vpsT >= v.test) {
-          if (p < v.highLim) { this.vpsResult = 'FAILED'; this.vpsPhase = 'E: XV-05001B lekt (drukverlies)'; }
+          if (p < v.highLim) { this.vpsResult = 'FAILED'; this.vpsPhase = `E: ${this.vpsB} lekt (drukverlies)`; }
           else { o.xv101c = true; this.vpsResult = 'PASSED'; this.vpsPhase = 'OK'; }
         }
         break;
@@ -423,5 +479,5 @@ export const STEP_NAMES: Record<number, string> = {
   0: 'TRIP – RESET VEREIST', 1: 'TRIP – NASPOELEN', 10: 'GEREED (SAFE-START)', 20: 'VENTILATOR START', 30: 'SPOELPOSITIE LUCHT',
   40: 'VOORSPOELEN + VALVE PROVING', 50: 'LAAGVUURPOSITIE', 60: 'WAAKVLAM TFI', 65: 'WAAKVLAM STABIEL', 70: 'HOOFDVLAM TFI',
   75: 'HOOFDVLAM STABIEL', 80: 'OPWARMEN 1 (400 °C)', 85: 'OPWARMEN 2 (700 °C)', 90: 'OPWARMEN 3 (SP)', 95: 'OP TEMPERATUUR – RUN',
-  100: 'STOP: AFVALVOEDING UIT', 110: 'STOP: AFBOUWEN LAAGVUUR', 120: 'STOP: HOOFDGAS DICHT', 130: 'NASPOELEN', 140: 'AFKOELEN', 150: 'VENTILATOR STOP',
+  100: 'STOP: AFVALVOEDING UIT', 110: 'STOP: AFBOUWEN LAAGVUUR', 120: 'STOP: BRANDSTOF DICHT', 130: 'NASPOELEN', 140: 'AFKOELEN', 150: 'VENTILATOR STOP',
 };

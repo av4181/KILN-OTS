@@ -63,6 +63,7 @@ export const DESIGN = {
     fgrShutoff: 1.0, // HV-2820
     fgrLower: 0.08, // TV-2308 incl. nozzles
     fgrUpper: 0.08, // TV-2312 incl. nozzles
+    emergencyRelease: 1.2 as number | undefined, // Struga XV-04001 noodschoorsteen (aanname ≈ DN1200)
   },
   /** randvoorwaarde stroomafwaarts: rookgastemperatuur na ketel/eco (aanzuig ID-fan en FGR) */
   boilerOutT: 200,

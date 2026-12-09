@@ -33,6 +33,9 @@ export interface FlameCfg {
   /** zelfontbrandingstemperatuur kamer [°C] */
   tAutoIgnition?: number;
   ignitionDelay?: number; // s
+  /** vlamdetectie: 'uv2' = twee UV-scanners die waakvlam én hoofdvlam zien (TO-101);
+   *  'ir+ion' = scanner A ziet enkel de hoofdvlam (IR/UV, BI-0x001), B is een ionisatiestaaf in de waakvlam (BA-0x001) */
+  detection?: 'uv2' | 'ir+ion';
 }
 
 export interface FlameIn {
@@ -75,7 +78,7 @@ export class Flame implements Malfunctional {
   private noise = [0, 0];
 
   constructor(readonly tag: string, c: FlameCfg) {
-    this.cfg = { minFire: 0.03, phiLeanCold: 0.25, phiLeanHot: 0.12, phiRich: 2.5, blowOff: 1.25, tAutoIgnition: 750, ignitionDelay: 1.0, ...c };
+    this.cfg = { minFire: 0.03, phiLeanCold: 0.25, phiLeanHot: 0.12, phiRich: 2.5, blowOff: 1.25, tAutoIgnition: 750, ignitionDelay: 1.0, detection: 'uv2', ...c };
   }
 
   step(dt: number, i: FlameIn): void {
@@ -139,10 +142,11 @@ export class Flame implements Malfunctional {
     // UV-scanners (elk met eigen ruis en kijkhoek)
     let base = 0;
     if (this.mainFlame) base = 55 + 35 * clamp(fuelKW / c.designKW, 0, 1);
-    else if (this.pilotFlame) base = 30;
+    else if (this.pilotFlame && c.detection === 'uv2') base = 30;
+    const ion = c.detection === 'ir+ion';
     for (const k of [0, 1] as const) {
       this.noise[k] += rnd() * 2 - this.noise[k] * 0.2;
-      let sig = base > 0 ? base * (k === 0 ? 1 : 0.92) + this.noise[k] : 0;
+      let sig = ion && k === 1 ? (this.pilotFlame ? 85 + this.noise[k] : 0) : base > 0 ? base * (k === 0 ? 1 : 0.92) + this.noise[k] : 0;
       if (this.scannerFail[k]) sig = 0;
       if (this.scannerStuck[k]) sig = 75;
       this.scanners[k] = clamp(sig, 0, 100);

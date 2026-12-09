@@ -22,6 +22,14 @@ export interface LanceCfg {
   pAtomNomBarg?: number;
   density: number;
   strokeTime?: number;
+  /** Struga (P&ID 0003/0005/0006): twee blokkleppen in serie (XV-a, XV-b), elk met ZSO/ZSC */
+  doubleBlock?: boolean;
+  /** vernevelingslucht met eigen afsluiter en debietregelklep (FICAS): maximaal debiet [Nm³/h]; zonder = oude aan/uit-lucht */
+  atomMaxNm3h?: number;
+  /** nominale lucht/vloeistof-verhouding voor goede verneveling [kg/kg] */
+  alrNom?: number;
+  /** omschrijving voor de schermen */
+  name?: string;
 }
 
 export class LiquidLance implements Malfunctional {
@@ -33,6 +41,16 @@ export class LiquidLance implements Malfunctional {
   fvCmd = 0; // 0..1
   fvPos = 0;
   atomCmd = false; // vernevelingslucht open
+  /** Struga: tweede blokklep en geregelde vernevelingslucht */
+  hv2Cmd = false;
+  hv2Pos = 0;
+  atomXvCmd = false;
+  atomXvPos = 0;
+  atomFvCmd = 0; // 0..1
+  atomFvPos = 0;
+  atomNm3h = 0;
+  /** vernevelingslucht die in de kamer komt [kg/s] */
+  atomKgs = 0;
   /** uitgangen */
   kgs = 0;
   pLance = 0; // barg vóór de nozzle
@@ -64,7 +82,12 @@ export class LiquidLance implements Malfunctional {
     this.hvPos += clamp((this.hvCmd ? 1 : 0) - this.hvPos, -2 * st, 2 * st);
     this.fvPos += clamp(clamp(this.fvCmd, 0, 1) - this.fvPos, -st, st);
     const avNz = this.avNz * (1 - 0.98 * clamp(this.plug, 0, 1));
-    const avV = this.avFv * this.fvPos * (this.hvPos > 0.95 ? 1 : this.hvPos);
+    let blk = this.hvPos;
+    if (c.doubleBlock) {
+      this.hv2Pos += clamp((this.hv2Cmd ? 1 : 0) - this.hv2Pos, -2 * st, 2 * st);
+      blk = Math.min(this.hvPos, this.hv2Pos);
+    }
+    const avV = this.avFv * this.fvPos * (blk > 0.95 ? 1 : blk);
     const avEff = avV > 0 && avNz > 0 ? 1 / Math.sqrt(1 / (avV * avV) + 1 / (avNz * avNz)) : 0;
     let m = 0;
     if (this.pumpRunning && avEff > 0) {
@@ -78,7 +101,20 @@ export class LiquidLance implements Malfunctional {
     }
     this.kgs = m;
     this.pLance = avNz > 0 ? (m / avNz) ** 2 / c.density / 1e5 : this.pumpRunning ? c.pPumpBarg : 0;
-    if (c.atomizing) {
+    if (c.atomizing && c.atomMaxNm3h) {
+      // geregelde vernevelingslucht: XV + FCV (FICAS), druk aan de lans ∝ debiet²
+      const sa = dt / 3;
+      this.atomXvPos += clamp((this.atomXvCmd ? 1 : 0) - this.atomXvPos, -sa, sa);
+      this.atomFvPos += clamp(clamp(this.atomFvCmd, 0, 1) - this.atomFvPos, -sa / 2, sa / 2);
+      const loss = clamp(this.atomLoss, 0, 1);
+      this.atomNm3h = c.atomMaxNm3h * this.atomXvPos * this.atomFvPos * (1 - loss);
+      this.atomKgs = (this.atomNm3h * 1.293) / 3600;
+      const fr = this.atomNm3h / c.atomMaxNm3h;
+      this.pAtom = this.atomNm3h > 0.5 ? 0.2 + (c.pAtomNomBarg ?? 3) * fr * fr : 0;
+      const alr = m > 1e-6 ? this.atomKgs / m : 99;
+      this.quality = m > 0 ? clamp((alr / (c.alrNom ?? 0.25) - 0.2) / 0.6, 0, 1) : 1;
+    } else if (c.atomizing) {
+      this.atomKgs = 0;
       const pn = c.pAtomNomBarg ?? 4;
       this.pAtom = this.atomCmd ? pn * (1 - clamp(this.atomLoss, 0, 1)) : 0;
       this.quality = m > 0 ? clamp((this.pAtom / pn - 0.2) / 0.6, 0, 1) : 1;

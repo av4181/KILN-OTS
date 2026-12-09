@@ -6,12 +6,22 @@ Webgebaseerde OTS (TypeScript, Vite) voor de draaitrommeloven van Remondis Strug
 
 v0.2 bevat de eerste HMI's, opgebouwd volgens de P&ID's B14.10980-ENG-PRO-PD-0001 en -0002:
 
-| Display | Inhoud |
-|---|---|
-| **Rotary kiln** (home) | kiln H-02001 met temperatuurprofiel, steunbrander B-02001, druk/temperatuur 2oo3, PIC-02006 (ID-fan), F-02001 primaire lucht (FICAS-02001, SIC-02002, TCV-02001 FO), F-02002 afdichtingslucht, aandrijving + rotatie/scheefloop, noodstoppen S1/S2/S3-02001, kiln-uitlaat/ontslakkingskamer (PID 0004 als referentie) |
-| **Feed** | apron feeder C-01002, voedingschute C-01005 (kleppen-luchtsluis, LIAS/WIAS/TIAS, stoom), pusher + kiln-luik, vatenlader C-01001, bakkenliften C-01003/C-01004, hydraulische groep P-01001-A/B, equipment modules EM-01005/01001/01003/01004, automatische voeding (cycli/h, batchgewicht) |
-| **BMS** | SEQ-02001 volledig overgenomen van TO-101 (SEQ-101): stappenketen, purge, valve proving A–E, waakvlam/hoofdvlam-TFI, opwarmcurve, startvoorwaarden, trips met first-out |
-| **Trends** | temperaturen, lucht/brandstof, voeding |
+Hiërarchie (navigatiebalk: Home, dan de L2-tabs; de ▾ van een tab opent zijn L3-schermen):
+
+| Niveau | Display | Inhoud |
+|---|---|---|
+| L1 | **Home** | overzicht voeding → kiln → SCC → ketel met kernwaarden en een knop naar elk display |
+| L2 | **Feed** (P&ID 0001) | apron feeder C-01002, voedingschute C-01005, pusher + kiln-luik, vatenlader, bakkenliften, hydraulische groep, EM-01005/01001/01003/01004 |
+| L2 | **Rotary kiln** (P&ID 0002) | kiln H-02001, druk/temperatuur 2oo3, PIC-02006, F-02001 primaire lucht, F-02002 afdichtingslucht, aandrijving, noodstoppen |
+| L3 | └ **RK lances** (0003) | L-02001 (LCV) en L-02002 (pasteus) |
+| L3 | └ **RK burner** (0005) | HCV-lans L-02003, LFO-skid 1, B-02001, F-05001 |
+| L3 | └ **BMS kiln** | SEQ-02001: stappenketen, purge, valve proving, TFI, opwarmcurve, permissieven, trips met first-out |
+| L2 | **SCC** (P&ID 0004) | naverbrander I-04001, TICAS-04001, F-04001 SCC-lucht, noodschoorsteen XV-04001, natte ontslakker C-04001 |
+| L3 | └ **SCC lances** (0003) | L-04001 (LCV) |
+| L3 | └ **SCC burner** (0006) | HCV-lans L-04002, LFO-skid 2, B-04001, F-06001 |
+| L3 | └ **BMS SCC** | SEQ-04001 |
+| L2 | **Lances** (0003) | alle drie de P&ID 0003-lansen op één scherm |
+| – | **Trends** | via het home-display en de trendknop in de werkbalk |
 
 Enkel DCS/SPLC-signalen (vierkante bubbels op de P&ID) staan op de schermen; lokale meters zijn weggelaten.
 Zie **docs/HMI.md** voor de tagkeuze, de voorlopige tags en de open punten.
@@ -158,5 +168,5 @@ verblijftijd ≈ 2,6 s; ≈ 35 000 Nm³/h rookgas; energiebalans sluit op ≈ 0,
 - `basicControl.ts` is géén DCS: geen OXI/REDU-omschakeling, geen purge/lektest-sequentie, geen alarmen. Volgende stap: DCS-laag
   uit HDPE-OTS porteren, SFC's uit FD part 0–3 en 10, BMS-scherm, daarna de procesbeelden.
 - Nog geen snapshots/IC-opslag (komt met de scenario-engine).
-- Struga stookt de steunbranders op LFO; B-02001 gebruikt (zoals TO-101) aardgas tot P&ID 0005/0018 beschikbaar zijn.
+- De steunbranders B-02001 / B-04001 stoken LFO (6 MW elk) volgens P&ID 0005/0006; P&ID 0018 (distributie) ontbreekt nog: vaste aanvoerdruk.
 - De vulgraad van de kiln (≈ 1 % bij 2 t/h) ligt onder het ontwerpvenster 3–12 %: het bedmodel verdient kalibratie op Struga-data.

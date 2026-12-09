@@ -25,13 +25,18 @@ export const TREND_GROUPS: TrendGroup[] = [
   },
   {
     id: 'AIR', title: 'Primaire lucht F-02001', span: 1800,
-    note: 'FICAS-02001 (SP uit FY-02001: afval × λ + gas × AFR + extra lucht), ventilatortoerental SIC-02002, O2 ketel-uitlaat AIAS-08004.',
+    note: 'FICAS-02001 (SP uit FY-02001: afval en kiln-lansen × λ + extra lucht), ventilatortoerental SIC-02002, O2 ketel-uitlaat AIAS-08004.',
     pens: [pv('FICAS-02001', 'Lucht', 0, 25000), sp('FICAS-02001', 'SP lucht', 0, 25000), pv('SIC-02002', 'Toerental %', 0, 100), ai('AIAS-08004', 'O2 %', 0, 25), ai('PICAS-02004', 'P inlaat', -5, 20)],
   },
   {
     id: 'BURN', title: 'Brander B-02001', span: 1800,
-    note: 'Aardgas, scanners en druk. Bij opstart: spoeldebiet 9000, ontstekingsdebiet 3000 Nm³/h primaire lucht.',
-    pens: [pv('FIC-05001', 'Aardgas', 0, 800), sp('FIC-05001', 'SP gas', 0, 800), ai('BE-05011A', 'Scanner A', 0, 100), ai('PT-05001', 'P gas', 0, 3000), pv('FICAS-02001', 'Lucht', 0, 25000)],
+    note: 'LFO-debiet, hoofdvlam (BI-05001), oliedruk vóór de blokkleppen en branderlucht FICAS-05004. Bij opstart: primaire lucht 9000 (spoelen), 3000 Nm³/h (ontsteken).',
+    pens: [ai('FIA-05003', 'LFO kg/h', 0, 800), ai('BI-05001', 'Hoofdvlam', 0, 100), ai('PIAS-05005', 'P LFO', 0, 16), pv('FICAS-05004', 'Branderlucht', 0, 10000), pv('FICAS-02001', 'Primaire lucht', 0, 25000)],
+  },
+  {
+    id: 'SCC', title: 'SCC I-04001 / brander B-04001', span: 3600,
+    note: 'SCC-temperatuur TICAS-04001 (SP 1100 °C, ≥ 850 °C voor de voeding), LFO-debiet B-04001, branderlucht en O2 na de SCC.',
+    pens: [pv('TICAS-04001', 'T SCC', 0, 1400), sp('TICAS-04001', 'SP', 0, 1400), ai('FIA-06003', 'LFO kg/h', 0, 800), pv('FICAS-06008', 'Branderlucht', 0, 10000), ai('AIAS-08004', 'O2 %', 0, 25)],
   },
   {
     id: 'FEED', title: 'Voeding C-01005', span: 3600,

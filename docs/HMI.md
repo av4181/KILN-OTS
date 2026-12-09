@@ -1,6 +1,8 @@
-# HMI's voeding en kiln – tagkeuze en open punten
+# HMI's Struga – tagkeuze en open punten
 
-Bron: P&ID B14.10980-ENG-PRO-PD-0001 (solid waste feeding) en -0002 (rotary kiln), rev. 02, en de Process Description (PD).
+Bron: P&ID B14.10980-ENG-PRO-PD-0001 (solid waste feeding), -0002 (rotary kiln), -0003 (lances), -0004 (SCC + deashing),
+-0005 (RK burners), -0006 (SCC burners), de Process Description (PD), FD 2181-439-CL-02.3 (SCC), de Europem-FD 2232-444-CL-02.09
+(SCC support burner) en de SANOCW-specificatie.
 Legende (blad 3): cirkel = veldinstrument (lokaal, **niet** op de HMI); cirkel in vierkant = DCS; cirkel in vierkant met ruit = SPLC.
 
 ## Op de HMI (DCS/SPLC volgens de P&ID)
@@ -30,6 +32,36 @@ Weggelaten (lokaal): TI-01001, PI-01001/02/03, PSV-01001/02, CCTV.
 | Afdichtingslucht F-02002 | M-02002, SIC-02001/ST-02001, PIA-02002 (AL), VIA-02001 (H), TIAS-02002 (AH, SHH) |
 | Referenties | TICS-04002 (kiln-uitlaat, PID 0004), AIAS-08004 (O2 ketel-uitlaat, PID 0008) |
 
+**P&ID 0003 – lansen (scherm LANCES, L3)**
+
+| Lans | DCS-signalen |
+|---|---|
+| L-02001 RK LCV | PIA-03001, XV-03001/XV-03002 (ZSO/ZSC), FICA-03002 → FCV-03001, PIA-03002; verneveling XV-03008, FICAS-03003 → FCV-03002, PIAS-03003; EM-03001 |
+| L-04001 SCC LCV | PIA-03004, XV-03003/XV-03004, FICA-03005 → FCV-03003, PIA-03005; verneveling XV-03005, FICAS-03006 → FCV-03004, PIAS-03006; EM-03003 |
+| L-02002 RK pasteus | PIA-03007, XV-03006/XV-03007, FICA-03008 → FCV-03005, PIA-03008 (geen verneveling); EM-03002 |
+
+Weggelaten (lokaal): FT-03001/03004/03007 koellucht, PCV's, PI's.
+
+**P&ID 0004 – SCC + ontslakking (scherm SCC, L3)**
+
+| Functie | DCS-signalen |
+|---|---|
+| SCC-uitlaat | TI-04001A/B/C → TICAS-04001 (2oo3, SP 1100 °C, AH 1250, SHH 1300, AL 1000, SLL 850), TI-04001, PI-04001A/B/C → PICA-04001 |
+| Kiln-uitlaat | TIA-04002A/B/C → TICS-04002 |
+| F-04001 SCC-lucht | M-04001, SIC-04001, PICA-04002, TIC-04001 → TCV-04001 (FO, min. 20 % koeling), TZI-04001 |
+| Noodschoorsteen | XV-04001 (ZSO/ZSC), UC-04001 vergrendeling, HS-04001 testknop |
+| C-04001 natte ontslakker | M-04002, SIC-04002, SIAS-04001, LIAS-04001, LSH-04002, LSL-04001, XV-04002 waterbijvulling |
+
+**P&ID 0005 / 0006 – branders (schermen RK burner / SCC burner, L3; BMS kiln / BMS SCC, L2)**
+
+| Functie | DCS-signalen (n = 05 RK, 06 SCC) |
+|---|---|
+| HCV-lans L-02003 / L-04002 | A-lijn HCV: PIA-0n001, XV-0n001/0n002, FICA-0n001 → FCV-0n001, PIA-0n002; B-lijn HCV halogeen: PIA-0n003, XV-0n003/0n004, FICA-0n002 → FCV-0n002, PIA-0n004; gedeelde verneveling XV-0n009, FIAS-0n005 |
+| LFO-skid | XV-0n010 perslucht; reinigingslucht XV-0n011, FICAS-0n005 → FCV-0n004; waakvlamlucht XV-0n012, FICAS-0n006 → FCV-0n005; FIA-0n003, PIAS-0n005, XV-0n007/XV-0n008 (dubbele blokklep, geen ventiel), PIAS-0n006 (valve proving), PIAS-05007 / PIA-06007, TCV-0n001 (gestuurd door TICS-04002 / TICAS-04001), ZI-0n001; waakvlam XV-0n005/0n006, BZY-0n001 |
+| Vlam | BI-0n001 hoofdvlam (IR), BA-0n001 waakvlam (ionisatie) |
+| F-0n001 branderlucht | M-0n001, SIC-0n001, PICAS-0n009, PIAS-0n008, TIAS-0n001, FICAS-05004 / FICAS-06008 → FCV-0n003 (FO) |
+| BMS | SEQ-02001 (B-02001), SEQ-04001 (B-04001) |
+
 Weggelaten (lokaal): IC-02001 (CCTV mantel), handafsluiters.
 
 ## Voorlopige tags (OTS-toewijzing – te bevestigen)
@@ -46,15 +78,27 @@ tags toegekend die de nummering van de P&ID volgen:
 | SIC-01001 | toerental apron feeder (VSD M-01001) |
 | M-02003 / M-02004, SIC-02003 | kilnaandrijving (2 motoren zonder tag op de P&ID), kilntoerental |
 | EM-01005 / EM-01001 / EM-01003 / EM-01004 | voedingscyclus, vatenlader, bakkenkippers |
-| SEQ-02001, FIC-05001, FT/PT-05001…05004, XV-05001A/B/C, XV-05002A/B/C, XMR-05011, BE-05011A/B | brander B-02001 en brandstoftrein (PID 0005 niet aangeleverd) |
-| TI-04002A/B, TI-04001, PI-04001, LI-04001, TI-04003 | kiln-uitlaat, ontslakkingskamer, natte ontslakker, SCC-uitlaat (PID 0004 niet aangeleverd) |
+| SEQ-02001 / SEQ-04001 | BMS-sequenties van B-02001 en B-04001 |
+| EM-03001…03003, EM-0n001/0n002 | equipment modules van de lansen (START/STOP) |
+| UC-04001 | vergrendeling noodschoorsteen |
+| M-04002, XV-04002 | **dubbele tags op P&ID 0004**: de P&ID gebruikt M-04001 voor zowel ventilator F-04001 als ontslakker C-04001, en XV-04001 voor zowel de noodschoorsteen als de waterbijvulling. De OTS nummert de tweede telkens 04002. |
+| FIAS-0n005 | **dubbele tag op P&ID 0005/0006**: FT-0n005 staat zowel bij de reinigingslucht (FICAS-0n005) als bij de vernevelingslucht van de HCV-lans. De OTS gebruikt FICAS-0n005 voor de reinigingslucht en FIAS-0n005 voor de verneveling. |
 | AIC-08004 | O2-trim van de primaire lucht op AIAS-08004 |
 
 ## Regelfilosofie zoals geïmplementeerd
 
-- **TICS-04002** (kiln-uitlaat, SP 1000 °C) werkt in split range zoals TIC-120 van TO-101: uitgang 50–100 % → brandstofvraag
-  B-02001 (FIC-05001), 0–50 % → extra primaire lucht. Zo volgt het "kiln-temperatuur via verbrandingslucht; brander bij te koud" uit de PD.
-- **FY-02001** = λ·stoichiometrische lucht van het afval (20-min gemiddelde) + gas × AFR × 1,2 + max(extra lucht TICS, AIC-08004).
+- **TICS-04002** (kiln-uitlaat, SP 1000 °C) werkt in split range zoals TIC-120 van TO-101: uitgang 50–100 % → TCV-05001 van
+  B-02001 (olie), 0–50 % → extra primaire lucht. Zo volgt het "kiln-temperatuur via verbrandingslucht; brander bij te koud" uit de PD.
+- **TICAS-04001** (SCC-uitlaat, SP 1100 °C) stuurt TCV-06001 van B-04001; de SCC-lucht F-04001 regelt op toerental (SIC-04001, SP 30 %),
+  TIC-04001 (SP = TICAS-SP + 50 °C) opent TCV-04001 om te koelen.
+- **Branderlucht** FICAS-05004 / FICAS-06008 = olie × stoichiometrische lucht × λ 1,15 (min. 600 Nm³/h koellucht); PICAS-0n009 houdt de
+  ventilatordruk via SIC-0n001. De branderlucht komt bovenop de primaire lucht.
+- **FY-02001** = λ·stoichiometrische lucht van afval en kiln-lansen (20-min gemiddelde) + max(extra lucht TICS, AIC-08004).
+- **Lansen**: FICA in CAS volgen TICS-04002 / TICAS-04001 (LCV koelen, HCV verwarmen). Permissief: kamer op temperatuur (kiln > 850 °C /
+  SCC > 850 °C) en brander in RUN. START = vernevelingslucht open → blokkleppen open → regeling vrij; STOP = debiet 0 → kleppen dicht →
+  30 s uitblazen → verneveling dicht (tenzij de andere lijn van dezelfde lans nog loopt).
+- **Noodschoorsteen XV-04001** opent bij een noodstop, bij O2 laag-laag (AIAS-08004) langer dan 30 s of met HS-04001; beide branders
+  trippen en de voeding blokkeert tot RESET op het SCC-scherm.
 - **FICAS-02001** stuurt in split: 0–30 % → TCV-02001 knijpt bij minimumtoerental, 30–100 % → SIC-02002 (VSD M-02001).
   Op de P&ID gaan TICS-04002 en AIAS-08004 naar SIC-02002 en TCV-02001; PICAS-02004 is hier enkel alarm/SLL.
 - **WY-01001** (OTS-logica): de apron feeder vult de chute tot het batchgewicht (WIAS-01001, standaard 150 kg), EM-01005 duwt ± 20×/h.
@@ -63,10 +107,10 @@ tags toegekend die de nummering van de P&ID volgen:
 
 ## Open punten / nodig voor de volgende stap
 
-1. **P&ID 0004** (SCC, ontslakkingskamer, TICS-04002): nu als referentieblok met voorlopige tags.
-2. **P&ID 0005 + 0018** (brandstoftoevoer branders, LFO): de Struga-branders stoken **lichte stookolie**; B-02001 gebruikt nu het
-   aardgastrein van TO-101 (double block & bleed, valve proving). Een olietrein (pomp, retourleiding, verneveling) volgt zodra 0005/0018 er zijn.
-   Vlamdetectie: PD noemt ionisatie (waakvlam) en IR/UV (hoofdvlam); nu twee UV-scanners zoals TO-101.
-3. **P&ID 0003** (lansen L-02001 LCV-vloeistof, L-02002 pasteus afval): op het display als aansluiting zonder signalen.
+1. **Dubbele tags** op P&ID 0004/0005/0006 (zie hierboven): bevestigen of corrigeren.
+2. **P&ID 0018** (LFO-distributie, HCV-tanks): de skids krijgen nu 10 barg aanvoer en 8 barg na PCV-0n003; pomp en retour zijn niet gemodelleerd.
+3. **Valve proving olie**: zonder ventiel ontlast de middenleiding via XV-0n008 en een open TCV-0n001 naar de brander (fase A).
+   Grenzen en tijden zijn ingeschat; de C&E van Europem bevestigen.
+4. **Noodschoorsteen**: openingsvoorwaarden (noodstop, O2 laag-laag 30 s, testknop) volgen het SCC-FD; de exacte C&E nakijken.
 4. Signaallijnen rond SIC-02002 / TCV-02001 / PICAS-02004: de interpretatie hierboven graag bevestigen (cause & effect of control narrative).
 5. Kilnaandrijving: tags van de twee motoren en van de koppelbewaking (noot 1).

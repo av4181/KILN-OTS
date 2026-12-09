@@ -223,3 +223,14 @@ table.comp td.num { text-align: right; font-family: Consolas, monospace; }
 .fe-cell span { width: 34px; text-align: right; }
 .fe-sum { font-family: 'Consolas', monospace; }
 .fe-sum.bad, .fe-warn { color: #c00000; }
+
+/* ---- home-display (L1): navigatieblok ---- */
+.home-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.home-col { min-width: 0; }
+.home-col { display: flex; flex-direction: column; gap: 6px; }
+.home-l2, .home-l3 { text-align: left; cursor: pointer; border: 1px solid #9aa6ba; border-radius: 2px; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; font: inherit; }
+.home-l2 { background: #c9d3e4; font-size: 13px; }
+.home-l3 { background: #e6ebf3; margin-left: 16px; font-size: 12px; }
+.home-l2:hover, .home-l3:hover { background: #fff; border-color: #2f6fd0; }
+.home-l2 span, .home-l3 span { font-size: 10px; color: #4a5568; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-blk:hover rect { stroke: #2f6fd0; stroke-width: 3; }
