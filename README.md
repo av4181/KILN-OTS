@@ -21,10 +21,11 @@ Hiërarchie (navigatiebalk: Home, dan de L2-tabs; de ▾ van een tab opent zijn 
 | L3 | └ **SCC burner** (0006) | HCV-lans L-04002, LFO-skid 2, B-04001, F-06001 |
 | L3 | └ **BMS SCC** | SEQ-04001 |
 | L2 | **Lances** (0003) | alle drie de P&ID 0003-lansen op één scherm |
+| L4 | └ **Lxxxxx seq** | sequentiedisplay per lanslijn (EM-03001 … EM-06002, 7 lijnen): stappenketen C1–C9, START/STOP/PURGE/FORCED STOP, voorwaarden – onder het L3-scherm van die lans |
 | – | **Trends** | via het home-display en de trendknop in de werkbalk |
 
 Enkel DCS/SPLC-signalen (vierkante bubbels op de P&ID) staan op de schermen; lokale meters zijn weggelaten.
-Zie **docs/HMI.md** voor de tagkeuze, de voorlopige tags en de open punten.
+Zie **docs/HMI.md** voor de tagkeuze, de voorlopige tags en de open punten. **docs/FD-analyse.md** vergelijkt de sequenties en vergrendelingen met de Europem-FD's, de SCR/SNCR-sequentie en de twee BMS-documenten.
 
 ```
 npm install

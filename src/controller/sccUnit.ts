@@ -17,7 +17,9 @@
  * OTS-tags: SIC-04001 (toerental F-04001), TIC-04001 (koellucht via TCV-04001), SIC-04002 (snelheid ontslakker).
  *
  * Regeling (interpretatie, met de Blue Paper FD part 3 als referentie voor SCA en WAC):
- *   SIC-04001  toerental F-04001 (operator-SP); bij O2 laag-laag (AIAS-08004 SLL) 100 % ("fast reaction", spec SANOCW §2.3)
+ *   SIC-04001  toerental F-04001 in CAS vanuit SY-04001 = max(AIC-04001, TIC-04001, 30 %) – maximumselector van FD part 3
+ *              §3.2.1 (TIC-2325 / QIC-2321); bij O2 laag-laag (AIAS-08004 SLL) 100 % ("fast reaction", spec SANOCW §2.3)
+ *   AIC-04001  O2-regeling (OTS-tag) op AIAS-08004 (O2 ketel-uitlaat, Struga heeft geen O2-meting na de SCC), SP 6 %, reverse
  *   TIC-04001  TICAS-04001 boven SP + 50 °C → TCV-04001 verder open (koelen met lucht), minimum 20 %
  *   LY-04001   suppletiewater: open onder 50 %, dicht boven 70 % (LIAS-04001) – FD part 3 §4.5.1
  *   rotatiebewaking: SIAS-04001 SLL terwijl de motor draait (15 s) → ontslakker stop (FD part 3 §4.3)
@@ -34,6 +36,7 @@ export interface SccUnit {
   tics: Pid;
   tic04: Pid;
   sic04: Pid;
+  aic04: Pid;
   sicWac: Pid;
   mFan: DiscreteDevice;
   mWac: DiscreteDevice;
@@ -63,7 +66,7 @@ export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () =>
   };
   kit.ai('TI-04001', 'SCC temperature top (TT-04001)', U.SCC, 'degC', 0, 1600, [], () => k.scc.T, 0, 30);
   const pi = ['A', 'B', 'C'].map((x, i) => kit.ai(`PI-04001${x}`, `SCC pressure ${x} (PT-04001${x})`, U.SCC, 'mbarg', -20, 10, [], () => k.num('145PT-2326') + [0, 0.03, -0.02][i], 2));
-  kit.ai('PICA-04001', 'SCC pressure 2oo3', U.SCC, 'mbarg', -20, 10, [W('WARNING', 'HI_ALM', 0), W('WARNING', 'LO_ALM', -15)], () => med3(pi[0].pv, pi[1].pv, pi[2].pv), 2, 0.2)
+  kit.ai('PICA-04001', 'SCC pressure 2oo3', U.SCC, 'mbarg', -20, 10, [W('CRITICAL', 'HI_HI_ALM', 3), W('WARNING', 'HI_ALM', 0), W('WARNING', 'LO_ALM', -15)], () => med3(pi[0].pv, pi[1].pv, pi[2].pv), 2, 0.2)
     .limits.gate = () => k.fIdf.running;
   // ── kiln-uitlaat (onderaan de SCC) ──
   const tia04002 = ['A', 'B', 'C'].map((x, i) => kit.ai(`TIA-04002${x}`, `Rotary kiln outlet temperature ${x} (TT-04002${x})`, U.SCC, 'degC', 0, 1600, [W('WARNING', 'HI_ALM', 1200), W('ADVISORY', 'LO_ALM', 750)], () => k.num(['145TT-2301', '145TT-2302', '145TT-2303'][i]), 0));
@@ -80,11 +83,18 @@ export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () =>
   // ── F-04001 secundaire lucht ──
   const mFan = kit.dc('M-04001', 'F-04001 SCC combustion air fan (VSD, XL-04001)', U.FAN, 'MOTOR', MOTOR_CFG, 0);
   mFan.meter = { amps: () => (k.fSca.running ? 1.7 * Math.max(2, k.fSca.power) : 0), rpm: () => 1485 * k.fSca.speed };
-  const sic04 = kit.pid('SIC-04001', 'F-04001 fan speed (VSD, OTS tag)', U.FAN, '%', 0, 100, () => ({ pv: 100 * k.fSca.speed, status: 'GOOD' }), [], { kp: 0.6, ti: 2, direct: false }, { sp: 30, out: 30, mode: 'AUTO' });
+  const sic04 = kit.pid('SIC-04001', 'F-04001 fan speed (VSD, OTS tag)', U.FAN, '%', 0, 100, () => ({ pv: 100 * k.fSca.speed, status: 'GOOD' }), [], { kp: 0.6, ti: 2, direct: false }, { sp: 30, out: 30, mode: 'CAS' });
+  const FAN_MIN = 30;
+  const aic = kit.pid('AIC-04001', 'O2 control SCC air F-04001 (OTS tag, PV AIAS-08004)', U.FAN, 'vol%', 0, 25, () => { const a = plant.ai('AIAS-08004'); return { pv: a.pv, status: a.status }; }, [], { kp: 4, ti: 120, direct: false }, { sp: 6, out: FAN_MIN, mode: 'AUTO' });
+  aic.outLo = FAN_MIN;
+  aic.track = () => (k.fSca.running ? null : FAN_MIN);
   kit.ai('PICA-04002', 'F-04001 discharge pressure (PT-04002)', U.FAN, 'mbarg', 0, 100, [W('WARNING', 'LO_ALM', 3)], () => k.num('145PT-2335'), 1)
     .limits.gate = () => k.fSca.running;
   const tic04 = kit.pid('TIC-04001', 'SCC cooling air via TCV-04001 (OTS tag, PV TICAS-04001)', U.FAN, 'degC', 0, 1600, sccTemp, [], { kp: 0.8, ti: 120, direct: true }, { sp: 1150, out: 20, mode: 'AUTO' });
   tic04.outLo = 20;
+  /** SY-04001 maximumselector → SIC-04001 */
+  const sy = (): number => Math.max(FAN_MIN, aic.out, tic04.out);
+  sic04.casSpProvider = sy;
   kit.ai('TZI-04001', 'TCV-04001 position (TZT-04001)', U.FAN, '%', 0, 100, [], () => 100 * k.oScaNz.pos, 0, 0.2);
   // ── noodschoorsteen ──
   const xvRelease = kit.dc('XV-04001', 'SCC emergency release valve (SPLC, ZSO/ZSC-04001)', U.SCC, 'VALVE', VALVE_CFG, 0, 'Operated by UC-04001 (emergency release logic)');
@@ -105,12 +115,12 @@ export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () =>
   kit.cond(mWac, 'ESD', 'Emergency stop', o.eStop);
 
   return {
-    ticas, tics, tic04, sic04, sicWac, mFan, mWac, xvRelease, xvWater, tia04002, release, sccTemp, kilnOutTemp,
+    ticas, tics, tic04, sic04, aic04: aic, sicWac, mFan, mWac, xvRelease, xvWater, tia04002, release, sccTemp, kilnOutTemp,
     tChamberHH: () => tia04002.filter((a) => a.pv > 1300).length >= 2,
     sccHH: () => ti.filter((a) => a.pv > 1300).length >= 2,
     units: {
       scc: ['TI-04001A', 'TI-04001B', 'TI-04001C', 'TICAS-04001', 'TI-04001', 'PI-04001A', 'PI-04001B', 'PI-04001C', 'PICA-04001', 'TIA-04002A', 'TIA-04002B', 'TIA-04002C', 'TICS-04002', 'XV-04001'],
-      fan: ['M-04001', 'SIC-04001', 'PICA-04002', 'TIC-04001', 'TZI-04001'],
+      fan: ['M-04001', 'SIC-04001', 'AIC-04001', 'PICA-04002', 'TIC-04001', 'TZI-04001'],
       wac: ['M-04002', 'SIC-04002', 'SIAS-04001', 'LIAS-04001', 'LSH-04002', 'LSL-04001', 'XV-04002'],
     },
     pre(dt: number): void {

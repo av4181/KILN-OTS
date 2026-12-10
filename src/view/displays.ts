@@ -4,6 +4,7 @@ import { feedDisplay, kilnDisplay } from './kilnDisplays';
 import { bmsDisplay, bmsSccDisplay } from './bmsDisplay';
 import { lancesDisplay, rkBurnerDisplay, rkLancesDisplay, sccBurnerDisplay, sccDisplay, sccLancesDisplay } from './pidDisplays';
 import { homeDisplay } from './homeDisplay';
+import { LANCE_SEQ_DISPLAYS } from './lanceSeqDisplay';
 import { h, makeStage } from './dom';
 import { title } from './draw';
 import { TrendChart } from './trend';
@@ -57,12 +58,14 @@ const trendDisplay: DisplayDef = {
  *   L1 HOME
  *   L2 FEED · KILN (rotary kiln) · SCC · LANCES      ← tabs in de navigatiebalk, in deze volgorde
  *   L3 onder KILN: RKLANCES, RKBURNER, BMS · onder SCC: SCCLANCES, SCCBURNER, BMS2   ← dropdown ▾ van de tab
+ *   L4 sequentiedisplay per lans (LS-L-0xxxx) onder het L3-scherm waarop die lans staat
  *   TRENDS hangt nergens onder (bereikbaar via het home-display en de trendknop).
  */
 export const DISPLAYS: DisplayDef[] = [
   homeDisplay, feedDisplay, kilnDisplay, sccDisplay, lancesDisplay,
   rkLancesDisplay, rkBurnerDisplay, bmsDisplay,
   sccLancesDisplay, sccBurnerDisplay, bmsSccDisplay,
+  ...LANCE_SEQ_DISPLAYS,
   trendDisplay,
 ];
 export const DISPLAY_SET = { name: 'Struga', home: 'HOME' };

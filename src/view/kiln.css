@@ -234,3 +234,11 @@ table.comp td.num { text-align: right; font-family: Consolas, monospace; }
 .home-l2:hover, .home-l3:hover { background: #fff; border-color: #2f6fd0; }
 .home-l2 span, .home-l3 span { font-size: 10px; color: #4a5568; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home-blk:hover rect { stroke: #2f6fd0; stroke-width: 3; }
+.home-l4row { display: flex; flex-wrap: wrap; gap: 4px; margin-left: 32px; }
+.home-l4 { cursor: pointer; border: 1px solid #9aa6ba; border-radius: 2px; background: #f2f5f9; font: 600 10.5px 'Segoe UI', Arial; padding: 3px 6px; }
+.home-l4:hover { background: #fff; border-color: #2f6fd0; }
+.pid-svg .tr-bar { fill: #7a8496; }
+.pid-svg .tr-bar.ok { fill: #1c7a3c; }
+.bms-btn.mode { background: #dfe5ee; font-size: 12px; height: 28px; }
+.bms-btn.mode.on { background: #3f5674; color: #fff; }
+.bms-btn.reset { font-size: 12px; }

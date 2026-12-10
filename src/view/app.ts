@@ -279,7 +279,10 @@ export class App {
       const arrow = kids.length
         ? h('button', { class: 'lv-tabarrow', title: 'Displays below this one', onclick: (e: MouseEvent) => {
             const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-            showMenu(r.left, r.bottom, [{ label: `${d.nav} – ${d.title}`, onClick: () => this.showDisplay(d.id) }, ...kids.map((k) => ({ label: `   ${k.nav} – ${k.title}`, onClick: () => this.showDisplay(k.id) }))]);
+            showMenu(r.left, r.bottom, [{ label: `${d.nav} – ${d.title}`, onClick: () => this.showDisplay(d.id) }, ...kids.flatMap((k) => [
+              { label: `   ${k.nav} – ${k.title}`, onClick: () => this.showDisplay(k.id) },
+              ...displayChildren(k.id).map((g) => ({ label: `         ${g.nav} – ${g.title}`, onClick: () => this.showDisplay(g.id) })),
+            ])]);
           } }, '▾')
         : null;
       const el = h('div', { class: 'lv-tab' }, main, arrow);

@@ -103,6 +103,90 @@ describe('SCC-brander, lansen en noodschoorsteen (P&ID 0003–0006)', () => {
   });
 });
 
+describe('BMS-uitbreidingen (FD 02.10, M&S BMS, Lanxess SRS) en vergrendelingen', () => {
+  it('ontsteker defect: 3 ontstekingspogingen met wachttijd, daarna TRIP + lock-out', () => {
+    const w = buildKilnWorld('cold');
+    w.plant.dc('M-04001').setSp(1);
+    w.scc.skid.burner.setMalfunction('igniterFail', 1);
+    expect(w.scc.seq.start().ok).toBe(true);
+    const seen = new Set<number>();
+    for (let t = 0; t < 1500 && !w.scc.seq.tripped; t++) { w.plant.tick(1); seen.add(w.scc.seq.step); }
+    expect(seen.has(62)).toBe(true);
+    expect(w.scc.seq.trial).toBe(3);
+    expect(w.scc.seq.firstOut).toContain('3 ontstekingspogingen');
+  });
+
+  it('ON/OFF-bedrijf: brander uit boven de bovengrens, standby, herstart met voorspoelen en VPS', () => {
+    const w = buildKilnWorld('hot');
+    (w.scc.seq.cfg as { onOff?: { on: number; off: number; load: number } }).onOff = { on: 1060, off: 1085, load: 95 };
+    expect(w.scc.seq.setMode('ONOFF').ok).toBe(true);
+    const seen = new Set<number>();
+    for (let t = 0; t < 900 && !w.scc.seq.tripped; t++) { w.plant.tick(1); seen.add(w.scc.seq.step); }
+    expect(w.scc.seq.tripped).toBe(false);
+    for (const s of [120, 130, 160, 40, 60, 70, 95]) expect(seen.has(s)).toBe(true);
+  });
+
+  it('SCC-temperatuur HH (2oo3) tript ook de kilnbrander; kiln draait niet terwijl heet tript beide branders', () => {
+    const w = buildKilnWorld('hot');
+    for (const t of ['TI-04001A', 'TI-04001B']) { const a = w.plant.ai(t); a.read = () => 1350; a.reset(); }
+    for (let i = 0; i < 5; i++) w.plant.tick(1);
+    expect(w.rk.seq.tripped).toBe(true);
+    expect(w.rk.seq.firstOut).toContain('SCC-uitlaat');
+    const w2 = buildKilnWorld('hot');
+    w2.plant.em('EM-02001').run('FORCED_STOP');
+    for (let i = 0; i < 120; i++) w2.plant.tick(1);
+    expect(w2.rk.seq.tripped && w2.scc.seq.tripped).toBe(true);
+    expect(w2.rk.seq.firstOut).toContain('Kiln draait niet');
+  });
+
+  it('lanssequentie EM-03001: START → in dienst, STOP doorblazen; geforceerde stop → niet doorgeblazen → PURGE', () => {
+    const w = buildKilnWorld('hot');
+    const p = w.plant;
+    const e = p.em('EM-03001') as unknown as { step: number; purged: boolean; run(c: string): { ok: boolean } };
+    expect(e.run('START').ok).toBe(true);
+    for (let i = 0; i < 40; i++) p.tick(1);
+    expect(e.step).toBe(4);
+    expect(e.run('STOP').ok).toBe(true);
+    const seen = new Set<number>();
+    for (let i = 0; i < 90; i++) { p.tick(1); seen.add(e.step); }
+    for (const st of [5, 6, 7, 0]) expect(seen.has(st)).toBe(true);
+    expect(e.purged).toBe(true);
+    expect(p.dc('XV-03008').sp).toBe(0);
+    e.run('START');
+    for (let i = 0; i < 40; i++) p.tick(1);
+    expect(e.run('FORCED_STOP').ok).toBe(true);
+    p.tick(1);
+    expect(e.purged).toBe(false);
+    expect(p.dc('XV-03001').sp).toBe(0);
+    for (let i = 0; i < 5; i++) p.tick(1);
+    expect(e.run('PURGE').ok).toBe(true);
+    for (let i = 0; i < 40; i++) p.tick(1);
+    expect(e.purged).toBe(true);
+  });
+
+  it('verstopte lans: debiet laag-laag → automatische stop met doorblazen', () => {
+    const w = buildKilnWorld('hot');
+    const p = w.plant;
+    const e = p.em('EM-03001') as unknown as { step: number; run(c: string): { ok: boolean } };
+    e.run('START');
+    for (let i = 0; i < 40; i++) p.tick(1);
+    p.pid('FICA-03002').setMode('AUTO');
+    p.pid('FICA-03002').setSp(300);
+    w.k.lances.find((l) => l.tag === 'L-02001')!.setMalfunction('plug', 1);
+    const seen = new Set<number>();
+    for (let i = 0; i < 200; i++) { p.tick(1); seen.add(e.step); }
+    expect(seen.has(5) && seen.has(7)).toBe(true);
+  });
+
+  it('kilnsequentie EM-02001: STOP geweigerd zolang de kiln heet is', () => {
+    const w = buildKilnWorld('hot');
+    w.plant.em('EM-02001').run('STOP');
+    w.plant.tick(1);
+    expect(w.plant.em('EM-02001').state).toBe('Failed');
+    expect(w.k.drive.rpm).toBeGreaterThan(0.3);
+  });
+});
+
 describe('waste composition during operation', () => {
   it('bunker blend and composition changes reach the kiln', () => {
     const w = buildKilnWorld('hot');

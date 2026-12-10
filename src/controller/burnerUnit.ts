@@ -64,6 +64,8 @@ export interface BurnerUnitOpts {
   demand: () => number;
   /** BMS-luchtvraag gaat naar de branderlucht (SCC) i.p.v. naar de primaire lucht (kiln) */
   airForceToBurner: boolean;
+  /** extra vergrendelingen (FD 02.10 SIS/DCS-interlocks): trip zolang de brander loopt, startvoorwaarde in rust */
+  trips?: { id: string; text: string; active: () => boolean }[];
 }
 
 export interface BurnerUnit {
@@ -86,6 +88,8 @@ export interface BurnerUnit {
   post(): void;
   /** branderlucht [Nm³/h] (FICAS-0x004) */
   airNm3h(): number;
+  /** lambda branderlucht / stoichiometrisch */
+  lambda(): number;
   modules: string[];
   fanModules: string[];
 }
@@ -153,6 +157,19 @@ export function buildBurnerUnit(o: BurnerUnitOpts): BurnerUnit {
   };
   const seq = plant.addModule(new BurnerSequence(plant.ctx, o.seqTag, `${unit} ${n === '05' ? 'kiln' : 'SCC'} burner sequence / BMS`, U, io, o.seqCfg));
   const lfoAir = (): number => k.fuels.get('LFO').airStoichNm3;
+  // ── extra vergrendelingen: lambda-bewaking (M&S "Supervision Lambda"), klepterugmelding (FD 02.10 forced stop), installatie ──
+  const LAMBDA_MIN = 0.9, LAMBDA_T = 10;
+  let lambdaLowT = 0;
+  const lambda = (): number => {
+    const st = plant.ai(`FIA-${n}003`).pv * lfoAir();
+    return st > 1 ? ficasAir.pv / st : 9.99;
+  };
+  seq.addCause({ id: 'LAMBDA', text: `Lambda-bewaking ${unit}: branderlucht ${o.airTag} < ${LAMBDA_MIN} × stoichiometrisch (${LAMBDA_T} s)`, active: () => lambdaLowT >= LAMBDA_T });
+  seq.addCause({ id: 'ZS', text: `Terugmeldfout BMS-klep (ZSO/ZSC XV-${n}005/06/07/08)`, active: (_io, s) => s.running && bmsValves.some(([d]) => d.failActive) });
+  for (const t of o.trips ?? []) {
+    seq.addCause({ id: t.id, text: t.text, active: (_io, s) => s.running && t.active() });
+    seq.extraPermissives.push({ text: `Geen: ${t.text}`, ok: () => !t.active() });
+  }
   const BURNER_COOL = 600; // Nm³/h koellucht door het register
   const LIGHTOFF_AIR = n === '05' ? 1000 : 800;
   const PURGE_AIR = n === '05' ? 3000 : 2500;
@@ -175,9 +192,10 @@ export function buildBurnerUnit(o: BurnerUnitOpts): BurnerUnit {
     airNm3h: () => ficasAir.pv,
     modules: [o.seqTag, `FIA-${n}003`, `PIAS-${n}005`, `PIAS-${n}006`, p7, `ZI-${n}001`, `BI-${n}001`, `BA-${n}001`, `XV-${n}005`, `XV-${n}006`, `XV-${n}007`, `XV-${n}008`, `XV-${n}010`, `XV-${n}011`, `XV-${n}012`, `BZY-${n}001`, `FICAS-${n}005`, `FICAS-${n}006`],
     fanModules: [`M-${n}001`, `SIC-${n}001`, `PICAS-${n}009`, `PIAS-${n}008`, `TIAS-${n}001`, o.airTag],
+    lambda,
     pre(dt: number): void {
-      void dt;
       const ch = o.chamber;
+      lambdaLowT = seq.released && io.out.fvForce === null && plant.ai(`FIA-${n}003`).pv > 50 && lambda() < LAMBDA_MIN ? lambdaLowT + dt : 0;
       io.flameA = bi.status === 'GOOD' ? bi.pv : 0;
       io.flameB = ba.status === 'GOOD' ? ba.pv : 0;
       io.airFlow = o.airFlow();
@@ -199,9 +217,9 @@ export function buildBurnerUnit(o: BurnerUnitOpts): BurnerUnit {
       io.extTrip = ch.extTrip();
       for (const [d, , key] of bmsValves) d.casCommand(io.out[key] ? 1 : 0);
       ign.casCommand(io.out.igniter ? 1 : 0);
-      const running = (seq.step >= 20 && seq.step <= 150) || seq.step === 1;
-      airXv.casCommand(running ? 1 : 0);
-      cleanXv.casCommand(seq.step >= 50 && seq.step <= 140 ? 1 : 0);
+      const running = (seq.step >= 20 && seq.step <= 160) || seq.step === 1;
+      airXv.casCommand(running || io.out.cleanAir ? 1 : 0);
+      cleanXv.casCommand((seq.step >= 50 && seq.step <= 140) || io.out.cleanAir ? 1 : 0);
       // waakvlamlucht: vooraf geventileerd vanaf laagvuur (050) tot de hoofdvlam bewezen is (075)
       pilotAirXv.casCommand((seq.step >= 50 && seq.step <= 75) || io.out.xv102a ? 1 : 0);
       if (running) mFan.casCommand(io.out.blower ? 1 : 0);

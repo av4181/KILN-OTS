@@ -74,6 +74,7 @@ function lanceRow(app: App, svg: SVGElement, stage: HTMLElement, add: Add, u: La
     if (a.pias) add(aiGem(app, a.pias, x0 + 660, ya - 58));
   }
   add(emGem(app, L.em, opts.emX ?? x0 + 760, y - 70));
+  svg.append(connector(app, (opts.emX ?? x0 + 760) + 194, y - 70, 46, 'SEQ ►', `LS-${L.id}`));
   stage.append(emButtons(app, L.em, (opts.emX ?? x0 + 760) + 2, y - 14));
   const st = valueBox((opts.emX ?? x0 + 760), y + 24, 190, `${L.id} status`, () => {
     const perm = L.permissive();
@@ -209,11 +210,13 @@ export const sccDisplay: DisplayDef = {
     svg.append(line([X1 + 2, 455, X1 + 22, 455], 'air', true), line([X1 + 2, 485, X1 + 22, 485], 'air', true), text(X1 + 6, 446, 'nozzles V-04302/03', 'glabel dim'));
     add(motorGem(app, 'M-04001', 1380, 470));
     add(pidGem(app, 'SIC-04001', 1210, 470));
+    add(pidGem(app, 'AIC-04001', 1432, 560));
+    svg.append(text(1432, 640, 'SY-04001 = max(AIC, TIC, 30 %)', 'glabel dim'));
     add(controlValveGem(app, 'TIC-04001', 1000, 470, { label: 'TCV-04001', pos: () => 100 * k.oScaNz.pos, fail: 'FO' }));
     add(aiGem(app, 'TZI-04001', 1000, 580));
     add(pidGem(app, 'TIC-04001', 1040, 640));
     add(aiGem(app, 'PICA-04002', 1300, 650));
-    const scaF = valueBox(1210, 580, 230, 'SCC combustion air (FT, model)', () => `${fmt(k.kpi.scaNm3h, 0)} Nm³/h`);
+    const scaF = valueBox(1210, 580, 215, 'SCC combustion air (FT, model)', () => `${fmt(k.kpi.scaNm3h, 0)} Nm³/h`);
     stage.append(scaF.el); gems.push(scaF);
     // ── noodschoorsteen ──
     add(valveGem(app, 'XV-04001', 40, 690));

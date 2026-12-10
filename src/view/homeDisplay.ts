@@ -68,7 +68,10 @@ export const homeDisplay: DisplayDef = {
     for (const l2 of displayChildren('HOME')) {
       const col = h('div', { class: 'home-col' },
         h('button', { class: 'home-l2', onclick: () => app.showDisplay(l2.id) }, h('b', null, l2.nav), h('span', null, l2.title)),
-        ...displayChildren(l2.id).map((l3) => h('button', { class: 'home-l3', onclick: () => app.showDisplay(l3.id) }, h('b', null, l3.nav), h('span', null, l3.title))));
+        ...displayChildren(l2.id).flatMap((l3) => [
+          h('button', { class: 'home-l3', onclick: () => app.showDisplay(l3.id) }, h('b', null, l3.nav), h('span', null, l3.title)),
+          ...(displayChildren(l3.id).length ? [h('div', { class: 'home-l4row' }, ...displayChildren(l3.id).map((l4) => h('button', { class: 'home-l4', title: l4.title, onclick: () => app.showDisplay(l4.id) }, l4.nav)))] : []),
+        ]));
       nav.append(col);
     }
     const extra = DISPLAYS.filter((d) => d.parent === undefined && d.id !== 'HOME');

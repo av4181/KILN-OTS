@@ -19,6 +19,15 @@
  *   100 afvalvoeding uit                110 afbouwen naar laagvuur      120 hoofdgas dicht
  *   130 naspoelen                   140 afkoelen met lucht          150 ventilator stop → 010
  * Na een TRIP: 001 naspoelen (ventilator blijft draaien), daarna 000 tot reset.
+ *
+ * Uitbreidingen (Europem FD 2181-439-CL-02.10 KBU/SBU, M&S BMS 1752-17-4-105, Lanxess SRS sulphur burner 3), alle optioneel in de cfg:
+ *   - ontstekingspogingen: na een mislukte waakvlam-TFI → 062 wachten (kamer doorblazen) → 050 → 060, max. `ignitionTrials`;
+ *     daarna TRIP + lock-out. Een nieuwe poging mag enkel binnen de ontstekingsvrijgavetijd na het voorspoelen, anders opnieuw spoelen.
+ *   - opwarmprofiel (`heatProfile`): plateau op t1, `rate1` °C/h tot t2, `rate2` °C/h tot het setpoint (FD 02.10 §2.6.1).
+ *   - branderbedrijf MOD (temperatuurregeling) of ON/OFF (FD 02.10: vaste last onder `onOff.on`, uit boven `onOff.off`):
+ *     uit = 120 brandstof dicht → 130 naspoelen → 160 STANDBY; onder `onOff.on` herstart via 040 (voorspoelen + VPS).
+ *   - extra trip-oorzaken per installatie via `addCause()` (vergrendelingen SIS/DCS van de FD, lambda-bewaking, klepterugmelding).
+ *   - lans van de hoofdbrander niet doorgeblazen na een TRIP → `lancePurged = false`; PURGE LANCE (operator) blaast ze door.
  */
 import type { SimContext } from './context';
 import { logChange, logEvent } from './context';
@@ -64,6 +73,8 @@ export interface BurnerIo {
     ticSp: number | null;
     wasteRelease: boolean;
     wasteClose: boolean;
+    /** reinigingslucht door de olielans (naspoelen, PURGE LANCE) */
+    cleanAir?: boolean;
   };
 }
 
@@ -120,6 +131,18 @@ export interface BurnerSeqCfg {
   heat: { t1: number; t2: number; sp: number; rate: number }; // °C, °C, °C, °C/h
   wastePermissive: number; // °C TIA-02001 voor vrijgave afvalvoeding
   coolEnd: number; // °C kamer waarop de ventilator na een stop mag stoppen
+  /** max. aantal ontstekingspogingen van de waakvlam voor TRIP + lock-out (standaard 1) */
+  ignitionTrials?: number;
+  /** wachttijd tussen twee ontstekingspogingen [s] (kamer doorblazen met ontstekingslucht) */
+  retryWait?: number;
+  /** ontstekingsvrijgavetijd na het voorspoelen [s]; daarna eerst opnieuw spoelen (M&S: 10 min) */
+  ignitionRelease?: number;
+  /** opwarmprofiel volgens FD 02.10: plateau op heat.t1 [s], helling t1→t2 en t2→sp [°C/h] */
+  heatProfile?: { hold: number; rate1: number; rate2: number };
+  /** ON/OFF-bedrijf: brander aan onder `on`, uit boven `off` [°C], vaste TCV-stand `load` [%] */
+  onOff?: { on: number; off: number; load: number };
+  /** doorblazen van de olielans (reinigingslucht) [s] */
+  lancePurgeTime?: number;
   vps: { stab: number; quick: number; test: number; lowLim: number; highLim: number }; // s, s, s, mbarg, mbarg
 }
 
@@ -150,6 +173,21 @@ export class BurnerSequence implements SimModule {
   /** laatste geweigerde opdracht (voor de faceplate) */
   lastReject = '';
   ticRampSp = 0;
+  /** ontstekingspoging (1 = eerste) */
+  trial = 0;
+  /** simulatietijd waarop het voorspoelen eindigde (ontstekingsvrijgave) */
+  purgeEndT = -1e9;
+  /** branderbedrijf: MOD (temperatuurregeling) of ONOFF */
+  mode: 'MOD' | 'ONOFF' = 'MOD';
+  /** brander staat in ON/OFF-standby (160) of herstart daaruit */
+  onOffCycle = false;
+  /** olielans doorgeblazen na het laatste bedrijf (false na een TRIP) */
+  lancePurged = true;
+  /** PURGE LANCE loopt: resterende tijd [s] */
+  lancePurgeLeft = 0;
+  private heatHoldT = 0;
+  /** TCV-stand in ON/OFF-bedrijf (helling vanaf laagvuur na een herstart) */
+  private onOffPos = -1;
   private flameLostT = 0;
   private flameSeenIdleT = 0;
   private causes: TripCause[];
@@ -157,6 +195,8 @@ export class BurnerSequence implements SimModule {
   private flameDiscDef: AlarmDef;
   private vpsDef: AlarmDef;
   private holdDef: AlarmDef;
+  /** extra startvoorwaarden van de installatie (naast de vaste safe-start check) */
+  extraPermissives: { text: string; ok: () => boolean }[] = [];
   /** reden waarom de sequentie wacht (HOLD) of null */
   hold: string | null = null;
   /** teksten met de tags van deze brander */
@@ -194,10 +234,12 @@ export class BurnerSequence implements SimModule {
     this.resetOutputs();
   }
 
+  /** extra trip-oorzaak (vergrendeling) van de installatie */
+  addCause(c: TripCause): void { this.causes.push(c); }
   get stepName(): string { return STEP_NAMES[this.step] ?? `${this.step}`; }
   /** brander brandt en is vrijgegeven aan de regeling */
   get released(): boolean { return this.step >= 80 && this.step <= 110 && !this.tripped; }
-  get atTemperature(): boolean { return this.step === 95; }
+  get atTemperature(): boolean { return this.step === 95 || this.step === 160; }
   get running(): boolean { return this.step > 10 && this.step !== 0 && this.step !== 1; }
   get tripCauses(): { id: string; text: string; active: boolean }[] {
     return this.causes.map((c) => ({ id: c.id, text: c.text, active: c.active(this.io, this) }));
@@ -217,6 +259,7 @@ export class BurnerSequence implements SimModule {
       { text: 'Noodstop niet actief', ok: !io.eStop },
     ];
     if (io.extTrip !== undefined) list.push({ text: `Geen externe trip (${L.ext})`, ok: !io.extTrip });
+    for (const p of this.extraPermissives) list.push({ text: p.text, ok: p.ok() });
     return list;
   }
 
@@ -236,7 +279,9 @@ export class BurnerSequence implements SimModule {
     return { ok: true };
   }
   stop(): WriteResult {
+    if (this.step === 160) { logChange(this.ctx, this, 'COMMAND', 'STANDBY', 'STOP'); this.stopReq = true; this.onOffCycle = false; this.goto(140); return { ok: true }; }
     if (this.step < 20 || this.step >= 100 || this.step === 0 || this.step === 1) return this.reject('Geen lopend startprogramma / bedrijf');
+    this.onOffCycle = false;
     logChange(this.ctx, this, 'COMMAND', 'RUN', 'STOP');
     this.stopReq = true;
     // vóór de vlam: direct naar naspoelen; met vlam: gecontroleerd afbouwen
@@ -254,6 +299,22 @@ export class BurnerSequence implements SimModule {
     this.goto(10);
     return { ok: true };
   }
+  /** branderbedrijf kiezen (MOD of ON/OFF) */
+  setMode(m: 'MOD' | 'ONOFF'): WriteResult {
+    if (m === 'ONOFF' && !this.cfg.onOff) return this.reject('ON/OFF-bedrijf niet geconfigureerd');
+    if (m !== this.mode) logChange(this.ctx, this, 'MODE', this.mode, m);
+    this.mode = m;
+    return { ok: true };
+  }
+  /** olielans doorblazen met reinigingslucht na een TRIP (M&S §6.2.2 "lance not purged") */
+  purgeLance(): WriteResult {
+    if (this.step !== 0 && this.step !== 1 && this.step !== 10) return this.reject('Lans doorblazen enkel met de brander uit (000/001/010)');
+    if (this.lancePurged) return this.reject('Lans is al doorgeblazen');
+    if (this.io.pIa < this.cfg.pIaL) return this.reject('Geen perslucht (instrumentlucht laag)');
+    logChange(this.ctx, this, 'COMMAND', 'IDLE', 'PURGE LANCE');
+    this.lancePurgeLeft = this.cfg.lancePurgeTime ?? 30;
+    return { ok: true };
+  }
   /** noodstop vanaf het HMI (HS-02001) wordt via io.eStop gelezen; dit is de softknop "TRIP" */
   trip(text = 'Handmatige brandertrip'): void {
     this.mft(text);
@@ -263,7 +324,7 @@ export class BurnerSequence implements SimModule {
   private resetOutputs(): void {
     Object.assign(this.io.out, {
       xv101a: false, xv101b: false, xv101c: true, xv102a: false, xv102b: false, xv102c: true, igniter: false,
-      fvForce: 0, wasteRelease: false, wasteClose: true,
+      fvForce: 0, wasteRelease: false, wasteClose: true, cleanAir: false,
     });
   }
   private goto(n: number): void {
@@ -280,6 +341,9 @@ export class BurnerSequence implements SimModule {
     this.resetOutputs();
     this.io.out.ticSp = null;
     this.stopReq = false;
+    this.onOffCycle = false;
+    // olie stond in de lans: na een TRIP niet automatisch doorgeblazen (M&S: "T/N lance not purged")
+    if (this.step >= 70 && this.step < 130) this.lancePurged = false;
     this.purgedVolume = 0;
     this.purgeTime = 0;
     this.goto(this.io.blowerRunning ? 1 : 0);
@@ -311,6 +375,11 @@ export class BurnerSequence implements SimModule {
       if (act) this.mft(act.text);
     }
 
+    // PURGE LANCE (handmatig na een TRIP): reinigingslucht door de olielans
+    if (this.lancePurgeLeft > 0) {
+      this.lancePurgeLeft -= dt;
+      if (this.lancePurgeLeft <= 0) { this.lancePurgeLeft = 0; this.lancePurged = true; logEvent(this.ctx, this, 'EVENT', 'LANCE', 'PURGED'); }
+    }
     switch (this.step) {
       case 0: // TRIP – wacht op reset
         o.blower = io.blowerRunning;
@@ -344,7 +413,7 @@ export class BurnerSequence implements SimModule {
         this.purge(dt);
         this.vps(dt);
         if (this.vpsResult === 'FAILED') { this.mft(`Valve proving ${this.L.valves} mislukt (${this.vpsPhase})`); break; }
-        if (this.purgeDone && this.vpsResult === 'PASSED') this.goto(50);
+        if (this.purgeDone && this.vpsResult === 'PASSED') { this.purgeEndT = this.ctx.clock.now(); this.trial = 0; this.goto(50); }
         break;
       case 50:
         o.airForce = c.lightOffFlow;
@@ -353,12 +422,28 @@ export class BurnerSequence implements SimModule {
         else if (this.stepTime > 120) this.mft(this.L.lowFire);
         break;
       case 60: // waakvlam trial for ignition
+        if (this.stepTime < dt + 1e-9) this.trial++;
         o.xv102c = false; o.xv102a = true; o.xv102b = true; o.igniter = true;
         if (this.stepTime >= 10) {
           if (fPilot) this.goto(65);
-          else this.mft('Geen waakvlam na TFI 10 s');
+          else if (this.trial < (c.ignitionTrials ?? 1)) {
+            o.xv102a = false; o.xv102b = false; o.xv102c = true; o.igniter = false;
+            logEvent(this.ctx, this, 'EVENT', 'IGNITION', 'FAILED', `poging ${this.trial} van ${c.ignitionTrials}`);
+            this.goto(62);
+          } else this.mft(`Geen waakvlam na ${this.trial} ontstekingspoging${this.trial > 1 ? 'en' : ''} (TFI 10 s) – lock-out`);
         }
         break;
+      case 62: { // wachten tussen twee ontstekingspogingen: kamer doorblazen met ontstekingslucht
+        o.xv102a = false; o.xv102b = false; o.xv102c = true; o.igniter = false;
+        o.airForce = c.lightOffFlow;
+        const releaseLeft = (c.ignitionRelease ?? 600) - (this.ctx.clock.now() - this.purgeEndT) / 1000;
+        if (this.stepTime >= (c.retryWait ?? 60)) {
+          // ontstekingsvrijgavetijd verlopen → eerst opnieuw voorspoelen + valve proving
+          if (releaseLeft <= 0) { this.purgedVolume = 0; this.purgeTime = 0; this.vpsResult = 'RUNNING'; this.vpsPhase = ''; this.goto(30); }
+          else this.goto(50);
+        }
+        break;
+      }
       case 65: // waakvlam stabilisatie
         o.igniter = false;
         if (this.stepTime >= 3) this.goto(70);
@@ -372,7 +457,9 @@ export class BurnerSequence implements SimModule {
         break;
       case 75: // hoofdvlam stabilisatie, waakvlam uit (onderbroken waakvlam)
         o.xv102a = false; o.xv102b = false; o.xv102c = true;
-        if (this.stepTime >= 3) { this.ticRampSp = io.tChamber; this.goto(80); }
+        this.lancePurged = false;
+        // herstart uit ON/OFF-standby: de kamer is al warm → meteen terug naar RUN
+        if (this.stepTime >= 3) { this.ticRampSp = io.tChamber; this.heatHoldT = 0; this.onOffPos = c.lowFirePos; this.goto(this.onOffCycle ? 95 : 80); }
         break;
       case 80: case 85: case 90: { // opwarmen in drie fasen (Bertrams FC651: 500 / 700 °C)
         o.fvForce = null; o.airForce = null;
@@ -381,14 +468,29 @@ export class BurnerSequence implements SimModule {
         // HOLD: het opwarmprogramma werkt alleen met de regelkringen in cascade; anders bevriest de helling
         if (io.loopNotCas) { this.hold = `${io.loopNotCas} niet in CAS – opwarmen staat stil`; break; }
         this.hold = null;
-        this.ticRampSp = Math.min(target, Math.max(this.ticRampSp, io.tChamber - 50) + (c.heat.rate / 3600) * dt);
+        const hp = c.heatProfile;
+        const rate = hp ? (this.step === 85 ? hp.rate1 : hp.rate2) : c.heat.rate;
+        this.ticRampSp = Math.min(target, Math.max(this.ticRampSp, io.tChamber - 50) + (rate / 3600) * dt);
         o.ticSp = this.ticRampSp;
-        if (io.tChamber >= target - 10 && this.ticRampSp >= target) this.goto(this.step === 80 ? 85 : this.step === 85 ? 90 : 95);
+        if (io.tChamber >= target - 10 && this.ticRampSp >= target) {
+          // plateau op t1 (FD: 8 h na nieuwe bekleding, anders 300 s); niet nodig als de kamer al warmer was
+          if (this.step === 80 && hp && io.tChamber < c.heat.t1 + 50 && this.heatHoldT < hp.hold) { this.heatHoldT += dt; this.hold = null; break; }
+          this.goto(this.step === 80 ? 85 : this.step === 85 ? 90 : 95);
+        }
         break;
       }
       case 95: // RUN: op temperatuur, afvalvoeding vrijgegeven
         o.fvForce = null; o.airForce = null; o.ticSp = null;
         o.wasteClose = false;
+        this.onOffCycle = false;
+        if (this.mode !== 'ONOFF') this.onOffPos = -1;
+        if (this.mode === 'ONOFF' && c.onOff) {
+          // vaste last (FD: FIC-21002.SP = M006.SP1), met een helling van 1 %/s vanaf laagvuur zodat lucht en vlam volgen
+          if (this.onOffPos < 0) this.onOffPos = c.onOff.load;
+          this.onOffPos = Math.min(c.onOff.load, this.onOffPos + dt);
+          o.fvForce = this.onOffPos;
+          if (io.tChamber > c.onOff.off) { this.onOffCycle = true; logEvent(this.ctx, this, 'EVENT', 'ONOFF', 'OFF', `${io.tChamber.toFixed(0)} °C > ${c.onOff.off} °C`); this.goto(120); break; }
+        }
         // vrijgave met hysterese: aan vanaf SP − 50 °C (en kiln ≥ permissive), pas uit onder de permissive-temperatuur
         o.wasteRelease = o.wasteRelease ? io.tChamber >= c.wastePermissive : io.tChamber >= c.heat.sp - 50 && io.tStack >= c.wastePermissive;
         break;
@@ -403,13 +505,32 @@ export class BurnerSequence implements SimModule {
         break;
       case 120: // hoofdbrandstof dicht
         o.xv101a = false; o.xv101b = false; o.xv101c = true; o.fvForce = 0;
+        o.cleanAir = true; // olielans doorblazen
+        if (this.onOffCycle) { o.wasteClose = false; o.wasteRelease = io.tChamber >= c.wastePermissive; }
         if (io.fuelValvesClosed && this.stepTime > 3) { this.purgedVolume = 0; this.purgeTime = 0; this.goto(130); }
         break;
-      case 130: // naspoelen
+      case 130: { // naspoelen
+        const keep = this.onOffCycle ? { wc: false, wr: io.tChamber >= c.wastePermissive } : null;
         this.resetOutputs();
+        if (keep) { o.wasteClose = keep.wc; o.wasteRelease = keep.wr; }
+        o.cleanAir = this.stepTime < (c.lancePurgeTime ?? 30);
+        if (this.stepTime >= (c.lancePurgeTime ?? 30)) this.lancePurged = true;
         o.airForce = c.purgeFlow;
         this.purge(dt);
-        if (this.purgeDone) this.goto(140);
+        if (this.purgeDone && this.lancePurged) this.goto(this.onOffCycle ? 160 : 140);
+        break;
+      }
+      case 160: // ON/OFF-standby: brander uit, ventilator koelt het register, kamer warm (voeding blijft vrij boven de permissive)
+        this.resetOutputs();
+        o.blower = true;
+        o.airForce = c.coolFlow;
+        o.wasteClose = false;
+        o.wasteRelease = io.tChamber >= c.wastePermissive;
+        if (this.mode === 'MOD' || (c.onOff && io.tChamber < c.onOff.on)) {
+          logEvent(this.ctx, this, 'EVENT', 'ONOFF', 'ON', `${io.tChamber.toFixed(0)} °C`);
+          this.purgedVolume = 0; this.purgeTime = 0; this.vpsResult = 'RUNNING'; this.vpsPhase = '';
+          this.goto(30);
+        }
         break;
       case 140: // afkoelen met lucht
         o.airForce = c.coolFlow;
@@ -420,6 +541,7 @@ export class BurnerSequence implements SimModule {
         if (!io.blowerRunning || this.stepTime > 60) this.goto(10);
         break;
     }
+    if (this.lancePurgeLeft > 0) o.cleanAir = true;
     this.ctx.alarms.set(this.tripDef, this.tripped, `TRIP: ${this.firstOut ?? ''}`, null);
     if (this.step < 80 || this.step > 90 || this.tripped) this.hold = null;
     this.ctx.alarms.set(this.holdDef, this.hold !== null, `HOLD: ${this.hold ?? ''}`, null);
@@ -476,7 +598,7 @@ export class BurnerSequence implements SimModule {
 }
 
 export const STEP_NAMES: Record<number, string> = {
-  0: 'TRIP – RESET VEREIST', 1: 'TRIP – NASPOELEN', 10: 'GEREED (SAFE-START)', 20: 'VENTILATOR START', 30: 'SPOELPOSITIE LUCHT',
+  0: 'TRIP – RESET VEREIST', 1: 'TRIP – NASPOELEN', 10: 'GEREED (SAFE-START)', 62: 'WACHTEN NIEUWE ONTSTEKING', 160: 'ON/OFF – STANDBY', 20: 'VENTILATOR START', 30: 'SPOELPOSITIE LUCHT',
   40: 'VOORSPOELEN + VALVE PROVING', 50: 'LAAGVUURPOSITIE', 60: 'WAAKVLAM TFI', 65: 'WAAKVLAM STABIEL', 70: 'HOOFDVLAM TFI',
   75: 'HOOFDVLAM STABIEL', 80: 'OPWARMEN 1 (400 °C)', 85: 'OPWARMEN 2 (700 °C)', 90: 'OPWARMEN 3 (SP)', 95: 'OP TEMPERATUUR – RUN',
   100: 'STOP: AFVALVOEDING UIT', 110: 'STOP: AFBOUWEN LAAGVUUR', 120: 'STOP: BRANDSTOF DICHT', 130: 'NASPOELEN', 140: 'AFKOELEN', 150: 'VENTILATOR STOP',

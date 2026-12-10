@@ -383,15 +383,23 @@ export const kilnDisplay: DisplayDef = {
     add(pidGem(app, 'AIC-08004', 1430, 345));
     svg.append(text(1430, 292, 'boiler outlet O2 (PID 0008)', 'glabel dim'));
     // ── aandrijving / rotatie / noodstoppen ──
-    add(aiGem(app, 'SAL-02001', 340, 600)); add(aiGem(app, 'GA-02001', 470, 600));
-    add(motorGem(app, 'M-02003', 600, 588)); add(motorGem(app, 'M-02004', 700, 588));
-    add(pidGem(app, 'SIC-02003', 800, 600));
+    add(aiGem(app, 'SAL-02001', 335, 588)); add(aiGem(app, 'GA-02001', 335, 628));
+    add(motorGem(app, 'M-02003', 670, 588)); add(motorGem(app, 'M-02004', 765, 588));
+    add(pidGem(app, 'SIC-02003', 860, 600));
+    // kilnsequentie EM-02001 (FD 02.2 §2.1): afdichtingslucht → waarschuwingslamp 15 s → aandrijving → toerentalprogramma
+    add(emGem(app, 'EM-02001', 465, 588));
+    add(zs('XA-02001', 337, 666, () => app.plant.dc('XA-02001').sp === 1, 'Warning light "kiln starts rotating"', true));
+    const kRun = (c: string) => () => { const r = app.plant.em('EM-02001').run(c); if (!r.ok) toast(`EM-02001 ${c}: ${r.reason ?? 'rejected'}`, 'error'); };
+    stage.append(h('div', { class: 'fa-cmds', style: 'left:465px;top:644px;transform:scale(.85);transform-origin:left top' },
+      h('button', { class: 'ots-btn', title: 'Start kiln rotation (sealing air, warning light 15 s, drives, speed program)', onclick: kRun('START') }, 'START'),
+      h('button', { class: 'ots-btn', title: 'Stop kiln rotation (only below 300 °C)', onclick: kRun('STOP') }, 'STOP'),
+      h('button', { class: 'ots-btn', title: 'Forced stop of the kiln drives (emergency only: kiln bends when hot)', onclick: kRun('FORCED_STOP') }, 'FORCED STOP')));
     const estops = (['S1-02001 left', 'S2-02001 right', 'S3-02001 control room'] as const).map((lbl, i) => {
       const b = h('button', { class: 'estop small', title: `${lbl} – emergency stop (latching). Click again to release.`, onclick: () => {
         w.esd.s[i] = !w.esd.s[i];
         p.journal.add({ type: 'CHANGE', category: 'OPERATOR', area: p.ctx.area, node: p.ctx.node, unit: 'H-02001', module: lbl.split(' ')[0], moduleDesc: `Emergency stop ${lbl}`, parameter: 'PV', state: w.esd.s[i] ? 'PRESSED' : 'RELEASED', desc1: app.role });
       } }, lbl.split(' ')[0]);
-      stage.append(h('div', { style: `position:absolute;left:${965 + i * 70}px;top:600px` }, b));
+      stage.append(h('div', { style: `position:absolute;left:${1015 + i * 55}px;top:600px;transform:scale(.8);transform-origin:left top` }, b));
       return b;
     });
     // ── primaire lucht F-02001 (van rechts naar links, zoals op de P&ID) ──

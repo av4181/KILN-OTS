@@ -12,13 +12,16 @@
  * Setpoint: FICA in AUTO (operator) of CAS vanuit de temperatuurregeling (gestippelde softwarelijn op de P&ID):
  *   LCV / pasteus ("koelend" afval): SP = max · (50 − TICS-04002.OUT)/50 in de kiln, max · (20 − TICAS-04001.OUT)/20 in de SCC
  *   HCV ("verwarmend" afval):       SP = max · (OUT − 50)/50  (OTS-interpretatie)
- * Equipment module per lijn (OTS-tag EM-xxxxx): START = verneveling open → blokkleppen open → debietregeling vrij;
- * STOP = debiet naar nul → blokkleppen dicht → lans 30 s doorblazen → verneveling dicht.
+ * Sequentie per lijn (OTS-tag EM-xxxxx, LanceSequence – afgeleid van de SCR/SNCR-sequentie FD 2181-439-CL-02.7):
+ *   START = verneveling open → blokkleppen open → debietregeling vrij; STOP = debiet naar nul → blokkleppen dicht →
+ *   lans 30 s doorblazen → verneveling dicht. Stopvoorwaarden: aanvoerdruk laag-laag (10 s), debiet laag-laag bij open
+ *   kleppen (lans verstopt, 60 s). Geforceerde stop: noodstop, vrijgave kamer/brander weg, verneveling laag-laag,
+ *   terugmeldfout blokklep. Alarmen op druk/debiet enkel actief met open kleppen (FD 02.7 §4).
  */
 import type { Plant } from '../model/control/plant';
 import type { Pid } from '../model/control/pid';
 import type { DiscreteDevice } from '../model/control/discrete';
-import type { EquipmentModule } from '../model/control/em';
+import { LanceSequence, type LanceSeqIo } from '../model/control/lanceSequence';
 import type { LiquidLance } from '../model/process/kiln/lance';
 import { VALVE_CFG, W, dcsKit } from './dcsKit';
 
@@ -48,11 +51,13 @@ export interface LanceUnit {
   fica: Pid;
   atomXv?: DiscreteDevice;
   atomFic?: Pid;
-  em: EquipmentModule;
+  em: LanceSequence;
+  /** vernevelingslucht gevraagd door deze lijn */
+  atomReq(): boolean;
   inService(): boolean;
   /** tweede lijn die dezelfde vernevelingslucht gebruikt (HCV-halogeen bij HCV) */
   partner?: LanceUnit;
-  pre(): void;
+  pre(dt?: number): void;
   post(): void;
   modules: string[];
 }
@@ -63,8 +68,8 @@ export function buildLanceUnit(plant: Plant, L: LanceLine, shared?: LanceUnit): 
   const max = c.maxKgh;
   // ── analoge ingangen ──
   const supplyBarg = (): number => (l.pumpRunning ? c.pPumpBarg * (1 - 0.25 * (l.kgs / (max / 3600)) ** 2) : 0);
-  kit.ai(t.piaSup, `${L.name} supply pressure`, U, 'barg', 0, 25, [W('WARNING', 'LO_ALM', 0.5 * c.pPumpBarg)], supplyBarg, 1);
-  kit.ai(t.piaLance, `${L.name} pressure at lance ${L.lance}`, U, 'barg', 0, 25, [W('WARNING', 'HI_ALM', 0.9 * c.pPumpBarg)], () => l.pLance, 2);
+  const piaSup = kit.ai(t.piaSup, `${L.name} supply pressure`, U, 'barg', 0, 25, [W('WARNING', 'LO_ALM', 0.5 * c.pPumpBarg)], supplyBarg, 1);
+  const piaLance = kit.ai(t.piaLance, `${L.name} pressure at lance ${L.lance}`, U, 'barg', 0, 25, [W('WARNING', 'HI_ALM', 0.9 * c.pPumpBarg)], () => l.pLance, 2);
   // ── kleppen ──
   const xvA = kit.dc(t.xvA, `${L.name} block valve 1 (FC)`, U, 'VALVE', VALVE_CFG, 0);
   const xvB = kit.dc(t.xvB, `${L.name} block valve 2 (FC)`, U, 'VALVE', VALVE_CFG, 0);
@@ -90,58 +95,62 @@ export function buildLanceUnit(plant: Plant, L: LanceLine, shared?: LanceUnit): 
   // ── debietregeling ──
   const fica = kit.pid(t.fica, `${L.name} flow (${t.ft}) → ${t.fcv}`, U, 'kg/h', 0, Math.round(max * 1.2), () => ({ pv: l.kgh, status: 'GOOD' }), [W('WARNING', 'HI_ALM', max)], { kp: 0.6, ti: 6, direct: false }, { sp: Math.round(max * 0.4), out: 0, mode: 'AUTO' });
   fica.casSpProvider = () => Math.max(0, Math.min(max, L.casSp()));
-  let service = false;
-  fica.track = () => (service && xvA.position > 0.98 && xvB.position > 0.98 ? null : 0);
   // ── vergrendelingen ──
   for (const d of [xvA, xvB]) {
     kit.cond(d, 'ESD', 'Emergency stop', L.eStop);
     kit.cond(d, 'PERM', 'Lance permissive lost (chamber / burner)', () => d.sp === 1 && L.permissive() !== null);
     if (a) kit.cond(d, 'ATOM', `Atomizing air low-low (${a.shared?.atom?.fic ?? a.fic} SLL)`, () => d.sp === 1 && atomLL());
   }
-  // ── equipment module ──
-  let em: EquipmentModule;
-  const after = (s: number) => () => em.stepTime >= s;
-  const start = [
-    { label: `Check permissive (${L.lance})`, done: () => L.permissive() === null, fail: () => L.permissive(), maxTime: 5 },
-    ...(a
-      ? [{
-        label: `Open atomizing air ${a.shared?.atom?.xv ?? a.xv}`,
-        enter: () => atomXvDev()?.casCommand(1),
-        done: () => (atomXvDev()?.position ?? 0) > 0.98 && atomFlow() > 0.6 * (a.shared?.atom?.nomNm3h ?? a.nomNm3h),
-        maxTime: 30,
-      }]
-      : []),
-    { label: `Open block valves ${t.xvA} / ${t.xvB}`, enter: () => { xvA.casCommand(1); xvB.casCommand(1); }, done: () => xvA.position > 0.98 && xvB.position > 0.98, maxTime: 20 },
-    { label: `Release flow control ${t.fica}`, enter: () => { service = true; }, done: after(2), maxTime: 10 },
-  ];
-  const stop = [
-    { label: `Flow to zero (${t.fica} tracks 0 %)`, enter: () => { service = false; }, done: () => l.kgh < 0.03 * max || em.stepTime > 20, maxTime: 30 },
-    { label: `Close block valves ${t.xvA} / ${t.xvB}`, enter: () => { xvA.casCommand(0); xvB.casCommand(0); }, done: () => xvA.position < 0.02 && xvB.position < 0.02, maxTime: 20 },
-    ...(a
-      ? [
-        { label: 'Blow out lance with atomizing air (30 s)', done: after(30), maxTime: 60 },
-        {
-          label: `Close atomizing air ${a.shared?.atom?.xv ?? a.xv} (unless the other line is in service)`,
-          enter: () => {
-            const other = a.shared ? shared : unit.partner;
-            if (!(other && (other.inService() || other.em.state === 'Running'))) atomXvDev()?.casCommand(0);
-          },
-          done: () => true,
-          maxTime: 10,
-        },
-      ]
-      : []),
-  ];
-  em = kit.em(L.em, `${L.name} start/stop (${L.lance})`, U, { START: start, STOP: stop }, 300);
-  em.interrupts.add('STOP');
-  em.onFail = () => { service = false; };
+  // ── sequentie (SCR-patroon, zie lanceSequence.ts) ──
+  const xvFail = (): DiscreteDevice | undefined => [xvA, xvB].find((d) => d.failActive);
+  let supLowT = 0, flowLowT = 0;
+  const atomTag = a ? (a.shared?.atom?.xv ?? a.xv) : '–';
+  const io: LanceSeqIo = {
+    startConds: () => [
+      { text: `Vrijgave kamer / brander${L.permissive() ? ` – ${L.permissive()}` : ''}`, ok: L.permissive() === null },
+      { text: 'Noodstop niet actief', ok: !L.eStop() },
+      { text: `Blokkleppen ${t.xvA} / ${t.xvB} beschikbaar (geen storing, dicht)`, ok: !xvFail() && xvA.position < 0.02 && xvB.position < 0.02 },
+      { text: `Aanvoerdruk ${t.piaSup} > L`, ok: piaSup.pv > 0.5 * c.pPumpBarg },
+      ...(a ? [{ text: `Vernevelingslucht beschikbaar (${atomTag} geen storing)`, ok: !(atomXvDev()?.failActive ?? false) }] : []),
+    ],
+    stopConds: [
+      { id: 'PSLL', text: `Aanvoerdruk laag-laag ${t.piaSup} (10 s)`, active: () => supLowT >= 10 },
+      { id: 'FSLL', text: `Debiet laag-laag ${t.fica} bij open kleppen – lans verstopt? (60 s)`, active: () => flowLowT >= 60 },
+    ],
+    tripConds: [
+      { id: 'ESD', text: 'Noodstop', active: L.eStop },
+      { id: 'PERM', text: 'Vrijgave kamer / brander weggevallen', active: () => L.permissive() !== null },
+      ...(a ? [{ id: 'ATOM', text: `Vernevelingslucht laag-laag (${a.shared?.atom?.fic ?? a.fic} SLL)`, active: atomLL }] : []),
+      { id: 'ZS', text: `Terugmeldfout blokklep ${t.xvA} / ${t.xvB}`, active: () => !!xvFail() },
+    ],
+    hasAtom: !!a,
+    atomOk: () => !a || ((atomXvDev()?.position ?? 0) > 0.98 && atomFlow() > 0.6 * (a.shared?.atom?.nomNm3h ?? a.nomNm3h)),
+    blockOpen: () => xvA.position > 0.98 && xvB.position > 0.98,
+    blockClosed: () => xvA.position < 0.02 && xvB.position < 0.02,
+    supplyOk: () => piaSup.pv > 0.5 * c.pPumpBarg,
+    flowLow: () => l.kgh < 0.03 * max,
+    tags: { atom: atomTag, atomFlow: a ? (a.shared?.atom?.fic ?? a.fic) : '–', xvA: t.xvA, xvB: t.xvB, fica: t.fica, supply: t.piaSup },
+    out: { atom: false, block: false, service: false },
+  };
+  const em = plant.addModule(new LanceSequence(plant.ctx, L.em, `${L.name} lance sequence (${L.lance})`, U, io));
+  const service = (): boolean => io.out.service;
+  // alarmen op druk en debiet enkel met open blokkleppen (FD 02.7 §4)
+  piaSup.limits.gate = () => xvA.position > 0.98;
+  piaLance.limits.gate = () => xvA.position > 0.98 && xvB.position > 0.98;
+  fica.limits.gate = () => xvA.position > 0.98 && xvB.position > 0.98;
+  fica.track = () => (service() && xvA.position > 0.98 && xvB.position > 0.98 ? null : 0);
   const unit: LanceUnit = {
     line: L, xvA, xvB, fica, atomXv, atomFic, em,
-    inService: () => service && xvA.position > 0.98 && xvB.position > 0.98,
+    atomReq: () => io.out.atom,
+    inService: () => service() && xvA.position > 0.98 && xvB.position > 0.98,
     modules: [t.piaSup, t.xvA, t.xvB, t.fica, t.piaLance, ...(a && !a.shared ? [a.xv, a.fic, ...(a.pias ? [a.pias] : [])] : []), L.em],
-    pre(): void {
-      // vergrendeling gaf de klep dicht → niet meer in dienst
-      if (service && (xvA.sp === 0 || xvB.sp === 0) && em.state !== 'Running') service = false;
+    pre(dt = 1): void {
+      supLowT = em.step === 4 && piaSup.pv < 0.3 * c.pPumpBarg ? supLowT + dt : 0;
+      flowLowT = em.step === 4 && fica.sp > 0.1 * max && l.kgh < 0.05 * max ? flowLowT + dt : 0;
+      xvA.casCommand(io.out.block ? 1 : 0);
+      xvB.casCommand(io.out.block ? 1 : 0);
+      // vernevelingslucht: de draaglijn opent de klep als één van beide lijnen ze vraagt
+      if (a && !a.shared) atomXv!.casCommand(io.out.atom || (unit.partner?.atomReq() ?? false) ? 1 : 0);
       l.pumpRun = true; // aanvoer vanaf de klantgrens (geen pomp in dit pakket)
       l.hvCmd = xvA.sp === 1 && !xvA.blockOn;
       l.hv2Cmd = xvB.sp === 1 && !xvB.blockOn;

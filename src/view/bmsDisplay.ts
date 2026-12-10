@@ -40,8 +40,12 @@ function stepInfo(which: 'rk' | 'scc'): Record<number, string> {
     130: 'Naspoelen.',
     140: 'Afkoelen met lucht.',
     150: 'Ventilator stoppen; terug naar 010.',
+    62: `Mislukte ontsteking: waakvlamkleppen dicht, kamer ${seqCfgRetry(which)} s doorblazen met ontstekingslucht, daarna nieuwe poging (max. 3). Na de ontstekingsvrijgavetijd (10 min na het voorspoelen) eerst opnieuw voorspoelen + VPS.`,
+    160: `ON/OFF-bedrijf: temperatuur boven de bovengrens → brander uit (olie dicht, lans doorgeblazen, naspoelen); de ventilator blijft draaien. Onder de ondergrens herstart via 040 (voorspoelen + VPS).`,
   };
 }
+
+const seqCfgRetry = (which: 'rk' | 'scc'): number => (which === 'rk' ? 60 : 60);
 
 export function makeBmsDisplay(which: 'rk' | 'scc'): DisplayDef {
   const n = which === 'rk' ? '05' : '06';
@@ -107,13 +111,20 @@ export function makeBmsDisplay(which: 'rk' | 'scc'): DisplayDef {
       if (i) svg.append(line([x2 + bw / 2, ym + bh, x2 + bw / 2, ym + dy], 'chain mft', true));
     });
     svg.append(line([x2 + bw, ym + dy + bh / 2, x2 + bw + 8, ym + dy + bh / 2, x2 + bw + 8, ym + 2 * dy + 30], 'chain mft'), text(x2 + 4, ym + 2 * dy + 26, 'RESET → 010', 'chain-l mft'));
-    const info = h('div', { class: 'sb-info', style: `left:${x2}px;top:${ym + 2 * dy + 40}px;width:${bw}px` }, 'Klik op een stap voor uitleg.');
+    // alternatieve paden: 062 nieuwe ontsteking (vanuit 060), 160 ON/OFF-standby (vanuit 130)
+    const ya = ym + 2 * dy + 14;
+    svg.append(text(x2, ya - 6, 'Retry / ON-OFF', 'chain-l'));
+    stepBox(62, x2, ya);
+    stepBox(160, x2, ya + bh + 10);
+    const info = h('div', { class: 'sb-info', style: `left:${x2}px;top:${ya + 2 * bh + 20}px;width:${bw}px;min-height:40px` }, 'Klik op een stap voor uitleg.');
     stage.append(info);
 
     // ---------------------------------------------------------------- commando's
     const cmd = (label: string, cls: string, f: () => void, tip: string) => h('button', { class: `bms-btn ${cls}`, title: tip, onclick: f }, label);
     const res = (r: { ok: boolean; reason?: string }) => { if (!r.ok) toast(r.reason ?? 'Rejected', 'error'); };
     const stepTxt = h('div', { class: 'bms-step' });
+    let modeMod: HTMLElement, modeOnOff: HTMLElement;
+    const lanceTxt = h('div', { class: 'dvp-line' });
     const stTxt = h('div', { class: 'dvp-line' });
     const rejTxt = h('div', { class: 'dvp-line bad' });
     const heatTxt = h('div', { class: 'dvp-line' });
@@ -122,13 +133,18 @@ export function makeBmsDisplay(which: 'rk' | 'scc'): DisplayDef {
       p.journal.add({ type: 'CHANGE', category: 'OPERATOR', area: p.ctx.area, node: p.ctx.node, unit: 'B-02001', module: 'S3-02001', moduleDesc: 'Emergency stop control room', parameter: 'PV', state: w.esd.s[2] ? 'PRESSED' : 'RELEASED', desc1: app.role });
     } }, 'S3-02001', h('br'), 'E-STOP');
     stage.append(h('div', { class: 'bms-cmd', style: 'left:510px;top:66px;width:340px' },
-      stepTxt, stTxt, heatTxt, rejTxt,
+      stepTxt, stTxt, heatTxt, lanceTxt, rejTxt,
       h('div', { class: 'bms-row' }, h('div', { class: 'bms-btns' },
         cmd('START', 'start', () => res(seq.start()), 'Start the burner sequence (only from 010, all permissives OK)'),
         cmd('STOP', 'stop', () => res(seq.stop()), 'Normal shutdown: waste feed off, low fire, gas off, post-purge, cool down'),
         cmd('RESET', 'reset', () => res(seq.reset()), 'Reset after TRIP (cause must be cleared)'),
         cmd('TRIP', 'mft', () => { if (window.confirm(`Manual burner trip of ${burner}?`)) { seq.trip('Handmatige brandertrip (operator)'); } }, 'Manual burner trip'),
-      ), estop)));
+      ), estop),
+      h('div', { class: 'bms-btns', style: 'grid-template-columns:repeat(3,1fr)' },
+        modeMod = cmd('MOD', 'mode', () => res(seq.setMode('MOD')), 'Modulating: the temperature controller sets the oil flow (FD 02.10 KBU.MODE = MOD)'),
+        modeOnOff = cmd('ON/OFF', 'mode', () => res(seq.setMode('ONOFF')), `ON/OFF at fixed load ${seq.cfg.onOff?.load ?? '–'} %: off above ${seq.cfg.onOff?.off ?? '–'} °C, on below ${seq.cfg.onOff?.on ?? '–'} °C`),
+        cmd('PURGE LANCE', 'reset', () => res(seq.purgeLance()), 'Blow the oil lance clean with cleaning air after a TRIP (burner off)'),
+      )));
 
     // ---------------------------------------------------------------- voorspoelen
     const purgeBar = bar(270, 0, 100, [{ v: 100, cls: 'hi', title: '5 volume changes' }]);
@@ -169,10 +185,10 @@ export function makeBmsDisplay(which: 'rk' | 'scc'): DisplayDef {
 
     // ---------------------------------------------------------------- permissieven / trips / VPS
     const perms = seq.startPermissives.map((x) => lamp(x.text));
-    stage.append(h('div', { class: 'lamps', style: 'left:1205px;top:64px;width:365px' }, ...perms.map((l) => l.el)));
+    stage.append(h('div', { class: 'lamps', style: 'left:1205px;top:62px;width:365px;max-height:272px;overflow-y:auto;font-size:11px' }, ...perms.map((l) => l.el)));
     const trips = seq.tripCauses.map((x) => lamp(x.text));
     const foTxt = h('div', { class: 'fo-txt' });
-    stage.append(h('div', { class: 'lamps', style: 'left:1205px;top:380px;width:365px' }, ...trips.map((l) => l.el), foTxt));
+    stage.append(h('div', { class: 'lamps', style: 'left:1205px;top:376px;width:365px;max-height:305px;overflow-y:auto;font-size:11px' }, ...trips.map((l) => l.el), foTxt));
     const phases = ['A', 'B', 'C', 'D', 'E'];
     const phEls = phases.map((ph) => h('div', { class: 'vps-ph', title: ({ A: `Valves closed, TCV-${n}001 open, stabilise`, B: `XV-${n}008 open: depressurise to the burner, test XV-${n}007`, C: `XV-${n}008 closed: no pressure rise (XV-${n}007 tight)`, D: `XV-${n}007 open: pressurise`, E: `XV-${n}007 closed: no pressure decay (XV-${n}008 tight)` } as Record<string, string>)[ph] }, ph));
     const vpsBar = bar(355, 0, 10000, [{ v: seq.cfg.vps.lowLim, cls: 'lo', title: 'low limit' }, { v: seq.cfg.vps.highLim, cls: 'hi', title: 'high limit' }]);
@@ -189,7 +205,7 @@ export function makeBmsDisplay(which: 'rk' | 'scc'): DisplayDef {
         const cur = seq.step;
         const ch = chainOf(cur);
         for (const [n, b] of boxes) {
-          const done = chainOf(n) === ch && ch.indexOf(n) < ch.indexOf(cur);
+          const done = chainOf(n) === ch && ch.indexOf(n) >= 0 && ch.indexOf(n) < ch.indexOf(cur);
           const act = n === cur;
           b.g.setAttribute('class', 'sb' + (act ? (seq.tripped ? ' mft' : seq.hold ? ' hold' : ' act') : done ? ' done' : ''));
           b.t.textContent = act ? fmtT(seq.stepTime) : '';
@@ -198,7 +214,12 @@ export function makeBmsDisplay(which: 'rk' | 'scc'): DisplayDef {
         stepTxt.className = 'bms-step' + (seq.tripped ? ' mft' : seq.hold ? ' hold' : cur === 95 ? ' run' : '');
         if (seq.hold) stepTxt.textContent += '  – HOLD';
         stTxt.textContent = `Step time ${fmtT(seq.stepTime)} · flame ${sk.burner.mainFlame ? 'MAIN' : sk.burner.pilotFlame ? 'PILOT' : 'OFF'}${which === 'rk' ? ` · waste ${io.out.wasteRelease ? 'released' : 'blocked'}` : ''}`;
-        heatTxt.textContent = cur >= 80 && cur <= 95 ? `Heat-up: ${tempPid} SP ${fmt(p.pid(tempPid).sp, 0)} °C · PV ${fmt(p.pid(tempPid).pv, 0)} °C (${seq.cfg.heat.rate} °C/h)` : '';
+        const hp = seq.cfg.heatProfile;
+        heatTxt.textContent = cur >= 80 && cur <= 95 ? `Heat-up: ${tempPid} SP ${fmt(p.pid(tempPid).sp, 0)} °C · PV ${fmt(p.pid(tempPid).pv, 0)} °C (${hp ? `${hp.hold} s @ ${seq.cfg.heat.t1} °C, ${hp.rate1} °C/h → ${seq.cfg.heat.t2} °C, ${hp.rate2} °C/h → SP` : `${seq.cfg.heat.rate} °C/h`})` : '';
+        modeMod.classList.toggle('on', seq.mode === 'MOD');
+        modeOnOff.classList.toggle('on', seq.mode === 'ONOFF');
+        lanceTxt.textContent = `Mode ${seq.mode}${seq.onOffCycle ? ' (cycling)' : ''} · ignition trial ${seq.trial}/${seq.cfg.ignitionTrials ?? 1} · oil lance ${seq.lancePurged ? 'purged' : 'NOT purged'}${seq.lancePurgeLeft > 0 ? ` (purging ${seq.lancePurgeLeft.toFixed(0)} s)` : ''} · λ ${bu.lambda().toFixed(2)}`;
+        lanceTxt.className = 'dvp-line' + (seq.lancePurged ? '' : ' bad');
         rejTxt.textContent = seq.hold ? `HOLD: ${seq.hold}. Zet de kring terug in CAS.` : seq.lastReject ? `Rejected: ${seq.lastReject}` : '';
         estop.classList.toggle('on', w.esd.s[2]);
         // purge
