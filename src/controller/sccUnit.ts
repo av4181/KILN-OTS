@@ -76,7 +76,7 @@ export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () =>
     if (!g.length) return { pv: tia04002[0].pv, status: 'BAD' };
     return { pv: g.length === 3 ? med3(g[0].pv, g[1].pv, g[2].pv) : g.reduce((s, a) => s + a.pv, 0) / g.length, status: 'GOOD' };
   };
-  const tics = kit.pid('TICS-04002', 'Rotary kiln outlet temperature 2oo3 (TT-04002A/B/C)', 'H-02001', 'degC', 0, 1600, kilnOutTemp, [W('WARNING', 'HI_ALM', 1200), W('CRITICAL', 'HI_HI_ALM', 1300), W('WARNING', 'LO_ALM', 850), W('CRITICAL', 'LO_LO_ALM', 750)], { kp: 1.5, ti: 600, direct: false }, { sp: 1000, out: 50, mode: 'AUTO' });
+  const tics = kit.pid('TICS-04002', 'Rotary kiln outlet temperature 2oo3 (TT-04002A/B/C)', 'H-02001', 'degC', 0, 1600, kilnOutTemp, [W('WARNING', 'HI_ALM', 1200), W('CRITICAL', 'HI_HI_ALM', 1300), W('WARNING', 'LO_ALM', 850), W('CRITICAL', 'LO_LO_ALM', 750)], { kp: 4, ti: 400, direct: false }, { sp: 1000, out: 50, mode: 'AUTO' });
   tics.limits.gate = o.rkSeqReleased;
   const ticas = kit.pid('TICAS-04001', 'SCC outlet temperature 2oo3 (SIS) → B-04001', U.SCC, 'degC', 0, 1600, sccTemp, [W('WARNING', 'HI_ALM', 1250), W('CRITICAL', 'HI_HI_ALM', 1300), W('WARNING', 'LO_ALM', 1000), W('CRITICAL', 'LO_LO_ALM', 850)], { kp: 1.2, ti: 300, direct: false }, { sp: 1100, out: 20, mode: 'AUTO' });
   ticas.limits.gate = o.sccSeqReleased;

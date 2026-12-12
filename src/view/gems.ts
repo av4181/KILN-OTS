@@ -5,7 +5,13 @@ import { pClass } from './alarmUi';
 /**
  * Grafische objecten (dynamos) in DeltaV Operate/Live-stijl: transmitters als hexagon (debiet), pil (druk),
  * pijl (temperatuur) of rechthoek (niveau/overig); regelaars als P/S/O-blok met modeletter; kleppen, pompen en
- * sequenties als symbolen. Alarmen kleuren het object en tonen een H/L-driehoekje. Kleurconventie: zie dv.css.
+ * sequenties als symbolen. Kleurconventie: zie dv.css.
+ *
+ * Kader rond een GEM (DeltaV Live, white paper "DeltaV Alarm Operations"): de kaderkleur volgt het hoogste actieve
+ * alarm – rood = CRITICAL, geel = WARNING, paars = ADVISORY – en knippert zolang het alarm niet bevestigd is.
+ * Zonder alarm een BLAUW kader bij een abnormale toestand: mode ≠ normale mode (MODE.TARGET/ACTUAL ≠ MODE.NORMAL),
+ * interlock of permissive actief, bypass, of een actief maar gesuppresseerd alarm. Normaal: geen kader. Bij een
+ * abnormale mode staat de modetekst (AU, MA, CA, …) in het kader.
  */
 export interface Gem {
   el: HTMLElement;
@@ -28,8 +34,8 @@ export function base(app: App, tag: string, cls: string, x: number, y: number, w
   const mark = h('span', { class: 'gmark hidden' });
   const ico = h('span', { class: 'gico hidden' });
   el.append(ico);
-  /** past alarmklasse en H/L-markering toe; geeft het hoogste alarm terug */
-  const setAlarm = () => {
+  /** past alarmklasse, kader en H/L-markering toe; geeft het hoogste alarm terug. `abn` = abnormale toestand (blauw kader) */
+  const setAlarm = (abn = false) => {
     const al = app.alarms.forModule(tag).filter((a) => !app.alarms.isSuppressed(a));
     const a = al[0];
     for (const c of [...el.classList]) if (c.startsWith('alm-') || c === 'unack' || c === 'inact') el.classList.remove(c);
@@ -48,6 +54,7 @@ export function base(app: App, tag: string, cls: string, x: number, y: number, w
       mark.textContent = '⏸';
       mark.classList.remove('hidden');
     } else { mark.classList.add('hidden'); ico.className = 'gico hidden'; }
+    el.classList.toggle('abn-mode', !a && (abn || app.alarms.suppressedActive(tag) > 0));
     return a ?? null;
   };
   return { el, mark, setAlarm };
@@ -113,18 +120,20 @@ const onOffClass = (p: 0 | 1 | null): string => (p === 1 ? 'on' : p === 0 ? 'off
 
 export function valveGem(app: App, tag: string, x: number, y: number, opts: { vertical?: boolean } = {}): Gem {
   const d = app.plant.dc(tag);
-  const { el, mark, setAlarm } = base(app, tag, 'gem-valve', x, y, 96, 62);
+  const { el, mark, setAlarm } = base(app, tag, 'gem-valve has-fr', x, y, 96, 62);
   const body = s('path', { d: 'M2 6 L26 18 L2 30 Z M50 6 L26 18 L50 30 Z', class: 'vbody' });
   const act = s('rect', { x: 19, y: 0, width: 14, height: 9, class: 'vact' });
   const svg = s('svg', { viewBox: '0 0 52 36', width: 52, height: 36 }, act, body);
   if (opts.vertical) svg.setAttribute('style', 'transform:rotate(90deg);margin-top:12px');
   const ic = statusDiamonds();
-  el.append(tagLabel(tag), h('div', { class: 'gsym' }, svg, ic.box, mark));
+  const vmd = h('span', { class: 'fr-mode' });
+  el.append(tagLabel(tag), h('div', { class: 'gsym gfr' }, svg, vmd, ic.box, mark));
   return {
     el,
     refresh: () => {
-      setAlarm();
-      body.setAttribute('class', `vbody ${onOffClass(d.pv)}${d.abnormalBoth ? ' abn' : ''}`);
+      setAlarm(d.abnormalMode);
+      vmd.textContent = d.abnormalMode ? DC_MODE[d.target] ?? d.target : '';
+      body.setAttribute('class', `vbody ${onOffClass(d.pv)}`);
       ic.np.classList.toggle('hidden', !d.noPermit);
       ic.byp.classList.toggle('hidden', !d.anyBypassed);
       ic.ilk.classList.toggle('hidden', !d.interlocked);
@@ -133,23 +142,45 @@ export function valveGem(app: App, tag: string, x: number, y: number, opts: { ve
   };
 }
 
-export function motorGem(app: App, tag: string, x: number, y: number): Gem {
+export type MachineKind = 'pump' | 'fan' | 'motor';
+export type FlowDir = 'right' | 'left' | 'up' | 'down';
+const DIR_ROT: Record<FlowDir, number> = { right: 0, down: 90, left: 180, up: 270 };
+const DC_MODE: Record<string, string> = { AUTO: 'AU', CAS: 'CA', MAN: 'MA', OOS: 'OS', LO: 'LO' };
+
+/**
+ * Symbool van een machine (DeltaV Live): pomp = cirkel met een driehoek in de stroomrichting, ventilator = cirkel met
+ * schoepen, motor (bv. kilnaandrijving) = cirkel met de letter M. Lopend = groen, stil = donker.
+ */
+function machineSvg(kind: MachineKind, dir: FlowDir, size = 40): { svg: SVGElement; body: SVGElement } {
+  const c = size / 2, r = size / 2 - 3;
+  const body = s('circle', { cx: c, cy: c, r, class: 'pbody' });
+  const kids: SVGElement[] = [body];
+  if (kind === 'pump') kids.push(s('path', { d: `M${c - r * 0.45} ${c - r * 0.6} L${c + r * 0.7} ${c} L${c - r * 0.45} ${c + r * 0.6} Z`, class: 'ptri', transform: `rotate(${DIR_ROT[dir]} ${c} ${c})` }));
+  else if (kind === 'fan') {
+    for (const a of [0, 120, 240]) kids.push(s('path', { d: `M${c} ${c} C${c + r * 0.2} ${c - r * 0.75} ${c + r * 0.75} ${c - r * 0.65} ${c + r * 0.55} ${c - r * 0.1} Z`, class: 'ptri', transform: `rotate(${a + DIR_ROT[dir]} ${c} ${c})` }));
+    kids.push(s('circle', { cx: c, cy: c, r: 2.5, class: 'phub' }));
+  } else kids.push(s('text', { x: c, y: c + 5.5, 'text-anchor': 'middle', class: 'pm' }, 'M'));
+  return { svg: s('svg', { viewBox: `0 0 ${size} ${size}`, width: size, height: size }, ...kids), body };
+}
+
+/** motor / pomp / ventilator naast de lijn (met 0 A 1-vakjes); `kind` bepaalt het symbool */
+export function motorGem(app: App, tag: string, x: number, y: number, kind: MachineKind = 'motor'): Gem {
   const d = app.plant.dc(tag);
-  const { el, mark, setAlarm } = base(app, tag, 'gem-motor', x, y, 96, 84);
-  const circle = s('circle', { cx: 22, cy: 24, r: 17, class: 'pbody' });
-  const outlet = s('path', { d: 'M22 7 L22 0 L42 0 L42 11 L36 14', class: 'pout' });
-  const tri = s('path', { d: 'M15 14 L31 24 L15 34 Z', class: 'ptri' });
-  const svg = s('svg', { viewBox: '0 0 48 44', width: 48, height: 44 }, outlet, circle, tri);
+  const { el, mark, setAlarm } = base(app, tag, 'gem-motor has-fr', x, y, 96, 84);
+  const { svg, body } = machineSvg(kind, 'right', 40);
+  const md = h('span', { class: 'fr-mode' });
   const bz = h('span', { class: 'pbox' }, '0');
   const ba = h('span', { class: 'pbox' }, 'A');
   const br = h('span', { class: 'pbox' }, '1');
   const ic = statusDiamonds();
-  el.append(tagLabel(tag), h('div', { class: 'gsym' }, svg, ic.box, mark), h('div', { class: 'pboxes' }, bz, ba, br));
+  el.append(tagLabel(tag), h('div', { class: 'gsym gfr' }, svg, md, ic.box, mark), h('div', { class: 'pboxes' }, bz, ba, br));
   return {
     el,
     refresh: () => {
-      setAlarm();
-      circle.setAttribute('class', `pbody ${onOffClass(d.pv)}${d.abnormalBoth ? ' abn' : ''}`);
+      const abn = d.abnormalMode;
+      setAlarm(abn);
+      body.setAttribute('class', `pbody ${onOffClass(d.pv)}`);
+      md.textContent = abn ? DC_MODE[d.target] ?? d.target : '';
       bz.classList.toggle('lit', d.pv === 0);
       ba.classList.toggle('lit', d.actual === 'AUTO' || d.actual === 'CAS');
       br.classList.toggle('lit', d.pv === 1);
@@ -157,6 +188,32 @@ export function motorGem(app: App, tag: string, x: number, y: number): Gem {
       ic.byp.classList.toggle('hidden', !d.anyBypassed);
       ic.ilk.classList.toggle('hidden', !d.interlocked);
       el.title = `${tag} – ${d.description}\n${d.deviceState}`;
+    },
+  };
+}
+
+/**
+ * Pomp of ventilator ÍN een leiding (DeltaV Live): gecentreerd op het leidingpunt (cx, cy), de aanvoer- en de
+ * afvoerleiding lopen erdoor; `dir` = stroomrichting. Kader (alarm/abnormaal) rond het symbool, modetekst bij abnormaal.
+ */
+export function lineMachineGem(app: App, tag: string, cx: number, cy: number, kind: 'pump' | 'fan', dir: FlowDir, opts: { label?: 'above' | 'below' | 'left' | 'right' } = {}): Gem {
+  const d = app.plant.dc(tag);
+  const S = 40;
+  const b = base(app, tag, `gem-lm has-fr lbl-${opts.label ?? 'above'}`, cx - S / 2 - 4, cy - S / 2 - 4, S + 8, S + 8);
+  b.el.draggable = false;
+  const { svg, body } = machineSvg(kind, dir, S);
+  const md = h('span', { class: 'fr-mode' });
+  const ilk = h('span', { class: 'lv-ilk hidden' }, 'I');
+  b.el.append(h('div', { class: 'lm-sym gfr' }, svg, md), h('div', { class: 'gtag lm-tag' }, tag), ilk, b.mark);
+  return {
+    el: b.el,
+    refresh: () => {
+      const abn = d.abnormalMode;
+      b.setAlarm(abn);
+      body.setAttribute('class', `pbody ${onOffClass(d.pv)}`);
+      md.textContent = abn ? DC_MODE[d.target] ?? d.target : '';
+      ilk.classList.toggle('hidden', !d.interlocked);
+      b.el.title = `${tag} – ${d.description}\n${d.deviceState}`;
     },
   };
 }
@@ -183,12 +240,12 @@ export function pidGem(app: App, tag: string, x: number, y: number): Gem {
   return {
     el,
     refresh: () => {
-      setAlarm();
+      setAlarm(p.target !== p.normal);
       pv.textContent = fmt(p.pv, 2);
       sp.textContent = fmt(p.sp, 2);
       out.textContent = fmt(p.out, 1);
       mode.textContent = MODE_LETTER[p.actual] ?? p.actual;
-      mode.className = `bmode m-${p.actual.toLowerCase()}${p.target !== p.actual ? ' abn' : ''}`;
+      mode.className = `bmode m-${p.actual.toLowerCase()}${p.target !== p.normal ? ' abn' : ''}`;
     },
   };
 }
@@ -226,7 +283,7 @@ export function selectorGem(app: App, tag: string, x: number, y: number, branche
 
 export function controlValveGem(app: App, tag: string, x: number, y: number, opts: { label?: string; pos?: () => number; fail?: string } = {}): Gem {
   const p = app.plant.pid(tag);
-  const { el } = base(app, tag, 'gem-cv', x, y, 96, 78);
+  const { el, setAlarm } = base(app, tag, 'gem-cv has-fr', x, y, 96, 78);
   el.draggable = false;
   const body = s('path', { d: 'M2 22 L26 34 L2 46 Z M50 22 L26 34 L50 46 Z', class: 'vbody cv' });
   const stem = s('path', { d: 'M26 34 L26 18', class: 'vstem' });
@@ -235,16 +292,17 @@ export function controlValveGem(app: App, tag: string, x: number, y: number, opt
   const svg = s('svg', { viewBox: '0 0 52 50', width: 52, height: 50 }, stem, dome, fail, body);
   const pos = h('div', { class: 'gpos' });
   const md = h('span', { class: 'gmode' });
-  el.append(tagLabel(opts.label ?? tag), h('div', { class: 'gsym' }, svg, md), pos);
+  el.append(tagLabel(opts.label ?? tag), h('div', { class: 'gsym gfr' }, svg, md), pos);
   el.title = `Control valve ${opts.label ?? tag} (operated by ${tag})`;
   el.addEventListener('click', () => app.openFaceplate(p.tag));
   return {
     el,
     refresh: () => {
+      setAlarm(p.target !== p.normal);
       const v = opts.pos ? opts.pos() : 0;
       pos.textContent = `${fmt(v, 1)} %`;
       md.textContent = ({ AUTO: 'AU', CAS: 'CA', MAN: 'MA', IMAN: 'IM', OOS: 'OS', LO: 'LO' } as Record<string, string>)[p.actual] ?? p.actual;
-      md.className = 'gmode' + (p.target !== p.actual ? ' abn' : p.actual === 'MAN' ? ' man' : '');
+      md.className = 'gmode' + (p.target !== p.normal ? ' abn' : '');
       body.setAttribute('style', `fill:rgb(${Math.round(200 - 1.6 * v)},${Math.round(200 - 1.6 * v)},${Math.round(200 - 1.6 * v)})`);
     },
   };
@@ -280,17 +338,20 @@ const bowtie = (): { d: string } => ({ d: 'M7 13 L22 22 L7 31 Z M37 13 L22 22 L3
 /** aan/uit-klep op een leiding. `vertical` hoort bij de leidingrichting (zie flow.ts, place()). */
 export function lineValveGem(app: App, tag: string, cx: number, cy: number, vertical: boolean): Gem {
   const d = app.plant.dc(tag);
-  const { el, mark, setAlarm } = lineBox(app, tag, `gem-lv${vertical ? ' vert' : ''}`, cx, cy);
+  const { el, mark, setAlarm } = lineBox(app, tag, `gem-lv has-fr${vertical ? ' vert' : ''}`, cx, cy);
   const body = s('path', { d: bowtie().d, class: 'vbody' });
   const act = s('g', {}, s('path', { d: 'M22 22 L22 10', class: 'vstem' }), s('rect', { x: 17, y: 3, width: 10, height: 7, class: 'vact' }));
   const svg = s('svg', { viewBox: '0 0 44 44', width: 44, height: 44, style: vertical ? 'transform:rotate(90deg)' : '' }, act, body);
   const ilk = h('span', { class: 'lv-ilk hidden' }, 'I');
-  el.append(h('div', { class: 'lv-sym' }, svg), h('div', { class: 'gtag lv-tag' }, tag), ilk, mark);
+  const md = h('span', { class: 'fr-mode' });
+  el.append(h('div', { class: 'lv-sym gfr' }, svg, md), h('div', { class: 'gtag lv-tag' }, tag), ilk, mark);
   return {
     el,
     refresh: () => {
-      setAlarm();
-      body.setAttribute('class', `vbody ${onOffClass(d.pv)}${d.abnormalBoth ? ' abn' : ''}`);
+      const abn = d.abnormalMode;
+      setAlarm(abn);
+      md.textContent = abn ? DC_MODE[d.target] ?? d.target : '';
+      body.setAttribute('class', `vbody ${onOffClass(d.pv)}`);
       ilk.classList.toggle('hidden', !d.interlocked);
       el.title = `${tag} – ${d.description}\n${d.deviceState}`;
     },
@@ -300,18 +361,19 @@ export function lineValveGem(app: App, tag: string, cx: number, cy: number, vert
 /** regelklep op een leiding (positie-uitlezing in %), gecentreerd op (cx,cy). */
 export function lineControlValveGem(app: App, ref: string, cx: number, cy: number, vertical: boolean, label: string, pos: () => number): Gem {
   const p = app.plant.pid(ref);
-  const { el } = lineBox(app, ref, `gem-lc${vertical ? ' vert' : ''}`, cx, cy);
+  const { el, setAlarm } = lineBox(app, ref, `gem-lc has-fr${vertical ? ' vert' : ''}`, cx, cy);
   const body = s('path', { d: bowtie().d, class: 'vbody cv' });
   const stem = s('path', { d: 'M22 22 L22 11', class: 'vstem' });
   const dome = s('path', { d: 'M11 11 A11 9 0 0 1 33 11 Z', class: 'vact' });
   const svg = s('svg', { viewBox: '0 0 44 44', width: 44, height: 44, style: vertical ? 'transform:rotate(90deg)' : '' }, stem, dome, body);
   const val = h('div', { class: 'gpos lv-pos' });
-  el.append(h('div', { class: 'lv-sym' }, svg), h('div', { class: 'gtag lv-tag' }, label), val);
+  el.append(h('div', { class: 'lv-sym gfr' }, svg), h('div', { class: 'gtag lv-tag' }, label), val);
   el.title = `Control valve ${label} (operated by ${ref})`;
   el.addEventListener('click', () => app.openFaceplate(p.tag));
   return {
     el,
     refresh: () => {
+      setAlarm(p.target !== p.normal);
       const v = pos();
       val.textContent = `${fmt(v, 0)} %`;
       const g = Math.round(200 - 1.6 * v);

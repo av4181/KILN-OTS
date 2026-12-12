@@ -5,6 +5,7 @@ import { bmsDisplay, bmsSccDisplay } from './bmsDisplay';
 import { lancesDisplay, rkBurnerDisplay, rkLancesDisplay, sccBurnerDisplay, sccDisplay, sccLancesDisplay } from './pidDisplays';
 import { homeDisplay } from './homeDisplay';
 import { LANCE_SEQ_DISPLAYS } from './lanceSeqDisplay';
+import { analysisDisplay } from './analysisDisplay';
 import { h, makeStage } from './dom';
 import { title } from './draw';
 import { TrendChart } from './trend';
@@ -66,6 +67,7 @@ export const DISPLAYS: DisplayDef[] = [
   rkLancesDisplay, rkBurnerDisplay, bmsDisplay,
   sccLancesDisplay, sccBurnerDisplay, bmsSccDisplay,
   ...LANCE_SEQ_DISPLAYS,
+  analysisDisplay,
   trendDisplay,
 ];
 export const DISPLAY_SET = { name: 'Struga', home: 'HOME' };

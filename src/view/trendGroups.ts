@@ -43,6 +43,21 @@ export const TREND_GROUPS: TrendGroup[] = [
     note: 'Chuteniveau en -gewicht (batch), chutetemperatuur, hydraulische druk en kilntemperatuur: elke push geeft een korte temperatuurdip/-piek.',
     pens: [ai('WIAS-01001', 'Gewicht chute', 0, 3000), ai('LIAS-01001', 'Niveau chute', 0, 100), ai('TIAS-01001', 'T chute', 0, 200), ai('PIA-01001', 'P hydr.', 0, 250), ai('TIA-02001', 'T kiln', 0, 1400)],
   },
+  {
+    id: 'RAM', title: 'RAM-ladingen vast afval → kiln', span: 1800,
+    note: 'Elke duwslag van de RAM is een piek op WI-01005 (kg/h tijdens de slag); WQI-01005 houdt de massa van de laatste lading vast. Kijk naar wat volgt: kilndruk PICS-02001 (pyrolysegas), O2-dip en CO aan de kiln-uitlaat (AI-04011 / AI-04015) en de temperatuur aan de kilnvoorkant.',
+    pens: [ai('WI-01005', 'Voeding kg/h (slag)', 0, 40000), ai('WQI-01005', 'Laatste lading kg', 0, 500), ai('PICS-02001', 'P kiln mbar', -5, 5), ai('AI-04011', 'O2 kiln-uitlaat %d', 0, 25), ai('AI-04015', 'CO kiln-uitlaat mg', 0, 2000), ai('TIA-02001', 'T kiln (front)', 0, 1400)],
+  },
+  {
+    id: 'LANCES', title: 'Vloeistoflansen', span: 1800,
+    note: 'Debieten van de lansen en de temperaturen die ze beïnvloeden: HCV (hoge stookwaarde) geeft een stijging aan de kilnvoorkant TIA-02001 en TICS-04002, LCV (lage stookwaarde, koelen) een daling. De brander (FIA-05003) neemt terug.',
+    pens: [pv('FICA-05001', 'HCV L-02003A kg/h', 0, 400), pv('FICA-03002', 'LCV L-02001 kg/h', 0, 800), pv('FICA-06001', 'HCV L-04002A kg/h', 0, 400), ai('TIA-02001', 'T kiln (front)', 0, 1400), pv('TICS-04002', 'T kiln-uitlaat', 0, 1400), pv('TICAS-04001', 'T SCC', 0, 1400), ai('FIA-05003', 'LFO kiln kg/h', 0, 800)],
+  },
+  {
+    id: 'ANALYSIS', title: 'Gasanalyse kiln-uitlaat / SCC-uitlaat', span: 3600,
+    note: 'QT-04010 (kiln-uitlaat, ruw gas) en QT-04030 (SCC-uitlaat): O2 droog, CO, NO, SO2 en HCl in mg/Nm³ droog bij werkelijke O2. Dode tijd monsterleiding 20 s.',
+    pens: [ai('AI-04011', 'O2 kiln %d', 0, 25), ai('AI-04031', 'O2 SCC %d', 0, 25), ai('AI-04015', 'CO kiln mg', 0, 2000), ai('AI-04035', 'CO SCC mg', 0, 200), ai('AI-04036', 'NO SCC mg', 0, 1000), ai('AI-04038', 'SO2 SCC mg', 0, 3000), ai('AI-04039', 'HCl SCC mg', 0, 5000)],
+  },
 ];
 
 /** Trendvenster met een groepskeuze, vaste pennen, tijdspanne en live-legenda. */

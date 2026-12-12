@@ -11,6 +11,7 @@
  *
  * De operator/DCS praat uitsluitend via de tag-IO (`io`): AI/DI lezen, AO/DO schrijven – tags volgens de Blue Paper FD's.
  */
+import { Emissions } from './emissions';
 import { FuelLibrary, gasKgsToNm3h, gasNm3hToKgs, type FuelSpec, type ResolvedFuel, DEFAULT_PYRO } from '../thermo/fuel';
 import { RotaryKiln } from '../kiln/kiln';
 import { GasZone, liquidToGas, gasFuelToGas, type GasIn } from '../gas/zone';
@@ -152,6 +153,8 @@ export class RotaryKilnPlant {
   thermalInput = 0;
   thermalInputAvg = 0;
   solidFeedAvg = 0; // kg/h
+  /** gasanalyse kiln-/SCC-uitlaat, NOx, RAM-ladingen en bodemas (emissions.ts) */
+  readonly emis = new Emissions();
   // ── instrumenten ──
   readonly tx = new Map<string, Transmitter>();
   readonly sw = new Map<string, Switch>();
@@ -268,6 +271,7 @@ export class RotaryKilnPlant {
       if (kg <= 0) continue;
       const f = this.fuels.get(id);
       this.kiln.addSolid(f, kg, tA, 0);
+      this.emis.addAsh(f, kg);
       solidKg += kg;
       solidKw += (kg * f.lhv) / dt;
     }
@@ -276,6 +280,9 @@ export class RotaryKilnPlant {
       this.audit.in += WATER.lhv * feed.deliveredWater;
     }
     this.oRam.av = feed.airAv;
+    this.emis.feedTick(dt, feed.delivered, this.t);
+    let nKiln = 0; // brandstof-N naar de kiln-gasfase (lansen, brander) [kmol/s]
+    let nScc = 0;
 
     // ── 2. lansen ──
     const kilnFront: GasIn[] = [];
@@ -303,8 +310,13 @@ export class RotaryKilnPlant {
       const dripPart = l.kgs - gasPart;
       if (l.cfg.target === 'kiln') {
         if (gasPart > 0) kilnFront.push(liquidToGas(f, gasPart, f.T));
-        if (dripPart > 0) this.kiln.addSolid(f, dripPart * dt, f.T, 0, l.cfg.atomizing ? `${f.spec.id}~drip` : f.spec.id);
+        nKiln += (gasPart * f.w.N) / 14.007;
+        if (dripPart > 0) {
+          this.kiln.addSolid(f, dripPart * dt, f.T, 0, l.cfg.atomizing ? `${f.spec.id}~drip` : f.spec.id);
+          this.emis.addAsh(f, dripPart * dt, l.cfg.atomizing ? `${f.spec.id}~drip` : f.spec.id);
+        }
       } else {
+        nScc += (gasPart * f.w.N) / 14.007;
         if (gasPart > 0) {
           dc2In.push(liquidToGas(f, gasPart, f.T));
           dcGenKgs += gasPart * (1 - f.w.ash);
@@ -430,6 +442,18 @@ export class RotaryKilnPlant {
     const dMass = massFlow(this.dc2.out);
     const fD = dMass > 1e-9 ? Math.min(3, sOut / dMass) : 0;
     this.scc.step([{ n: scaleVec(this.dc2.out, fD), h: this.dc2.hOut * fD }], dt, this.nScc.p);
+    {
+      let ashInv = 0;
+      for (let i = 0; i < this.kiln.ash.length; i++) ashInv += this.kiln.ash[i];
+      const lfoK = kbuFuel.spec.id === 'LFO' ? kbuFuelKgs : 0;
+      const lfoS = sbuFuel.spec.id === 'LFO' ? sbuFuelKgs : 0;
+      this.emis.update(dt, {
+        kilnGas: this.kiln.gasOut, sccGas: this.scc.out,
+        nKiln: nKiln + this.kiln.nRelease + (kbuFuelKgs * kbuFuel.w.N) / 14.007,
+        nScc: nScc + (sbuFuelKgs * sbuFuel.w.N) / 14.007,
+        lfoKiln: lfoK, lfoScc: lfoS, ash: this.kiln.ashOut, ashInventory: ashInv,
+      });
+    }
     if (total(this.scc.out) > 1e-9) {
       // samenstelling stroomafwaarts: eerste orde (ketel/RGR-volume)
       const target = norm(this.scc.out);

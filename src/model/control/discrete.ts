@@ -36,6 +36,8 @@ export class DiscreteDevice implements SimModule {
   sp: 0 | 1;
   casSp: 0 | 1;
   target: DcMode = 'AUTO';
+  /** normale mode (DeltaV MODE.NORMAL); null = AUTO, of CAS zodra een sequentie/EM het toestel stuurt */
+  normal: DcMode | null = null;
   position: number; // 0..1 fysieke stand (klepstand / motor-toerental)
   accept = false;
   conditions: Condition[] = [];
@@ -94,6 +96,11 @@ export class DiscreteDevice implements SimModule {
   }
   get anyBypassed(): boolean {
     return this.conditions.some((c) => c.bypassed);
+  }
+  /** DeltaV "abnormal": mode ≠ normale mode, of een interlock/bypass actief (blauw kader op de GEM) */
+  get abnormalMode(): boolean {
+    // AUTO ↔ CAS wisselt in deze OTS met de equipment modules mee; abnormaal = operator nam het over (MAN/OOS/LO)
+    return (this.target !== 'AUTO' && this.target !== 'CAS') || this.interlocked || this.anyBypassed;
   }
   get abnormalBoth(): boolean {
     return this.sp === this.cfg.abnormal && this.pv === this.cfg.abnormal;
@@ -191,6 +198,7 @@ export class DiscreteDevice implements SimModule {
   /** Commando door Equipment Module: zet in CAS en schrijft setpoint. */
   casCommand(v: 0 | 1): void {
     if (this.local) return;
+    if (this.normal === null) this.normal = 'CAS';
     if (this.target !== 'CAS') this.setModeSilent('CAS');
     this.casSp = v;
   }

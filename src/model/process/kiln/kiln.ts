@@ -165,6 +165,11 @@ export class RotaryKiln {
   gasOut: Vec = vec();
   hOut = 0;
   ashOut: AshOut = { ash: 0, char: 0, org: 0, water: 0, slag: 0, T: 20, qChem: 0 };
+  /** brandstofstikstof die met de vluchtige stof uit het bed vrijkomt [kmol N/s] (voor het NOx-model, emissions.ts) */
+  nRelease = 0;
+  /** idem chloor en zwavel [kmol/s] (diagnose: wat in het gas komt) */
+  clRelease = 0;
+  sRelease = 0;
   /** rotatie [rpm] – gezet door de aandrijving */
   rpm = 0;
   /** diagnose */
@@ -310,6 +315,7 @@ export class RotaryKiln {
     this.qRx = 0;
     this.qBedChar = 0;
     let maxRel = 0;
+    let nRel = 0, clRel = 0, sRel = 0;
     // ── axiale straling door de holle trommel (vorige-stap-temperaturen): de kiln is een caviteit, de voorkant ziet de
     //    vlamzone. Uitwisseling via de doorsnede A tussen naburige cellen (tot 3 cellen ver, verzwakt door het gas).
     const gasAx = new Float64Array(this.n);
@@ -384,6 +390,11 @@ export class RotaryKiln {
         }
         arr[i] = r;
         addTo(rel, fu.volProducts, r);
+        if (fu.vol > 1e-9) {
+          nRel += (r * fu.w.N) / fu.vol / 14.007;
+          clRel += (r * fu.w.Cl) / fu.vol / 35.45;
+          sRel += (r * fu.w.S) / fu.vol / 32.06;
+        }
         qPyro += r * fu.qPyro;
         relMass += r;
       }
@@ -469,6 +480,9 @@ export class RotaryKiln {
     }
     this.gasOut = vec();
     this.gasOut.set(n);
+    this.nRelease = nRel;
+    this.clRelease = clRel;
+    this.sRelease = sRel;
     this.hOut = H;
 
     // ── wanden ──

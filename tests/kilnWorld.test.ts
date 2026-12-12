@@ -118,10 +118,10 @@ describe('BMS-uitbreidingen (FD 02.10, M&S BMS, Lanxess SRS) en vergrendelingen'
 
   it('ON/OFF-bedrijf: brander uit boven de bovengrens, standby, herstart met voorspoelen en VPS', () => {
     const w = buildKilnWorld('hot');
-    (w.scc.seq.cfg as { onOff?: { on: number; off: number; load: number } }).onOff = { on: 1060, off: 1085, load: 95 };
+    (w.scc.seq.cfg as { onOff?: { on: number; off: number; load: number } }).onOff = { on: 1045, off: 1072, load: 95 };
     expect(w.scc.seq.setMode('ONOFF').ok).toBe(true);
     const seen = new Set<number>();
-    for (let t = 0; t < 900 && !w.scc.seq.tripped; t++) { w.plant.tick(1); seen.add(w.scc.seq.step); }
+    for (let t = 0; t < 1500 && !w.scc.seq.tripped; t++) { w.plant.tick(1); seen.add(w.scc.seq.step); }
     expect(w.scc.seq.tripped).toBe(false);
     for (const s of [120, 130, 160, 40, 60, 70, 95]) expect(seen.has(s)).toBe(true);
   });
@@ -216,5 +216,56 @@ describe('voeding geblokkeerd door de BMS', () => {
     expect(p.em('EM-01005').errorText).toContain('SEQ-02001 tripped');
     expect(w.feed.upperClosed).toBe(true);
     expect(w.seq.lastTrip?.text).toBe('Test');
+  });
+});
+
+describe('fysica: aandrijving, branderstop, analysers, RAM, bodemas', () => {
+  const active = (w: ReturnType<typeof buildKilnWorld>, id: string): boolean => !!w.plant.alarms.alarms.get(id)?.active;
+
+  it('één aandrijfmotor stil → alarm ONE_DRIVE; beide stil → NOT_RUN_HOT en ROT_LOST', () => {
+    const w = buildKilnWorld('hot');
+    w.plant.dc('M-02003').setSp(0);
+    for (let i = 0; i < 30; i++) w.plant.tick(1);
+    expect(active(w, 'EM-02001/ONE_DRIVE')).toBe(true);
+    w.plant.dc('M-02004').setSp(0);
+    for (let i = 0; i < 40; i++) w.plant.tick(1);
+    expect(active(w, 'EM-02001/NOT_RUN_HOT')).toBe(true);
+  });
+
+  it('SCC-brandertrip blokkeert de afvalvoeding; kilnbrandertrip: primaire lucht blijft, kiln koelt af', () => {
+    const w = buildKilnWorld('hot');
+    w.scc.seq.trip('test');
+    w.plant.tick(1);
+    expect(w.feedBlockReason()).toContain('SEQ-04001');
+    const w2 = buildKilnWorld('hot');
+    const t0 = w2.plant.ai('TIA-02001').pv;
+    w2.rk.seq.trip('test');
+    for (let i = 0; i < 300; i++) w2.plant.tick(1);
+    expect(w2.plant.ai('TIA-02001').pv).toBeLessThan(t0);
+    expect(w2.plant.ai('AIAS-08004').pv).toBeGreaterThan(8);
+  });
+
+  it('gasanalysers: plausibele samenstelling aan kiln- en SCC-uitlaat', () => {
+    const w = buildKilnWorld('hot');
+    for (let i = 0; i < 600; i++) w.plant.tick(1);
+    const v = (t: string) => w.plant.ai(t).pv;
+    for (const b of [4011, 4031]) {
+      const o2 = v(`AI-0${b}`), co2 = v(`AI-0${b + 1}`), h2o = v(`AI-0${b + 2}`), n2 = v(`AI-0${b + 3}`);
+      expect(o2).toBeGreaterThan(4); expect(o2).toBeLessThan(16);
+      expect(co2).toBeGreaterThan(3); expect(h2o).toBeGreaterThan(3);
+      expect(o2 + co2 + n2).toBeGreaterThan(98); expect(o2 + co2 + n2).toBeLessThan(102);
+      expect(v(`AI-0${b + 5}`)).toBeGreaterThan(50); // NO
+      expect(v(`AI-0${b + 8}`)).toBeGreaterThan(100); // HCl
+    }
+  });
+
+  it('RAM-lading wordt geregistreerd (WQI-01005) en de bodemas krijgt een samenstelling', () => {
+    const w = buildKilnWorld('hot');
+    const n0 = w.k.emis.charges;
+    for (let i = 0; i < 900; i++) w.plant.tick(1);
+    expect(w.k.emis.charges).toBeGreaterThan(n0);
+    expect(w.plant.ai('WQI-01005').pv).toBeGreaterThan(50);
+    expect(w.k.emis.ash.kgh).toBeGreaterThan(10);
+    expect(w.k.emis.ash.comp.SiO2).toBeGreaterThan(5);
   });
 });

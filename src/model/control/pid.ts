@@ -40,6 +40,8 @@ export class Pid implements SimModule {
   out: number;
   target: Mode = 'AUTO';
   actual: Mode = 'AUTO';
+  /** normale mode (DeltaV MODE.NORMAL): wijkt de target af, dan krijgt de GEM een blauw kader */
+  normal: Mode = 'AUTO';
   primary: Pid | null = null; // gezet op secundaire
   secondary: Pid | null = null; // gezet op primaire
   bypass = false;
@@ -77,6 +79,7 @@ export class Pid implements SimModule {
     this.out = initial.out;
     this.target = initial.mode;
     this.actual = initial.mode;
+    this.normal = initial.mode;
     this.limits = new LimitAlarms(ctx, this, specs, eu, cfg.deadband ?? 0, 1);
     this.pv = pvSource().pv;
     this.ix = initial.out;

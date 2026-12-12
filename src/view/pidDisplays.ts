@@ -10,7 +10,7 @@
 import type { App } from './app';
 import type { DisplayDef } from './displays';
 import { fmt, h, makeStage, s, toast } from './dom';
-import { aiGem, controlValveGem, emGem, lineControlValveGem, lineValveGem, motorGem, pidGem, valveGem, type Gem } from './gems';
+import { aiGem, controlValveGem, emGem, lineControlValveGem, lineMachineGem, lineValveGem, motorGem, pidGem, valveGem, type Gem } from './gems';
 import { area, connector, heat, line, panel, sig, text, title, valueBox } from './draw';
 import { seqGem, zs } from './kilnDisplays';
 import type { LanceUnit } from '../controller/lanceUnit';
@@ -187,7 +187,7 @@ export const sccDisplay: DisplayDef = {
     svg.append(line([40, 460, X0, 460], 'liq', true), text(45, 452, 'L-04001 SCC LCV lance (PID 0003)', 'glabel b'));
     svg.append(connector(app, 300, 510, 130, 'SCC BURNER ►', 'SCCBURNER'), connector(app, 300, 420, 140, 'SCC LANCES ►', 'SCCLANCES'), connector(app, 300, 660, 140, '◄ ROTARY KILN', 'KILN'));
     add(seqGem(app, 40, 540, 250, 'scc'));
-    svg.append(connector(app, 300, 545, 140, 'BMS SCC ►', 'BMS2'));
+    svg.append(connector(app, 300, 545, 140, 'BMS SCC ►', 'BMS2'), connector(app, 1300, 46, 140, 'ANALYSIS ►', 'ANALYSIS'));
     add(pidGem(app, 'FICA-03005', 40, 360));
     // ── kiln-uitlaat (onderste zone) ──
     add(aiGem(app, 'TIA-04002A', 800, 590)); add(aiGem(app, 'TIA-04002B', 800, 628)); add(aiGem(app, 'TIA-04002C', 800, 666));
@@ -208,15 +208,15 @@ export const sccDisplay: DisplayDef = {
     const yF = 560;
     svg.append(line([1560, yF, X1, yF, X1, 470], 'air', true), text(1555, yF - 8, 'atmosphere', 'glabel dim', 'end'));
     svg.append(line([X1 + 2, 455, X1 + 22, 455], 'air', true), line([X1 + 2, 485, X1 + 22, 485], 'air', true), text(X1 + 6, 446, 'nozzles V-04302/03', 'glabel dim'));
-    add(motorGem(app, 'M-04001', 1380, 470));
+    add(lineMachineGem(app, 'M-04001', 1465, yF, 'fan', 'left', { label: 'below' }));
     add(pidGem(app, 'SIC-04001', 1210, 470));
-    add(pidGem(app, 'AIC-04001', 1432, 560));
-    svg.append(text(1432, 640, 'SY-04001 = max(AIC, TIC, 30 %)', 'glabel dim'));
+    add(pidGem(app, 'AIC-04001', 1380, 470));
+    svg.append(text(1210, 455, 'SY-04001 = max(AIC-04001, TIC-04001, 30 %) → SIC-04001', 'glabel dim'));
     add(controlValveGem(app, 'TIC-04001', 1000, 470, { label: 'TCV-04001', pos: () => 100 * k.oScaNz.pos, fail: 'FO' }));
     add(aiGem(app, 'TZI-04001', 1000, 580));
     add(pidGem(app, 'TIC-04001', 1040, 640));
     add(aiGem(app, 'PICA-04002', 1300, 650));
-    const scaF = valueBox(1210, 580, 215, 'SCC combustion air (FT, model)', () => `${fmt(k.kpi.scaNm3h, 0)} Nm³/h`);
+    const scaF = valueBox(1210, 580, 235, 'SCC combustion air (FT, model)', () => `${fmt(k.kpi.scaNm3h, 0)} Nm³/h`);
     stage.append(scaF.el); gems.push(scaF);
     // ── noodschoorsteen ──
     add(valveGem(app, 'XV-04001', 40, 690));
@@ -246,7 +246,7 @@ export const sccDisplay: DisplayDef = {
       line([1580, 880, 960, 880, 960, 850], 'water', true), text(1300, 784, 'industrial water make-up (PID 0018) via XV-04002', 'glabel dim'),
       line([940, 806, 1000, 790], 'ash', true), text(1005, 795, 'ash container', 'glabel dim'),
     );
-    add(motorGem(app, 'M-04002', 1000, 800));
+    add(motorGem(app, 'M-04002', 1000, 800, 'motor'));
     add(pidGem(app, 'SIC-04002', 1110, 805));
     add(aiGem(app, 'SIAS-04001', 1270, 790)); add(aiGem(app, 'LIAS-04001', 1270, 828));
     add(aiGem(app, 'LSH-04002', 1400, 790)); add(aiGem(app, 'LSL-04001', 1400, 828));
@@ -362,7 +362,7 @@ function burnerDisplay(which: 'rk' | 'scc'): DisplayDef {
       // ── ventilator ──
       const yAir = 330;
       svg.append(line([1570, 110, 1570, yAir, xB + 30, yAir, xB + 30, 400], 'air', true), text(1565, 100, 'atmosphere', 'glabel dim', 'end'));
-      add(motorGem(app, `M-${n}001`, 1440, 60));
+      add(lineMachineGem(app, `M-${n}001`, 1570, 240, 'fan', 'down', { label: 'above' }));
       add(pidGem(app, `SIC-${n}001`, 1225, 60));
       add(pidGem(app, `PICAS-${n}009`, 1225, 128));
       add(pidGem(app, airTag, 1225, 196));

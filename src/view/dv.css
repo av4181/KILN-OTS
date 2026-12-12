@@ -3,7 +3,7 @@
 #app {
   --bg: #d8dcea; --bg-2: #cdd3e3; --bar: #c9d0e2; --panel: #dfe3ee; --line: #8ea2c4; --ink: #1d2433; --ink-2: #566178;
   --blue: #2f4f86; --teal: #12797a; --white: #fff; --vessel: #b3c6d6; --vessel-line: #6f8aa3; --pipe: #566f94; --fill: #3b6fc4;
-  --crit: #d40000; --warn: #f2c200; --adv: #8e44ad; --log: #2d6cdf; --open: #2e9e55; --closed: #3a3f4a;
+  --crit: #d40000; --warn: #f2c200; --adv: #8e44ad; --abn: #1f3fd0; --log: #2d6cdf; --open: #2e9e55; --closed: #3a3f4a;
   --tab: #e9ecf5; --tab-on: #fff; --field: #fff;
 }
 #app[data-theme="night"] {
@@ -197,17 +197,12 @@ button { font-family: inherit; }
 .geu { color: var(--ink-2); font-weight: 400; font-size: 10px; }
 .gmark { position: absolute; right: -4px; top: -10px; font-size: 10px; font-weight: 700; padding: 0 3px; z-index: 2; border-radius: 2px; background: #333; color: #fff; }
 .gem.bad .shp { fill: #b8b8b8; }
-.gem.alm-critical { outline: 2px solid var(--crit); outline-offset: 1px; }
-.gem.alm-warning { outline: 2px solid var(--warn); outline-offset: 1px; }
-.gem.alm-advisory { outline: 2px solid var(--adv); outline-offset: 1px; }
 .gem.alm-critical .gmark { background: var(--crit); } .gem.alm-warning .gmark { background: var(--warn); color: #111; } .gem.alm-advisory .gmark { background: var(--adv); }
 .gem.inact { opacity: .85; }
-.gem.unack { animation: blink 1s steps(2, start) infinite; }
 .gsym { position: relative; width: 52px; height: 44px; }
 .vbody { stroke: var(--closed); stroke-width: 1.4; fill: var(--closed); }
 .vbody.on { fill: var(--open); stroke: #1b6e3b; }
 .vbody.mid { fill: #e0b000; }
-.vbody.abn { stroke: var(--crit); stroke-width: 3; }
 .vbody.cv { fill: #9aa7bd; stroke: #44506a; }
 .vact { fill: var(--field); stroke: var(--closed); stroke-width: 1.4; }
 .vstem { stroke: var(--closed); stroke-width: 2; }
@@ -218,7 +213,6 @@ button { font-family: inherit; }
 .diamond span { transform: rotate(-45deg); font: 700 9px Arial; color: #000; }
 .pbody { stroke: var(--closed); stroke-width: 1.4; fill: var(--closed); }
 .pbody.on { fill: var(--open); stroke: #1b6e3b; }
-.pbody.abn { stroke: var(--crit); stroke-width: 3; }
 .pout { fill: none; stroke: var(--closed); stroke-width: 3; }
 .ptri { fill: #fff; stroke: #333; stroke-width: 1; }
 .pboxes { display: flex; margin-top: 2px; }
@@ -406,3 +400,38 @@ button { font-family: inherit; }
 
 .sig-step { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center; white-space: pre-line; font: 11px/13px Arial, sans-serif; background: #eef1f5; border: 1.5px solid #5b6b8c; z-index: 2; padding: 1px 4px; }
 .sig-step.on { background: #35c24f; border-color: #1e7a32; font-weight: bold; }
+
+/* ---- DeltaV Live-kader rond GEMs: alarmkleur (knippert onbevestigd) of blauw bij abnormale toestand ---- */
+.gem { --frc: transparent; }
+.gem.abn-mode { --frc: var(--abn); }
+.gem.alm-advisory { --frc: var(--adv); }
+.gem.alm-warning { --frc: var(--warn); }
+.gem.alm-critical { --frc: var(--crit); }
+.gem:not(.has-fr)::after, .gem.has-fr .gfr::after { content: ''; position: absolute; inset: -4px; border: 3px solid var(--frc); pointer-events: none; z-index: 1; }
+.gem.has-fr .gfr { position: relative; }
+.gem.unack:not(.has-fr)::after, .gem.unack .gfr::after { animation: blink 1s steps(2, start) infinite; }
+.gem.inact:not(.unack) { --frc: transparent; }
+.gem.inact.unack::after, .gem.inact.unack .gfr::after { border-style: dashed; }
+.fr-mode { position: absolute; left: 1px; top: 1px; font: 700 10px 'Segoe UI', Arial; color: var(--abn); z-index: 2; pointer-events: none; }
+.gem-lv .fr-mode, .gem-lm .fr-mode { left: -2px; top: -2px; background: rgba(255,255,255,.85); padding: 0 1px; }
+.bmode.abn { outline: none; color: #fff !important; background: var(--abn); }
+.gmode.abn { color: #fff; background: var(--abn); }
+/* machines */
+.ptri { fill: #fff; stroke: #222; stroke-width: 1.2; stroke-linejoin: round; }
+.pbody.on ~ .ptri, .pbody.on + .ptri { fill: #fff; }
+.phub { fill: #222; }
+.pm { font: 700 17px 'Segoe UI', Arial; fill: #fff; pointer-events: none; }
+.pbody { stroke: #222; stroke-width: 1.6; fill: var(--closed); }
+.pbody.on { fill: var(--open); stroke: #134d29; }
+.pbody.mid { fill: #e0b000; }
+.gem-motor .gsym { width: 44px; height: 44px; margin-left: 2px; margin-top: 2px; }
+.gem-motor .gsym svg { position: absolute; left: 2px; top: 2px; }
+.gem-motor .diamonds { left: 50px; }
+.gem-lm { overflow: visible; }
+.gem-lm .lm-sym { position: absolute; left: 4px; top: 4px; width: 40px; height: 40px; }
+.gem-lm .lm-tag { position: absolute; white-space: nowrap; background: rgba(255,255,255,.78); padding: 0 2px; border-radius: 2px; }
+.gem-lm.lbl-above .lm-tag { left: 50%; top: -14px; transform: translateX(-50%); }
+.gem-lm.lbl-below .lm-tag { left: 50%; top: 50px; transform: translateX(-50%); }
+.gem-lm.lbl-left .lm-tag { right: 52px; top: 16px; }
+.gem-lm.lbl-right .lm-tag { left: 52px; top: 16px; }
+.gem-lm .lv-ilk { position: absolute; right: -4px; bottom: -2px; font: 700 9px Arial; background: #e9c200; border: 1px solid #7a6600; padding: 0 3px; }

@@ -1,7 +1,7 @@
 import type { App } from './app';
 import type { DisplayDef } from './displays';
 import { fmt, h, makeStage, s, toast } from './dom';
-import { aiGem, lineControlValveGem, lineValveGem, motorGem, pidGem, type Gem } from './gems';
+import { aiGem, lineControlValveGem, lineMachineGem, lineValveGem, pidGem, type Gem } from './gems';
 import { area, bar, fmtT, lamp, line, panel, text, title } from './draw';
 import { STEP_NAMES } from '../model/control/burnerSequence';
 
@@ -161,7 +161,8 @@ export function makeBmsDisplay(which: 'rk' | 'scc'): DisplayDef {
     svg.append(
       text(515, ym1 - 14, 'Main LFO', 'glabel b'), line([515, ym1, xb - 20, ym1], 'oil', true),
       text(515, ym2 - 14, 'Pilot LFO', 'glabel b'), line([515, ym2, xb - 20, ym2], 'oil', true),
-      line([515, 800, xb - 20, 800], 'air', true), text(515, 786, `Burner air F-${n}001 → FCV-${n}003 (FO)`, 'glabel b'),
+      line([515, 800, xb - 20, 800], 'air', true), text(600, 786, `Burner air F-${n}001 → FCV-${n}003 (FO)`, 'glabel b'),
+      ...(which === 'rk' ? [line([515, 730, 940, 730], 'air', true), text(600, 716, 'Primary air F-02001 → kiln front', 'glabel b')] : []),
       s('rect', { x: xb - 20, y: 380, width: 60, height: 470, class: 'windbox' }), text(xb + 10, 870, burner, 'glabel b', 'middle'),
     );
     add(lineValveGem(app, `XV-${n}007`, 620, ym1, false));
@@ -171,8 +172,8 @@ export function makeBmsDisplay(which: 'rk' | 'scc'): DisplayDef {
     add(lineValveGem(app, `XV-${n}006`, 780, ym2, false));
     add(lineValveGem(app, `XV-${n}012`, 900, ym2, false));
     add(aiGem(app, `PIAS-${n}005`, 520, ym1 + 28)); add(aiGem(app, `PIAS-${n}006`, 650, ym1 + 28)); add(aiGem(app, `ZI-${n}001`, 940, ym1 + 28));
-    add(motorGem(app, `M-${n}001`, 520, 690)); add(pidGem(app, which === 'rk' ? 'FICAS-05004' : 'FICAS-06008', 740, 812));
-    if (which === 'rk') add(motorGem(app, 'M-02001', 620, 690));
+    add(lineMachineGem(app, `M-${n}001`, 555, 800, 'fan', 'right', { label: 'below' })); add(pidGem(app, which === 'rk' ? 'FICAS-05004' : 'FICAS-06008', 740, 812));
+    if (which === 'rk') add(lineMachineGem(app, 'M-02001', 555, 730, 'fan', 'right', { label: 'above' }));
     add(lineValveGem(app, `BZY-${n}001`, 980, 720, true));
     svg.append(text(1004, 724, 'ign.', 'glabel dim'));
     const fl = s('path', { class: 'flame', d: '' });

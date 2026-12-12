@@ -242,3 +242,20 @@ table.comp td.num { text-align: right; font-family: Consolas, monospace; }
 .bms-btn.mode { background: #dfe5ee; font-size: 12px; height: 28px; }
 .bms-btn.mode.on { background: #3f5674; color: #fff; }
 .bms-btn.reset { font-size: 12px; }
+
+/* ---- gasanalyse / bodemas ---- */
+.an-norm { position: absolute; font: 600 13px 'Consolas', monospace; color: #1c2a3d; }
+.an-norm.dim { color: #6b7686; font-weight: 400; }
+.an-src { position: absolute; font-size: 11px; color: #3a4658; }
+.an-ash { position: absolute; display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; row-gap: 4px; }
+.an-row { display: grid; grid-template-columns: 60px 1fr 110px; align-items: center; gap: 8px; font-size: 12px; }
+.an-k { font-weight: 700; }
+.an-track { height: 12px; background: #e8ecf2; border: 1px solid #b8c1cf; position: relative; }
+.an-bar { position: absolute; left: 0; top: 0; bottom: 0; background: #7b8aa3; }
+.an-v { font-family: 'Consolas', monospace; text-align: right; }
+/* windroos */
+.pid-svg .rose-c { fill: #f4f6fa; stroke: #5d6b82; stroke-width: 2; }
+.pid-svg .rose-c2 { fill: none; stroke: #b5bfce; stroke-width: 1; stroke-dasharray: 3 3; }
+.pid-svg .rose-t { stroke: #5d6b82; stroke-width: 2; }
+.pid-svg .rose-l { font: 700 14px 'Segoe UI', Arial; fill: #1d2433; }
+.pid-svg .rose-a { fill: #1f5fa8; stroke: #123c6e; stroke-width: 1; }

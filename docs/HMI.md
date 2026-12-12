@@ -114,3 +114,27 @@ tags toegekend die de nummering van de P&ID volgen:
 4. **Noodschoorsteen**: openingsvoorwaarden (noodstop, O2 laag-laag 30 s, testknop) volgen het SCC-FD; de exacte C&E nakijken.
 4. Signaallijnen rond SIC-02002 / TCV-02001 / PICAS-02004: de interpretatie hierboven graag bevestigen (cause & effect of control narrative).
 5. Kilnaandrijving: tags van de twee motoren en van de koppelbewaking (noot 1).
+
+## GEM-symboliek en kaders (DeltaV Live)
+
+- **Kader rond een GEM** (pomp, ventilator, aan/uit-klep, regelklep, regelkring, AI, EM):
+  - **rood** = hoogste actieve alarm CRITICAL, **geel** = WARNING, **paars** = ADVISORY; het kader knippert zolang het alarm niet bevestigd is (een niet-actief maar onbevestigd alarm: gestreept kader);
+  - **blauw** = abnormale toestand zonder alarm: regelkring niet in zijn normale mode (MODE.TARGET ≠ MODE.NORMAL), toestel buiten dienst (OOS), interlock actief, bypass, of een actief maar gesuppresseerd alarm. De modetekst (AU/MA/CA/OS) staat dan in het kader;
+  - geen kader = normaal.
+  Bron: Emerson white paper *DeltaV Alarm Operations* (kaderkleur volgt het hoogste alarm, blauw voor een abnormale toestand) en de standaard alarmkleuren rood/geel/paars.
+- **Pomp** = cirkel met een driehoek in de stroomrichting; **ventilator** = cirkel met schoepen. Beide staan ín hun leiding (aanvoer en afvoer lopen erdoor): F-02001, F-02002, F-04001, F-05001, F-06001, P-01001-A/B.
+- **Motor** (kilnaandrijving M-02003/M-02004, apron feeder, vatenlift, ontslakker) = cirkel met de letter **M**.
+- Lopend/open = groen, stil/dicht = donker.
+
+## Analysers en extra OTS-tags
+
+| Tag | Betekenis |
+|---|---|
+| QT-04010: AI-04011 … AI-04020 | kiln-uitlaat: O2, CO2, H2O, N2, CO, NO, NO2, SO2, HCl, HF |
+| QT-04030: AI-04031 … AI-04040 | SCC-uitlaat, zelfde volgorde |
+| WQI-01005 / WI-01005 / FQI-01005 / NQI-01005 | laatste RAM-lading [kg], momentane voeding tijdens de duwslag, 20-min-gemiddelde, ladingteller |
+| EM-02001, XA-02001 | kilnsequentie, waarschuwingslamp |
+| SI-09001 / ZI-09001 / TI-09001 | windsnelheid, windrichting (waar de wind vandaan komt), buitentemperatuur – gesimuleerd (België, overheersend ZW) |
+
+H2O wordt nat gerapporteerd, de rest droog (vol-% of mg/Nm³ bij werkelijke O2). Het analysedisplay rekent ook om naar 11 % O2. De analysers hebben 20 s dode tijd (monsterleiding) en τ 25 s.
+NO/NO2 komen uit een vereenvoudigd model: brandstof-NO = 25 % × brandstof-N × O2-factor, plus thermische NOx van de LFO-branders (2,5 g NO2 per kg olie). De bodemassamenstelling is een inschatting: per afvaltype een typische oxidesamenstelling, gemengd volgens de asvoorraad in de kiln, met TOC/LOI uit het onverbrande deel in het model.

@@ -67,6 +67,7 @@ export function dcsKit(plant: Plant): DcsKit {
       const d = plant.addModule(new DiscreteDevice(ctx, tag, desc, unit, kind, c, init));
       if (lockText) {
         d.target = 'CAS';
+        d.normal = 'CAS';
         d.lockText = () => lockText;
       }
       return d;

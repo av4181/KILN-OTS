@@ -10,7 +10,7 @@
 import type { App } from './app';
 import type { DisplayDef } from './displays';
 import { fmt, h, makeStage, s, toast } from './dom';
-import { aiGem, controlValveGem, emGem, motorGem, pidGem, valveGem, type Gem } from './gems';
+import { aiGem, controlValveGem, emGem, lineMachineGem, motorGem, pidGem, valveGem, type Gem } from './gems';
 import { area, connector, heat, line, panel, pts, sig, text, title, valueBox } from './draw';
 
 const W = 1600, H = 900;
@@ -85,8 +85,8 @@ export const feedDisplay: DisplayDef = {
     const apronBelt = s('line', { x1: 430, y1: 155, x2: 680, y2: 155, class: 'belt' });
     svg.append(apronBelt);
     add(valveGem(app, 'XV-01041', 335, 104));
-    add(motorGem(app, 'M-01001', 345, 182));
-    add(motorGem(app, 'M-01002', 450, 182));
+    add(motorGem(app, 'M-01001', 345, 182, 'motor'));
+    add(motorGem(app, 'M-01002', 450, 182, 'motor'));
     add(pidGem(app, 'SIC-01001', 360, 274));
 
     // ── chute ──
@@ -150,7 +150,7 @@ export const feedDisplay: DisplayDef = {
       line([ex1, eTop + 30, 600, py0 - 8], 'waste', true));
     const door = s('rect', { x: 585, y: py0 - 6, width: 60, height: 8, class: 'hatch' });
     svg.append(door);
-    add(motorGem(app, 'M-01003', 30, 500));
+    add(motorGem(app, 'M-01003', 30, 500, 'motor'));
     add(valveGem(app, 'C-01001', 220, 470));
     add(valveGem(app, 'XY-01015', 30, 200));
     add(valveGem(app, 'XV-01013', 450, 350));
@@ -194,10 +194,10 @@ export const feedDisplay: DisplayDef = {
     // ── hydrauliek ──
     svg.append(s('rect', { x: 40, y: 700, width: 120, height: 90, class: 'vessel' }), text(100, 750, 'oil tank', 'glabel dim', 'middle'),
       line([160, 720, 420, 720], 'oil'), line([160, 820, 420, 820], 'oil'), line([420, 720, 420, 860, 500, 860], 'oil', true), text(498, 852, 'to cylinders', 'glabel dim', 'end'));
-    add(motorGem(app, 'M-01001-A', 190, 676));
-    add(motorGem(app, 'M-01001-B', 190, 776));
-    add(aiGem(app, 'PIA-01001', 300, 700));
-    add(aiGem(app, 'TIAS-01003', 300, 760));
+    add(lineMachineGem(app, 'M-01001-A', 215, 720, 'pump', 'right', { label: 'above' }));
+    add(lineMachineGem(app, 'M-01001-B', 215, 820, 'pump', 'right', { label: 'above' }));
+    add(aiGem(app, 'PIA-01001', 290, 734));
+    add(aiGem(app, 'TIAS-01003', 290, 772));
     svg.append(text(300, 830, 'P-01001-A / B hydraulic oil pumps', 'glabel dim'));
 
     // ── sequenties ──
@@ -369,7 +369,7 @@ export const kilnDisplay: DisplayDef = {
       text(1205, 112, 'SCC I-04001 (kiln zone)', 'glabel b', 'middle'),
       line([1290, 150, 1380, 150, 1380, 100, 1560, 100], 'flue', true), text(1560, 92, 'SCC OUTLET → BOILER (PID 0008)', 'glabel dim', 'end'),
       line([1205, 600, 1205, 650, 1300, 650], 'ash', true), text(1305, 655, 'C-04001 submerged ash conveyor', 'glabel dim'),
-      connector(app, 1430, 560, 140, 'SCC ►', 'SCC'),
+      connector(app, 1430, 560, 140, 'SCC ►', 'SCC'), connector(app, 1430, 520, 140, 'ANALYSIS ►', 'ANALYSIS'),
     );
     const dcFill = s('rect', { x: 1124, y: 124, width: 162, height: 412, class: 'k-cell' });
     svg.append(dcFill);
@@ -384,7 +384,7 @@ export const kilnDisplay: DisplayDef = {
     svg.append(text(1430, 292, 'boiler outlet O2 (PID 0008)', 'glabel dim'));
     // ── aandrijving / rotatie / noodstoppen ──
     add(aiGem(app, 'SAL-02001', 335, 588)); add(aiGem(app, 'GA-02001', 335, 628));
-    add(motorGem(app, 'M-02003', 670, 588)); add(motorGem(app, 'M-02004', 765, 588));
+    add(motorGem(app, 'M-02003', 670, 588, 'motor')); add(motorGem(app, 'M-02004', 765, 588, 'motor'));
     add(pidGem(app, 'SIC-02003', 860, 600));
     // kilnsequentie EM-02001 (FD 02.2 §2.1): afdichtingslucht → waarschuwingslamp 15 s → aandrijving → toerentalprogramma
     add(emGem(app, 'EM-02001', 465, 588));
@@ -406,7 +406,7 @@ export const kilnDisplay: DisplayDef = {
     const yA = 830;
     svg.append(line([1160, yA, 330, yA, 330, 420], 'air', true), text(1165, yA - 6, 'atmosphere (silencer)', 'glabel dim'),
       line([1580, 870, 1580, 672, 1100, 672, 1100, 365], 'air', true), text(1575, 884, 'atmosphere', 'glabel dim', 'end'));
-    add(motorGem(app, 'M-02001', 1020, 735));
+    add(lineMachineGem(app, 'M-02001', 1100, yA, 'fan', 'left', { label: 'below' }));
     add(pidGem(app, 'SIC-02002', 850, 705));
     add(aiGem(app, 'VIA-02002', 1120, 714)); add(aiGem(app, 'TIAS-02003', 1120, 752));
     add(controlValveGem(app, 'FICAS-02001', 880, 785, { label: 'TCV-02001', pos: () => 100 * k.tv2304.pos, fail: 'FO' }));
@@ -418,10 +418,10 @@ export const kilnDisplay: DisplayDef = {
     const fy = valueBox(600, 712, 240, 'FY-02001 air demand', () => `${fmt(p.pid('FICAS-02001').sp, 0)} Nm³/h`, { title: 'λ·stoich. air of the waste (20-min avg) + fuel × AFR + max(extra air TICS-04002 < 50 %, AIC-08004)' });
     stage.append(fy.el); gems.push(fy);
     // ── afdichtingslucht F-02002 ──
-    add(motorGem(app, 'M-02002', 1475, 700));
+    add(lineMachineGem(app, 'M-02002', 1580, 770, 'fan', 'up', { label: 'left' }));
     add(pidGem(app, 'SIC-02001', 1300, 700));
     add(aiGem(app, 'PIA-02002', 1300, 776)); add(aiGem(app, 'VIA-02001', 1300, 818)); add(aiGem(app, 'TIAS-02002', 1440, 818));
-    svg.append(text(1300, 875, 'F-02002 sealing cooling air', 'glabel b'), text(340, 742, 'F-02001 → H-02001 front panel', 'glabel b'), text(1020, 728, 'F-02001', 'glabel b'));
+    svg.append(text(1300, 875, 'F-02002 sealing cooling air', 'glabel b'), text(340, 742, 'F-02001 → H-02001 front panel', 'glabel b'), text(1060, 880, 'F-02001', 'glabel b'));
 
     stage.prepend(svg);
     stage.append(title(this.title, W));

@@ -63,6 +63,20 @@ export const homeDisplay: DisplayDef = {
     vb(1260, 450, 'SCC residence > 850 °C', () => `${fmt(k.scc.residence, 1)} s`, () => k.scc.T < 850);
     vb(1260, 490, 'Emergency release XV-04001', () => (w.sccu.release.latched ? 'OPEN' : 'closed'), () => w.sccu.release.latched);
 
+    // ── windroos (zoals het overzicht van Lanxess): windrichting = waar de wind vandaan komt, snelheid en buitentemperatuur ──
+    const cx = 1490, cy = 150, R = 58;
+    const rose = s('g', { class: 'rose' },
+      s('circle', { cx, cy, r: R, class: 'rose-c' }), s('circle', { cx, cy, r: R * 0.55, class: 'rose-c2' }),
+      ...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => s('line', { x1: cx + Math.sin((a * Math.PI) / 180) * R * (a % 90 ? 0.82 : 0.7), y1: cy - Math.cos((a * Math.PI) / 180) * R * (a % 90 ? 0.82 : 0.7), x2: cx + Math.sin((a * Math.PI) / 180) * R, y2: cy - Math.cos((a * Math.PI) / 180) * R, class: 'rose-t' })),
+      text(cx, cy - R - 6, 'N', 'rose-l', 'middle'), text(cx + R + 10, cy + 5, 'O', 'rose-l', 'middle'), text(cx, cy + R + 16, 'Z', 'rose-l', 'middle'), text(cx - R - 10, cy + 5, 'W', 'rose-l', 'middle'));
+    const arrow = s('path', { class: 'rose-a', d: `M${cx} ${cy - R + 6} L${cx - 9} ${cy - R + 26} L${cx - 3} ${cy - R + 24} L${cx - 3} ${cy + R * 0.45} L${cx + 3} ${cy + R * 0.45} L${cx + 3} ${cy - R + 24} L${cx + 9} ${cy - R + 26} Z` });
+    rose.append(arrow);
+    svg.append(rose, text(cx, 46 + 6, 'Wind (Belgium, OTS)', 'glabel dim', 'middle'));
+    add(aiGem(app, 'SI-09001', 1340, 236)); add(aiGem(app, 'TI-09001', 1462, 236)); add(aiGem(app, 'ZI-09001', 1340, 274));
+    const windTxt = text(1464, 300, '', 'glabel b', 'start');
+    svg.append(windTxt);
+    const COMPASS = ['N', 'NNO', 'NO', 'ONO', 'O', 'OZO', 'ZO', 'ZZO', 'Z', 'ZZW', 'ZW', 'WZW', 'W', 'WNW', 'NW', 'NNW'];
+
     // ── navigatieblok: elk display van de set ──
     const nav = h('div', { class: 'home-nav', style: 'position:absolute;left:40px;top:600px;width:1520px' });
     for (const l2 of displayChildren('HOME')) {
@@ -85,6 +99,10 @@ export const homeDisplay: DisplayDef = {
       update: () => {
         kilnR.setAttribute('style', `cursor:pointer;fill:${heat(w.plant.pid('TICS-04002').pv)}`);
         sccR.setAttribute('style', `cursor:pointer;fill:${heat(k.scc.T)}`);
+        const dir = app.plant.ai('ZI-09001').pv;
+        // de pijl wijst in de richting waarin de wind waait (van "dir" naar het tegenovergestelde punt)
+        arrow.setAttribute('transform', `rotate(${dir + 180} ${cx} ${cy})`);
+        windTxt.textContent = `from ${COMPASS[Math.round(dir / 22.5) % 16]} ${dir.toFixed(0)}°`;
       },
     };
   },
