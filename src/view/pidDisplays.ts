@@ -9,7 +9,7 @@
  */
 import type { App } from './app';
 import type { DisplayDef } from './displays';
-import { fmt, h, makeStage, s, toast } from './dom';
+import { confirmButton, fmt, h, makeStage, s, toast } from './dom';
 import { aiGem, controlValveGem, emGem, lineControlValveGem, lineMachineGem, lineValveGem, motorGem, pidGem, valveGem, type Gem } from './gems';
 import { area, connector, heat, line, panel, sig, text, title, valueBox } from './draw';
 import { seqGem, zs } from './kilnDisplays';
@@ -225,11 +225,11 @@ export const sccDisplay: DisplayDef = {
     const rel = valueBox(40, 770, 400, 'UC-04001 emergency release logic', () => (w.sccu.release.latched ? `OPEN – ${w.sccu.release.cause ?? ''}` : 'closed · armed'), { alarm: () => w.sccu.release.latched });
     stage.append(rel.el); gems.push(rel);
     stage.append(h('div', { class: 'fa-cmds', style: 'left:240px;top:690px' },
-      h('button', { class: 'ots-btn', title: 'HS-04001 test emergency button (note 1): opens XV-04001', onclick: () => {
-        if (!window.confirm('Test the SCC emergency release XV-04001? Both burners trip and feeding stops.')) return;
+      confirmButton('HS-04001 TEST', 'HS-04001 test emergency button (note 1): opens XV-04001. Both burners trip and feeding stops. Click twice to confirm.', () => {
         w.sccu.release.test = true;
+        toast('HS-04001 test: XV-04001 opening – burners trip', 'info');
         setTimeout(() => { w.sccu.release.test = false; }, 3000);
-      } }, 'HS-04001 TEST'),
+      }, { question: 'Test emergency release XV-04001? Both burners trip and feeding stops' }),
       h('button', { class: 'ots-btn', title: 'Reset UC-04001 and close XV-04001 (cause must be cleared)', onclick: () => {
         if (w.esd.s.some(Boolean) || w.esd.hs100) { toast('Emergency stop still active', 'error'); return; }
         w.sccu.release.latched = false;

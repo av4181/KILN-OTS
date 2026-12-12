@@ -46,7 +46,7 @@ export const TREND_GROUPS: TrendGroup[] = [
   {
     id: 'RAM', title: 'RAM-ladingen vast afval → kiln', span: 1800,
     note: 'Elke duwslag van de RAM is een piek op WI-01005 (kg/h tijdens de slag); WQI-01005 houdt de massa van de laatste lading vast. Kijk naar wat volgt: kilndruk PICS-02001 (pyrolysegas), O2-dip en CO aan de kiln-uitlaat (AI-04011 / AI-04015) en de temperatuur aan de kilnvoorkant.',
-    pens: [ai('WI-01005', 'Voeding kg/h (slag)', 0, 40000), ai('WQI-01005', 'Laatste lading kg', 0, 500), ai('PICS-02001', 'P kiln mbar', -5, 5), ai('AI-04011', 'O2 kiln-uitlaat %d', 0, 25), ai('AI-04015', 'CO kiln-uitlaat mg', 0, 2000), ai('TIA-02001', 'T kiln (front)', 0, 1400)],
+    pens: [ai('WI-01005', 'Voeding kg/h (slag)', 0, 80000), ai('WQI-01005', 'Laatste lading kg', 0, 500), ai('PICS-02001', 'P kiln mbar', -5, 5), ai('AI-04011', 'O2 kiln-uitlaat %d', 0, 25), ai('AI-04015', 'CO kiln-uitlaat mg', 0, 2000), ai('TIA-02001', 'T kiln (front)', 0, 1400)],
   },
   {
     id: 'LANCES', title: 'Vloeistoflansen', span: 1800,

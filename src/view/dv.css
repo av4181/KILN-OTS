@@ -333,8 +333,6 @@ button { font-family: inherit; }
 .gico.critical { background: var(--crit); } .gico.warning { background: #e9c200; color: #111; } .gico.advisory { background: var(--adv); }
 .gico.inact { opacity: .55; }
 .gem-ai .gshape { position: relative; }
-.gem-ai .gbar { position: absolute; left: 7px; right: 7px; top: 3px; height: 3px; background: rgba(60,80,120,.18); }
-.gem-ai .gbar-fill { height: 100%; background: #3f68a8; }
 .gem-ai.bad .gval, .gem-ai.bad .geu { color: #b00020; }
 .gem-cv .gsym { position: relative; }
 .gmode { position: absolute; left: -16px; top: 22px; font: 700 9px Arial; color: var(--ink-2); }
@@ -435,3 +433,16 @@ button { font-family: inherit; }
 .gem-lm.lbl-left .lm-tag { right: 52px; top: 16px; }
 .gem-lm.lbl-right .lm-tag { left: 52px; top: 16px; }
 .gem-lm .lv-ilk { position: absolute; right: -4px; bottom: -2px; font: 700 9px Arial; background: #e9c200; border: 1px solid #7a6600; padding: 0 3px; }
+
+/* SIS-markering (safety instrumented): geel kader met rode letters, zoals SIS-modules in DeltaV Live */
+.sis-badge { position: absolute; z-index: 4; font: 700 9px/11px Arial, sans-serif; color: #b00000; background: #ffe600; border: 1px solid #b00000; padding: 0 3px; border-radius: 2px; letter-spacing: .5px; }
+.sis-badge.inl { position: static; display: inline-block; }
+.sif-panel { position: absolute; width: 330px; padding: 4px 6px; background: #fffbe0; border: 2px solid #c8a800; font: 11px Arial, sans-serif; color: #222; }
+.sif-panel .sif-head { font-weight: 700; }
+.sif-panel .sif-txt { color: #555; font-size: 10px; margin: 2px 0; }
+.sif-panel .sif-state { font-weight: 700; color: #2a6a2a; }
+.sif-panel.pre { border-color: #e0a000; } .sif-panel.pre .sif-state { color: #b06000; }
+.sif-panel.trip { border-color: #d00; background: #ffe6e6; } .sif-panel.trip .sif-state { color: #c00; }
+.sif-bar { height: 4px; background: #ddd; margin-top: 2px; } .sif-fill { height: 100%; width: 0; background: #d00; }
+button.armed { background: #c00 !important; color: #fff !important; animation: armblink .5s step-end infinite; }
+@keyframes armblink { 50% { background: #800 !important; } }

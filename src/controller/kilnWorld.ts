@@ -263,7 +263,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   ai('TI-09001', 'Outside air temperature (OTS)', 'METEO', 'degC', -30, 50, [], () => weather.temp, 1, 30);
   // ── RAM-ladingen in de kiln (OTS-tags): elke duwslag van vast afval zichtbaar in de trendgroep RAM ──
   ai('WQI-01005', 'Last ram charge into the kiln (OTS)', U.CHUTE, 'kg', 0, 500, [], () => k.emis.lastChargeKg, 0, 0.1);
-  ai('WI-01005', 'Solid waste into the kiln – instantaneous (ram stroke)', U.CHUTE, 'kg/h', 0, 40000, [], () => k.emis.feedKgh, 0, 1);
+  ai('WI-01005', 'Solid waste into the kiln – instantaneous (ram stroke)', U.CHUTE, 'kg/h', 0, 80000, [], () => k.emis.feedKgh, 0, 1);
   ai('FQI-01005', 'Solid waste into the kiln – 20 min average', U.CHUTE, 'kg/h', 0, 5000, [], () => k.solidFeedAvg, 0, 1);
   ai('NQI-01005', 'Ram charges counter (OTS)', U.CHUTE, '-', 0, 10000, [], () => k.emis.charges, 0, 0.1);
   sccu = buildSccUnit(plant, k, {
@@ -418,12 +418,14 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   const release = (): boolean => sccu.release.latched;
   // vergrendelingen van beide branders (FD 2181-439-CL-02.10 §2.5/§3.5 SIS + DCS, M&S BPS §2.1): Struga-equivalenten
   let notRunningHotT = 0;
+  /** SIF-02001 status voor het HMI: kiln draait niet terwijl heet → brandertrip (SIS, 60 s) */
+  const notes: Record<string, number | boolean> = { sifHot: false, sifT: 0 };
   const kilnNotRunningHot = (): boolean => notRunningHotT >= 60;
   const sccPHH = (): boolean => ['PI-04001A', 'PI-04001B', 'PI-04001C'].filter((t) => plant.ai(t).pv > 3).length >= 2;
   const commonTrips = [
     { id: 'SCCPHH', text: 'SCC-druk hoog-hoog PI-04001A/B/C (2oo3)', active: sccPHH },
     { id: 'WACLL', text: 'Waterniveau ontslakker C-04001 laag-laag LIAS-04001 (SLL)', active: () => plant.ai('LIAS-04001').pv < 20 },
-    { id: 'KNRH', text: 'Kiln draait niet terwijl heet (SAL-02001, TIA-02001/TICS-04002 > 500 °C, 60 s)', active: kilnNotRunningHot },
+    { id: 'KNRH', text: 'SIS SIF-02001: kiln draait niet terwijl heet (SAL-02001, TIA-02001/TICS-04002 > 500 °C, 60 s)', active: kilnNotRunningHot },
     { id: 'IDF', text: 'ID-ventilator gestopt (PID 0014)', active: () => !k.fIdf.running },
   ];
   rk = buildBurnerUnit({
@@ -660,9 +662,10 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     const nDrive = drive.filter((d) => d.pv === 1).length;
     plant.alarms.set(almOneDrive, nDrive === 1 && (kilnEm.target === 'START' || hot), `Kiln on one drive motor (${drive.find((d) => d.pv !== 1)?.tag} stopped) – reduced speed ${KILN.sp2} rpm`, null);
     rotLostT = drive.some((d) => d.sp === 1 || d.pv === 1) && plant.ai('SAL-02001').pv < 0.05 ? rotLostT + dt : 0;
-    plant.alarms.set(almRotLost, rotLostT > 30, 'Kiln rotation lost (SAL-02001) with a drive motor commanded on', null);
+    plant.alarms.set(almRotLost, rotLostT > 30, 'SIS: kiln rotation lost (SAL-02001) with a drive motor commanded on', null);
     notRunningHotT = hot && k.drive.rpm < 0.05 ? notRunningHotT + dt : 0;
-    plant.alarms.set(almHotStill, notRunningHotT > 0, 'Kiln not running while hot – burners trip after 60 s', null);
+    notes.sifHot = hot; notes.sifT = notRunningHotT;
+    plant.alarms.set(almHotStill, notRunningHotT > 0, 'SIS SIF-02001: kiln not rotating while hot – burners trip after 60 s', null);
     plant.alarms.set(almColdRun, tia.pv < KILN.start && tic.pv < KILN.start && k.drive.rpm > 0.02 && kilnEm.state !== 'Running', 'Kiln running while cold', null);
     void kilnHotT;
     // SCC, lansen
@@ -684,7 +687,9 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     feedAuto.timer += dt;
     const period = 3600 / Math.max(1, feedAuto.perHour);
     const drumBusy = drumEm.state === 'Running' && drumEm.stepIndex >= 3;
-    if (feedAuto.on && chuteEm.state !== 'Running' && !drumBusy && feedAuto.timer >= period && io.out.wasteRelease) {
+    // batchsturing (WY-01001): de cyclus start pas als de chute het batchgewicht bevat (WIAS-01001 ≥ 95 % van de batch);
+    // de doorzet is dus min(apron feeder, batch × cycli/h) – een grotere batch geeft echt een grotere lading
+    if (feedAuto.on && chuteEm.state !== 'Running' && !drumBusy && feedAuto.timer >= period && io.out.wasteRelease && pv('WIAS-01001') >= 0.95 * feedAuto.batchKg) {
       if (chuteEm.run('CYCLE').ok) feedAuto.timer = 0;
     }
     plant.alarms.set(autoDef, !feedAuto.on && chuteEm.state === 'Failed', 'Feeding cycle failed – auto feeding stopped', null);
@@ -749,7 +754,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     for (const d of [spray, steam1, steam2]) d.position = d.sp;
   });
 
-  const world: KilnWorld = { plant, k, bc, feed, rk, scc, sccu, lances, seq, io, esd, feedAuto, notes: {}, feedBlockReason };
+  const world: KilnWorld = { plant, k, bc, feed, rk, scc, sccu, lances, seq, io, esd, feedAuto, notes, feedBlockReason };
   if (state === 'hot') initHotKiln(world);
   else initColdKiln(world);
   return world;

@@ -290,7 +290,9 @@ export const feedDisplay: DisplayDef = {
         autoBtn.className = 'bms-btn ' + (w.feedAuto.on ? 'start on' : 'stop');
         const next = Math.max(0, 3600 / w.feedAuto.perHour - w.feedAuto.timer);
         autoTxt.textContent = `${e.state}${e.state === 'Running' ? ` – step ${e.stepIndex + 1}/${e.stepLabels.length}` : ''}${e.errorText ? ` – ${e.errorText}` : ''}` +
-          (w.feedAuto.on && e.state !== 'Running' ? ` · next cycle in ${fmt(next, 0)} s` : '');
+          (w.feedAuto.on && e.state !== 'Running'
+            ? next > 0 ? ` · next cycle in ${fmt(next, 0)} s` : app.plant.ai('WIAS-01001').pv < 0.95 * w.feedAuto.batchKg ? ` · waiting for batch (WIAS-01001 ${fmt(app.plant.ai('WIAS-01001').pv, 0)} / ${fmt(w.feedAuto.batchKg, 0)} kg – raise apron speed SIC-01001)` : ''
+            : '');
         { const why = w.feedBlockReason(); if (why && e.state !== 'Running') autoTxt.textContent += ` · blocked: ${why}`; }
         autoTxt.className = 'dvp-line' + (e.state === 'Failed' || w.feedBlockReason() ? ' bad' : '');
         const cur = e.stepLabels.find((x) => x.status === 'active' || x.status === 'failed');
@@ -389,6 +391,26 @@ export const kilnDisplay: DisplayDef = {
     // kilnsequentie EM-02001 (FD 02.2 §2.1): afdichtingslucht → waarschuwingslamp 15 s → aandrijving → toerentalprogramma
     add(emGem(app, 'EM-02001', 465, 588));
     add(zs('XA-02001', 337, 666, () => app.plant.dc('XA-02001').sp === 1, 'Warning light "kiln starts rotating"', true));
+    // ── SIS-markering: aandrijving en rotatiebewaking zijn deel van SIF-02001 (kiln draait niet terwijl heet → brandertrip) ──
+    const sisBadge = (x: number, y: number, tip: string) => stage.append(h('div', { class: 'sis-badge', style: `left:${x}px;top:${y}px`, title: tip }, 'SIS'));
+    sisBadge(395, 583, 'SAL-02001 is a SIS input of SIF-02001 (kiln rotation monitoring)');
+    sisBadge(735, 584, 'M-02003 drive: kiln rotation is safety-relevant (SIF-02001)');
+    sisBadge(830, 584, 'M-02004 drive: kiln rotation is safety-relevant (SIF-02001)');
+    const sifState = h('div', { class: 'sif-state' });
+    const sifBar = h('div', { class: 'sif-bar' }, h('div', { class: 'sif-fill' }));
+    const sif = h('div', { class: 'sif-panel', style: 'left:420px;top:470px', title: 'Safety instrumented function SIF-02001 (FD 02.2, BMS): kiln not rotating while hot (SAL-02001 < 0.05 rpm and TIA-02001/TICS-04002 > 500 °C) for 60 s → trip of both burners B-02001 and B-04001 and feeding blocked' },
+      h('div', { class: 'sif-head' }, h('span', { class: 'sis-badge inl' }, 'SIS'), ' SIF-02001 kiln rotation while hot'),
+      h('div', { class: 'sif-txt' }, 'SAL-02001 < 0.05 rpm & T > 500 °C · 60 s → trip B-02001 + B-04001'),
+      sifState, sifBar);
+    stage.append(sif);
+    gems.push({ el: sif, refresh: () => {
+      const n = w.notes as { sifHot: boolean; sifT: number };
+      const tripped = n.sifT >= 60;
+      const counting = n.sifT > 0 && !tripped;
+      sif.classList.toggle('trip', tripped); sif.classList.toggle('pre', counting);
+      sifState.textContent = tripped ? 'TRIPPED – burners off' : counting ? `PRE-TRIP – ${fmt(60 - n.sifT, 0)} s to burner trip` : n.sifHot ? 'ARMED (kiln hot) – healthy' : 'not armed (kiln < 500 °C)';
+      (sifBar.firstChild as HTMLElement).style.width = `${Math.min(100, (100 * n.sifT) / 60)}%`;
+    } });
     const kRun = (c: string) => () => { const r = app.plant.em('EM-02001').run(c); if (!r.ok) toast(`EM-02001 ${c}: ${r.reason ?? 'rejected'}`, 'error'); };
     stage.append(h('div', { class: 'fa-cmds', style: 'left:465px;top:644px;transform:scale(.85);transform-origin:left top' },
       h('button', { class: 'ots-btn', title: 'Start kiln rotation (sealing air, warning light 15 s, drives, speed program)', onclick: kRun('START') }, 'START'),

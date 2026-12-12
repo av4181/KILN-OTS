@@ -125,6 +125,10 @@ tags toegekend die de nummering van de P&ID volgen:
 - **Pomp** = cirkel met een driehoek in de stroomrichting; **ventilator** = cirkel met schoepen. Beide staan ín hun leiding (aanvoer en afvoer lopen erdoor): F-02001, F-02002, F-04001, F-05001, F-06001, P-01001-A/B.
 - **Motor** (kilnaandrijving M-02003/M-02004, apron feeder, vatenlift, ontslakker) = cirkel met de letter **M**.
 - Lopend/open = groen, stil/dicht = donker.
+- **AI-GEM's** tonen alleen tag, waarde en eenheid (de blauwe PV-balk boven de waarde is verwijderd).
+- **SIS-markering**: SIS-relevante objecten krijgen een geel label met rode letters **SIS** (SAL-02001, M-02003, M-02004). Op het kilnscherm staat het paneel **SIF-02001** (kiln draait niet terwijl heet: SAL-02001 < 0,05 rpm én TIA-02001/TICS-04002 > 500 °C gedurende 60 s → trip B-02001 en B-04001, voeding geblokkeerd) met status *niet gewapend / GEWAPEND / PRE-TRIP (aftelling) / GETRIPT*. De trip- en alarmteksten beginnen met "SIS SIF-02001".
+- **Bevestiging van ingrijpende commando's** (HS-04001 TEST, handmatige brandertrip TRIP): tweestaps in het HMI zelf – eerste klik wapent de knop (rood, *CONFIRM? 5*), tweede klik binnen 5 s voert uit. Er wordt geen browserdialoog (`window.confirm`) meer gebruikt, die in sommige omgevingen geblokkeerd wordt.
+- **Voedingscyclus EM-01005 in automaat**: een cyclus start pas als de chute het batchgewicht bevat (WIAS-01001 ≥ 95 % van de batch). Een grotere batch geeft dus een grotere lading per slag (hogere piek op WI-01005, bereik 0–80 000 kg/h); als de apron feeder de batch niet tijdig vult, meldt het scherm *waiting for batch*.
 
 ## Analysers en extra OTS-tags
 

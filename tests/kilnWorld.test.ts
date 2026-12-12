@@ -136,7 +136,7 @@ describe('BMS-uitbreidingen (FD 02.10, M&S BMS, Lanxess SRS) en vergrendelingen'
     w2.plant.em('EM-02001').run('FORCED_STOP');
     for (let i = 0; i < 120; i++) w2.plant.tick(1);
     expect(w2.rk.seq.tripped && w2.scc.seq.tripped).toBe(true);
-    expect(w2.rk.seq.firstOut).toContain('Kiln draait niet');
+    expect(w2.rk.seq.firstOut).toContain('SIF-02001: kiln draait niet');
   });
 
   it('lanssequentie EM-03001: START → in dienst, STOP doorblazen; geforceerde stop → niet doorgeblazen → PURGE', () => {

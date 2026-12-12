@@ -88,6 +88,25 @@ export function toast(text: string, kind: 'info' | 'error' = 'info'): void {
   setTimeout(() => t.remove(), 3800);
 }
 
+// ---------- tweestaps-bevestiging (geen window.confirm: wordt in sommige browsers/iframes geblokkeerd) ----------
+/** Knop die eerst 'wapent' (rood, CONFIRM? met aftelling) en pas bij een tweede klik binnen `armS` s uitvoert. */
+export function confirmButton(label: string, title: string, action: () => void, opts: { cls?: string; armS?: number; question?: string } = {}): HTMLButtonElement {
+  const armS = opts.armS ?? 5;
+  const b = h('button', { class: opts.cls ?? 'ots-btn', title }, label) as HTMLButtonElement;
+  let timer: ReturnType<typeof setInterval> | null = null;
+  let left = 0;
+  const disarm = () => { if (timer) clearInterval(timer); timer = null; b.classList.remove('armed'); b.textContent = label; };
+  b.onclick = () => {
+    if (timer) { disarm(); action(); return; }
+    left = armS;
+    b.classList.add('armed');
+    b.textContent = `CONFIRM? ${left}`;
+    if (opts.question) toast(`${opts.question} – click again within ${armS} s to confirm`, 'info');
+    timer = setInterval(() => { left--; if (left <= 0) disarm(); else b.textContent = `CONFIRM? ${left}`; }, 1000);
+  };
+  return b;
+}
+
 // ---------- numeriek invoerveld ----------
 export class NumField {
   readonly el: HTMLInputElement;

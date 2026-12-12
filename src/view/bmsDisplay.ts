@@ -1,6 +1,6 @@
 import type { App } from './app';
 import type { DisplayDef } from './displays';
-import { fmt, h, makeStage, s, toast } from './dom';
+import { confirmButton, fmt, h, makeStage, s, toast } from './dom';
 import { aiGem, lineControlValveGem, lineMachineGem, lineValveGem, pidGem, type Gem } from './gems';
 import { area, bar, fmtT, lamp, line, panel, text, title } from './draw';
 import { STEP_NAMES } from '../model/control/burnerSequence';
@@ -138,7 +138,7 @@ export function makeBmsDisplay(which: 'rk' | 'scc'): DisplayDef {
         cmd('START', 'start', () => res(seq.start()), 'Start the burner sequence (only from 010, all permissives OK)'),
         cmd('STOP', 'stop', () => res(seq.stop()), 'Normal shutdown: waste feed off, low fire, gas off, post-purge, cool down'),
         cmd('RESET', 'reset', () => res(seq.reset()), 'Reset after TRIP (cause must be cleared)'),
-        cmd('TRIP', 'mft', () => { if (window.confirm(`Manual burner trip of ${burner}?`)) { seq.trip('Handmatige brandertrip (operator)'); } }, 'Manual burner trip'),
+        confirmButton('TRIP', 'Manual burner trip – click twice to confirm', () => seq.trip('Handmatige brandertrip (operator)'), { cls: 'bms-btn mft', question: `Manual burner trip of ${burner}?` }),
       ), estop),
       h('div', { class: 'bms-btns', style: 'grid-template-columns:repeat(3,1fr)' },
         modeMod = cmd('MOD', 'mode', () => res(seq.setMode('MOD')), 'Modulating: the temperature controller sets the oil flow (FD 02.10 KBU.MODE = MOD)'),
