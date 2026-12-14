@@ -100,3 +100,41 @@ Buiten het geldigheidsgebied geven de modules een `WaterRangeError`/`AirRangeErr
 | `burnerUnit.ts`, `lance.ts` | luchtdichtheid 1,293 kg/Nm³ | `air.RHO_N_AIR` (zelfde waarde) |
 
 Bestaande code is in deze stap **niet** aangepast. De vervanging gebeurt per plaats tijdens de bouw van de ketel, telkens met regressietests.
+
+## dewPoint.ts – dauwpunten van rookgas (water, H2SO4, HCl)
+
+**Plaats:** `thermo/`. Een dauwpunt is een eigenschap van het rookgas (samenstelling + druk), net als η en λ in `gasTransport.ts`. De verbruikers vergelijken het met hun koudste wandtemperatuur:
+- `boiler.ts`: economiser-ingang, wandtemperatuur ≈ voedingswatertemperatuur;
+- straks een luchtvoorwarmer;
+- de schouw.
+
+**Invoer:** dezelfde gasvector als de rest van het model (thermo.SPECIES). H2O, SO2 en HCl zitten er al in. SO3 is geen species: het volgt uit SO2 met een omzettingsgraad (`so3FromSO2`, standaard 2 %). Die parameter hoort bij de verbruiker.
+
+**Zwavelzuur:** zes correlaties uit Sulfur-DewPt_2_2_1_Master.xlsm. Ze zijn identiek aan de sheet voor 1,5 en 0,075 ppm SO3.
+
+| Correlatie | Opmerking |
+|---|---|
+| Verhoff & Banchero | standaard |
+| Haase & Borgmann | |
+| Müller | weigert onder 0,01 ppm SO3 |
+| ZareNezhad | |
+| Ohtsuka | |
+| Martin | tabel |
+
+De ontwerpmarge is +5 °C (`ACID_DEW_MARGIN`), zoals in de sheet.
+
+**Zoutzuur:** Kiang (1981), uit de literatuur, niet uit de documenten. Nog te verifiëren tegen een eigen bron.
+
+**Water:** verzadigingstemperatuur bij pH2O volgens IF97. De sheetformule ligt minder dan 1,5 °F hoger.
+
+**Resultaat:** `dewPoints(n, p, opts)` geeft:
+- de drie dauwpunten;
+- welk dauwpunt bepalend is;
+- de concentraties in ppmv.
+
+`dewMargin(tWand, d)` geeft de marge (negatief = corrosiegevaar).
+
+**Niet overgenomen** (procesketens, geen stofeigenschappen):
+- de verbrandingsrekening van gasturbine en naverbrander;
+- de SO2→SO3-omzetting in CO- en SCR-katalysatoren;
+- de SO3-reductie door ammoniumbisulfaat bij NH3-slip. Die laatste is relevant voor onze SNCR/SCR en kan daar later bij komen.

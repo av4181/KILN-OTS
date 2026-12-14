@@ -17,3 +17,4 @@ export * from './thermo/gasTransport';
 export * from './boiler/heatTransfer';
 export * from './boiler/circulation';
 export * from './boiler/unbalance';
+export * from './thermo/dewPoint';
