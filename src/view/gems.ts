@@ -379,3 +379,22 @@ export function lineControlValveGem(app: App, ref: string, cx: number, cy: numbe
     },
   };
 }
+
+/**
+ * Niveau-indicatie zoals in de HDPE OTS: smal staand rechthoekje met donkerblauwe vulling volgens het niveau en het
+ * percentage eronder (dv.css .vlvl). Klik opent de faceplate van `tag` (de niveaumeting of -regelaar).
+ */
+export function levelGem(app: App, tag: string, x: number, y: number, ht: number, pct: () => number): Gem {
+  const fill = h('div', { class: 'vlvl-fill' });
+  const txt = h('div', { class: 'vlvl-txt' });
+  const el = h('div', { class: 'vlvl', style: `left:${x}px;top:${y}px;height:${ht}px`, title: `${tag} – level (click: faceplate)` }, h('div', { class: 'vlvl-bar' }, fill), txt);
+  el.addEventListener('click', () => app.openFaceplate(tag));
+  return {
+    el,
+    refresh: () => {
+      const v = Math.max(0, Math.min(100, pct()));
+      fill.style.height = `${v}%`;
+      txt.textContent = `${fmt(v, 0)} %`;
+    },
+  };
+}
