@@ -7,8 +7,10 @@ model/process/
 ├── thermo/
 │   ├── thermo.ts    gasmengsels per species (verbranding, rookgas) – bestaand
 │   ├── water.ts     IAPWS-IF97 water/stoom (port van Bertsch "IAPWS-IF97")       ← nieuw
-│   └── air.ts       droge lucht volgens FDBR (port van Bertsch "Luftfunktionen") ← nieuw
-└── boiler/          (volgende stap) importeert ../thermo/water en ../thermo/thermo
+│   ├── air.ts       droge lucht volgens FDBR (port van Bertsch "Luftfunktionen") ← nieuw
+│   └── gasTransport.ts  η, λ, Pr van rookgas (zie warmteoverdracht.md)
+└── boiler/
+    └── heatTransfer.ts  warmteoverdracht (zie warmteoverdracht.md)
 ```
 
 **Waarom `thermo/` en geen aparte map `properties/`:**

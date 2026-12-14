@@ -13,3 +13,7 @@ export * from './kiln/lance';
 export * from './feed/ram';
 export * from './kiln/wac';
 export * from './kiln/drive';
+export * from './thermo/gasTransport';
+export * from './boiler/heatTransfer';
+export * from './boiler/circulation';
+export * from './boiler/unbalance';
