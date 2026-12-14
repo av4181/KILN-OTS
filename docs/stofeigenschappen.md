@@ -1,0 +1,100 @@
+# Stofeigenschappen – water/stoom en lucht
+
+Twee nieuwe modules in `src/model/process/thermo/`, zonder afhankelijkheden. Ze zijn bedoeld voor de afgassenketel (`model/process/boiler/`, nog te maken) en later ook voor de rest van het model.
+
+```
+model/process/
+├── thermo/
+│   ├── thermo.ts    gasmengsels per species (verbranding, rookgas) – bestaand
+│   ├── water.ts     IAPWS-IF97 water/stoom (port van Bertsch "IAPWS-IF97")       ← nieuw
+│   └── air.ts       droge lucht volgens FDBR (port van Bertsch "Luftfunktionen") ← nieuw
+└── boiler/          (volgende stap) importeert ../thermo/water en ../thermo/thermo
+```
+
+**Waarom `thermo/` en geen aparte map `properties/`:**
+
+- `thermo/` is nu al de fundering met stofeigenschappen waar gas, burner, kiln en plant op steunen.
+- Een tweede map voor eigenschappen zou die code over twee plaatsen verdelen.
+- De afhankelijkheden blijven in één richting lopen: `boiler → thermo`, nooit omgekeerd.
+
+## Eenheden (zoals de Excel-add-ins)
+
+| grootheid | eenheid |
+|---|---|
+| p | bar abs |
+| t | °C |
+| h, u | kJ/kg |
+| s, cp, cv | kJ/(kg·K) |
+| v | m³/kg |
+| η | Pa·s |
+| λ | W/(m·K) |
+| w | m/s |
+| σ | N/m |
+| β | 1/K |
+| χ | 1/bar |
+
+Buiten het geldigheidsgebied geven de modules een `WaterRangeError`/`AirRangeError` (subklasse van `RangeError`). De VBA-versies gaven in dat geval een tekst terug.
+
+## water.ts – Bertsch → TypeScript
+
+| Bertsch | water.ts |
+|---|---|
+| v, rho, h, u, s, cp, cv, w, kappa, beta, chi (p, t) | `v, rho, h, u, s, cp, cv, w, kappa, beta, chi` of alles tegelijk via `state(p, t)` |
+| Region | `region(p, t)` |
+| ts(p), ps(t) | `ts`, `ps` |
+| h_sat_liq/vap, … | `satLiquid(p)`, `satVapour(p)` (volledige toestand), `deltaHv(p)` |
+| h_nass, h_nass_ts, x_nass | `hWet`, `hWetTs`, `xWet`, `wet(p, x)` (gemengde toestand) |
+| eta, lambda, sigma | `eta`, `lambda`, `sigma` |
+| T_ph, T_ps, h_ps, s_ph | `tPH`, `tPS` → `{t, x}` (x = dampgehalte of `null`), `hPS`, `sPH`, `statePH` |
+| T_isentrop(_h), T_prozess(_h) | `tIsentropic(H)`, `tProcess(H)` → `{t, x}` |
+
+**Gebieden:**
+
+- Gebieden 1, 2 en 5 gebruiken de Gibbs-vergelijkingen.
+- Gebied 3 gebruikt de Helmholtz-vergelijking, met iteratie op de dichtheid.
+- Gebied 4 dekt de verzadigingslijn.
+- Voor gebied 5 is de revisie van 2007 gebruikt (6 termen, tot 500 bar). Bertsch gebruikt nog de versie van 1997 (5 termen, tot 100 bar); het verschil is kleiner dan 0,005 %.
+
+**Transporteigenschappen:** IAPS 1985, zoals bij Bertsch, inclusief de kritische term van λ. De afgeleiden in die term worden hier analytisch berekend.
+
+**Verificatie** (`tests/water.test.ts`):
+
+- officiële IF97-verificatietabellen: afwijking kleiner dan 1e-8;
+- 589 toestanden en 19 verzadigingsdrukken tegen het Python-pakket `iapws`: afwijking kleiner dan 1e-11;
+- η en λ tegen een onafhankelijke port van de Bertsch-functies;
+- inversies en processen via heen-en-terugrekenen.
+
+**Ter info:** de nieuwere IAPWS-formuleringen van 2008/2011 wijken tot ongeveer 2–3 % af van IAPS 1985, vooral in de buurt van het kritisch punt. Voor de ketel is dat ruim binnen de onzekerheid van de warmteoverdrachtscorrelaties.
+
+## air.ts – FDBR-lucht
+
+| Bertsch | air.ts |
+|---|---|
+| cp_luft, cv_luft, h_luft, s_luft, v_luft, kappa_luft, w_luft | `cpAir, cvAir, hAir, sAir, vAir (+ rhoAir), kappaAir, wAir` |
+| eta_luft, lambda_luft, h_Bildung_luft | `etaAir, lambdaAir, hFormationAir` (+ `prAir`) |
+| T_h_luft, T_s_luft, h_s_luft, s_h_luft | `tAirH, tAirS, hAirS, sAirH` |
+| T_isentrop_luft(_h), T_prozess_luft(_h) | `tAirIsentropic(H), tAirProcess(H)` |
+
+**Formules:**
+
+- cp, h en s zijn NASA-polynomen, met een overgang bij 1000 K.
+- η en λ zijn polynomen in °C.
+- Geldigheid: 270–5000 K.
+
+**Twee eigenaardigheden uit de VBA zijn niet overgenomen:**
+
+- `v_luft` veranderde de druk van de aanroeper;
+- `T_s_luft` gaf `(T1+T1)/2` terug.
+
+## Waar het huidige model eigenschappen benadert (kandidaten voor vervanging in de keteluitbreiding)
+
+| plaats | huidige benadering | vervangen door |
+|---|---|---|
+| `thermo.ts` | `H_FG_WATER` 44010 kJ/kmol (= 2442 kJ/kg bij 25 °C), `CP_WATER_LIQ` 4,18 | `water.deltaHv`, `water.cp` – mag blijven voor verdamping van voedingsvocht bij 25 °C-referentie |
+| `gas/zone.ts` `liquidToGas`, `feed/fuel.ts` | `HFG_KG` 2442 | idem |
+| `kiln/kiln.ts` | `LAT_100` 2257, cp 4,18, 2442 | `water.deltaHv(1.01325)`, `water.cp` |
+| `wac.ts` | 4,18 en 2400 | `water.*` |
+| `plant/plant.ts` | 2442/4,18 (audit, as), `fanHeat` cp lucht 1005, **`DESIGN.boilerOutT` 200 °C (r.414/476/480/627), `BOILER.FGT` (r.229)** | ketel-uitlaattemperatuur uit het nieuwe ketelmodel; `air.cpAir` |
+| `burnerUnit.ts`, `lance.ts` | luchtdichtheid 1,293 kg/Nm³ | `air.RHO_N_AIR` (zelfde waarde) |
+
+Bestaande code is in deze stap **niet** aangepast. De vervanging gebeurt per plaats tijdens de bouw van de ketel, telkens met regressietests.
