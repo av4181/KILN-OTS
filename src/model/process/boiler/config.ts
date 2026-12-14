@@ -143,8 +143,11 @@ export interface SteamCfg {
   psvArea: number;
   /** stoomorde van de oververhitters (ids, van trommel naar hoofdstoom) */
   shOrder: string[];
-  /** inspuitkoeler na deze oververhitter (id), voedingswater als koelmiddel */
+  /** inspuitkoeler na deze oververhitter (id), voedingswater als koelmiddel; na de laatste = stoomconditionering
+   *  (B14: "temperature and pressure reducer" voor verzadigde exportstoom) */
   attemperatorAfter?: string;
+  /** inspuitdebiet bij volledig open inspuitklep [kg/s] (voor een regelklep-ingang; OTS-aanname) */
+  sprayMax?: number;
 }
 
 export interface FeedwaterCfg {
@@ -204,7 +207,7 @@ export function validateBoiler(c: BoilerCfg): { errors: string[]; warnings: stri
   const eco = banks.filter((b) => b.role === 'economiser').map((b) => b.id);
   if ([...c.steam.shOrder].sort().join() !== [...sh].sort().join()) errors.push(`steam.shOrder (${c.steam.shOrder}) ≠ oververhitters in de gasweg (${sh})`);
   if ([...c.feedwater.ecoOrder].sort().join() !== [...eco].sort().join()) errors.push(`feedwater.ecoOrder (${c.feedwater.ecoOrder}) ≠ economisers in de gasweg (${eco})`);
-  if (c.steam.attemperatorAfter && !c.steam.shOrder.slice(0, -1).includes(c.steam.attemperatorAfter)) errors.push('inspuitkoeler moet tussen twee oververhitters staan');
+  if (c.steam.attemperatorAfter && !c.steam.shOrder.includes(c.steam.attemperatorAfter)) errors.push('inspuitkoeler moet na een oververhitter uit shOrder staan');
   for (const ci of c.circulation.circuits) {
     const h = ci.segments.reduce((a, s) => a + s.height, 0);
     const hd = -c.circulation.downcomer.reduce((a, s) => a + s.height, 0);

@@ -17,6 +17,22 @@ describe('geleide scenario\'s', () => {
     }
   });
 
+  it('K5 ketel in bedrijf nemen: alle stappen afgevinkt, branderstart pas vrij na het vullen', () => {
+    let blockedBefore = false;
+    const e = run('K5-BOILER', (e, t) => {
+      const p = e.t.plant;
+      if (t === 1) blockedBefore = !e.t.boiler.startPermit() && e.t.rk.seq.extraPermissives.some((x) => !x.ok());
+      if (t === 10) { p.dc('P-07001A').setSp(1); p.pid('LICAS-07003').setMode('AUTO'); }
+      if (t === 20) { p.pid('PICA-07007').setMode('AUTO'); p.pid('TICA-07006').setMode('AUTO'); }
+      if (t === 40) { p.dc('P-07005A').setSp(1); p.pid('FIC-07001').setMode('CAS'); p.pid('LICAS-08002').setMode('AUTO'); }
+      if (t === 30) { p.pid('LICAS-07003').setSp(0); p.pid('PICA-07007').setSp(0.4); p.pid('TICA-07006').setSp(105); }
+      if (t === 60) { p.pid('LICAS-08002').setSp(0); p.pid('PICAS-08001B').setOut(100); }
+    }, 14400);
+    expect(blockedBefore).toBe(true);
+    expect(e.results.map((r) => [r.id, r.doneAt !== null])).toEqual(e.def.actions.map((a) => [a.id, true]));
+    expect(e.penaltyHits.size).toBe(0);
+  }, 120000);
+
   it('K2 voeding in dienst: alle stappen afgevinkt', () => {
     const e = run('K2-FEED', (e, t) => {
       const p = e.t.plant;

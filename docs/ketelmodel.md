@@ -153,3 +153,11 @@ De stoomtrommel, de ontgasser en het spuisysteem zijn aparte fysicabestanden.
   - `out.blowdown.cbd` gaat naar `flash()`: de flashstoom naar de ontgasser, het water naar het spuivat;
   - `out.blowdown.ibd` gaat naar het spuivat;
   - de ontgasser levert `bfwT`, dat naar `inputs.fwT` van de ketel gaat.
+
+## Koppeling in de Struga-wereld en regeling (zie ketelregeling.md)
+
+`waterSteam.ts` bundelt ketel, ontgasser, buffertank T-07001, voedingswaterpompen, inspuitkoeler (stoomconditionering na
+SH1, `sprayMax`), afnemers en spuivat; de DCS-configuratie staat in `controller/boilerUnit.ts` (PID 0008) en
+`controller/bfwUnit.ts` (PID 0007). Correctie in boiler.ts: bij een inspuitkoeler levert de trommel export − inspuiting
+(voorheen werd de inspuiting dubbel geteld). Nieuw: `BoilerInputs.fwPump` (zonder pomp geen voeding en geen inspuiting).
+B14: circulatie om de 5 s (rekentijd), gasweg-tags TT-08002…08007 / TT-08011 volgens PD-0008.

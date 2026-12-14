@@ -109,6 +109,11 @@ export interface BlowdownVesselCfg {
   coolingT: number;
   /** lozingstemperatuur (alarmgrens) [°C] */
   dischargeLimit?: number;
+  /** niveaugeregelde afvoerklep (B14: TCV-08003 via LICA-08007): debiet volledig open bij vol vat [kg/s]; zonder → stuw */
+  drainMax?: number;
+  /** indirecte koelspiraal (B14: industriewater, handkleppen V-08104/V-08105): UA volledig open [kW/K]; zonder → koelwater
+   *  wordt bijgemengd (coolingMax) */
+  coilUA?: number;
 }
 
 export interface BlowdownVesselOut {
@@ -117,6 +122,8 @@ export interface BlowdownVesselOut {
   vent: number;
   drain: number;
   cooling: number;
+  /** warmte afgevoerd door de koelspiraal [kW] */
+  coilQ: number;
   alarmHot: boolean;
 }
 
@@ -133,16 +140,21 @@ export class BlowdownVessel {
     this.area = (Math.PI / 4) * cfg.diameter ** 2;
     this.M = this.area * cfg.weir * 0.8 * 998;
     this.H = this.M * W.h(P_ATM, t0);
-    this.out = { t: t0, level: cfg.weir * 0.8, vent: 0, drain: 0, cooling: 0, alarmHot: false };
+    this.out = { t: t0, level: cfg.weir * 0.8, vent: 0, drain: 0, cooling: 0, coilQ: 0, alarmHot: false };
   }
-  /** inflow: spuiwater (verzadigd onder druk of na flash), coolingValve 0…1 */
-  step(dt: number, inflow: Stream[], coolingValve: number): BlowdownVesselOut {
+  /** inflow: spuiwater (verzadigd onder druk of na flash), coolingValve 0…1, drainValve 0…1 (alleen met drainMax) */
+  step(dt: number, inflow: Stream[], coolingValve: number, drainValve = 0): BlowdownVesselOut {
     const c = this.cfg;
     const hf = sat(P_ATM).hf;
     const r = sat(P_ATM).hg - hf;
-    const cooling = c.coolingMax * Math.min(1, Math.max(0, coolingValve));
+    const cv = Math.min(1, Math.max(0, coolingValve));
+    const cooling = c.coilUA ? 0 : c.coolingMax * cv;
     let m = cooling;
     let H = cooling * W.h(P_ATM, c.coolingT);
+    // koelspiraal: warmte weg zonder massa
+    const tNow = W.tPH(P_ATM, Math.min(hf, this.H / Math.max(1, this.M))).t;
+    const coilQ = c.coilUA ? Math.max(0, c.coilUA * cv * (tNow - c.coolingT)) : 0;
+    H -= coilQ;
     // heet spuiwater flasht al bij de inlaat (tangentiële inlaat): stoom naar de ontluchting, water op 100 °C in het vat
     let vent = 0;
     for (const s of inflow) {
@@ -163,12 +175,14 @@ export class BlowdownVessel {
     }
     const rho = 1 / W.v(P_ATM, Math.min(99.9, W.tPH(P_ATM, Math.min(hf, this.H / this.M)).t));
     const level = this.M / rho / this.area;
-    const drain = level > c.weir ? Math.min(this.M / dt, (c.weirCoeff ?? 400) * (level - c.weir) ** 1.5) : 0;
+    const over = level > c.weir ? (c.weirCoeff ?? 400) * (level - c.weir) ** 1.5 : 0;
+    const valve = c.drainMax ? c.drainMax * Math.min(1, Math.max(0, drainValve)) * Math.sqrt(Math.max(0, level / c.height)) : 0;
+    const drain = Math.min(this.M / dt, over + valve);
     const hNow = this.H / this.M;
     this.M -= drain * dt;
     this.H -= drain * hNow * dt;
     const t = W.tPH(P_ATM, Math.min(hf, hNow)).t;
-    this.out = { t, level: this.M / rho / this.area, vent, drain, cooling, alarmHot: drain > 0 && t > (c.dischargeLimit ?? 60) };
+    this.out = { t, level: this.M / rho / this.area, vent, drain, cooling, coilQ, alarmHot: drain > 0 && t > (c.dischargeLimit ?? 60) };
     return this.out;
   }
 }

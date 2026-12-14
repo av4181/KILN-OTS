@@ -50,6 +50,11 @@ import { buildBurnerUnit, type BurnerUnit } from './burnerUnit';
 import { buildLanceUnit, type LanceLine, type LanceUnit } from './lanceUnit';
 import { buildAnalysers } from './analyzerUnit';
 import { buildSccUnit, type SccUnit } from './sccUnit';
+import { buildBoilerUnit, type BoilerUnit } from './boilerUnit';
+import { buildBfwUnit, type BfwUnit } from './bfwUnit';
+import { WaterSteamCycle, B14_WATER_STEAM } from '../model/process/boiler/waterSteam';
+import { mwMix } from '../model/process/thermo/thermo';
+import type { GasInlet } from '../model/process/boiler/boiler';
 
 /** λ voor de afvalvoeding en de kiln-lansen in de luchtvraag FY-02001 (feed-forward) */
 export const LAMBDA_WASTE = 1.3;
@@ -58,6 +63,8 @@ export const AIR_MIN = 4000; // Nm³/h minimale primaire lucht in bedrijf
 /** FICAS-02001 split: onder deze uitgang knijpt TCV-02001, erboven regelt het toerental */
 export const FIC_SPLIT = 30;
 export const FAN_MIN = 0.2;
+/** rekenstap van de water-/stoomkringloop in de Struga-wereld [s] */
+export const WS_DT = 2;
 
 /** valve proving voor de olietreinen (mbarg tussen de blokkleppen) */
 const OIL_VPS = { stab: 8, quick: 4, test: 22, lowLim: 1500, highLim: 5000 };
@@ -156,6 +163,10 @@ export interface KilnWorld {
   /** SCC I-04001, F-04001, noodschoorsteen, ontslakker C-04001 */
   sccu: SccUnit;
   lances: LanceUnit[];
+  /** water-/stoomkringloop (ketel B-08001, ontgasser, buffertank, spuivat) en de DCS-units PID 0007 / 0008 */
+  ws: WaterSteamCycle;
+  boiler: BoilerUnit;
+  bfw: BfwUnit;
   /** = rk.seq / rk.io (kiln-BMS, voor bestaande schermen en scenario's) */
   seq: BurnerSequence;
   io: BurnerIo;
@@ -187,6 +198,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   k.ext.feed = feed;
   k.ext.burner = rkSkid;
   k.ext.sccBurner = sccSkid;
+  const ws = new WaterSteamCycle(B14_WATER_STEAM);
   const esd = { hs100: false, s: [false, false, false] as [boolean, boolean, boolean] };
   const feedAuto = { on: false, perHour: 20, timer: 0, batchKg: 150 };
   const U = {
@@ -197,10 +209,13 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   const ai = kit.ai;
   const pv = (t: string): number => plant.ai(t).pv;
   const eStopAny = (): boolean => esd.hs100 || esd.s.some(Boolean);
+  const flueToBoiler = (): GasInlet => flueGas(k);
+  let wsAcc = 0;
   // late binding (de units worden verderop gebouwd)
   let rk!: BurnerUnit;
   let scc!: BurnerUnit;
   let sccu!: SccUnit;
+  let bu!: BoilerUnit;
   const seqRef = (): BurnerSequence => rk.seq;
 
   // P&ID 0001 – voeding
@@ -271,7 +286,11 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     o2LL: () => plant.ai('AIAS-08004').status === 'GOOD' && pv('AIAS-08004') < 1.0 && k.fIdf.running && rk.seq.released,
     sccSeqReleased: () => scc.seq.released,
     rkSeqReleased: () => rk.seq.released,
+    boilerTrip: () => bu?.trip() ?? null,
   });
+  // ── ketel (PID 0008) en voedingswater (PID 0007) ──
+  const bfwu = buildBfwUnit(plant, ws);
+  bu = buildBoilerUnit(plant, k, ws);
   const tic = sccu.tics;
   const ticas = sccu.ticas;
   const kilnPHH = (): boolean => [piA, piB, piC].filter((a) => a.pv > 2).length >= 2;
@@ -462,6 +481,8 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     ],
   });
   const seq = rk.seq;
+  // DCS-startvoorwaarde branders: water in de ketel (trommelniveau boven AL); de rest van "ketel klaar" is operatorkennis
+  for (const b of [rk, scc]) b.seq.extraPermissives.push({ text: 'Steam drum level above AL (LICAS-08001 / LT-08002, PID 0008)', ok: bu.startPermit });
   const io = rk.io;
   tic.casSpProvider = () => io.out.ticSp ?? tic.sp;
   // Zonder brander blijft TICS-04002 de extra lucht regelen (split range 0–50 %) zolang er afval in de kiln brandt;
@@ -608,6 +629,12 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     { tag: 'I-04001', description: 'Secondary combustion chamber I-04001 (PID 0004)', area: 'RK_AREA', modules: sccu.units.scc },
     { tag: 'F-04001', description: 'SCC combustion air fan F-04001 (PID 0004)', area: 'RK_AREA', modules: sccu.units.fan },
     { tag: 'C-04001', description: 'Submerged ash conveyor C-04001 (PID 0004)', area: 'RK_AREA', modules: sccu.units.wac },
+    { tag: 'G-08001', description: 'Steam drum G-08001 (PID 0008)', area: 'RK_AREA', modules: bu.units.drum },
+    { tag: 'B-08001', description: 'Waste heat boiler B-08001 + export steam (PID 0008)', area: 'RK_AREA', modules: bu.units.boiler },
+    { tag: 'T-08001', description: 'Blowdown vessel T-08001 (PID 0008)', area: 'RK_AREA', modules: bu.units.bdv },
+    { tag: 'T-07001', description: 'Water buffer tank T-07001 + water pumps P-07001A/B (PID 0007)', area: 'RK_AREA', modules: bfwu.units.buffer },
+    { tag: 'DA-07001', description: 'Deaerator DA-07001 (PID 0007)', area: 'RK_AREA', modules: bfwu.units.da },
+    { tag: 'P-07005', description: 'Boiler feed water pumps P-07005A/B (PID 0007)', area: 'RK_AREA', modules: bfwu.units.pumps },
     { tag: 'METEO', description: 'Weather station (OTS): wind and outside temperature', area: 'RK_AREA', modules: ['SI-09001', 'ZI-09001', 'TI-09001'] },
     { tag: 'QT-ANALYSERS', description: 'Gas analysers QT-04010 (kiln outlet) / QT-04030 (SCC outlet) – OTS', area: 'RK_AREA', modules: analysers.modules },
     ...(['L-02001', 'L-02002', 'L-02003', 'L-04001', 'L-04002'].map((tag) => ({
@@ -668,8 +695,10 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     plant.alarms.set(almHotStill, notRunningHotT > 0, 'SIS SIF-02001: kiln not rotating while hot – burners trip after 60 s', null);
     plant.alarms.set(almColdRun, tia.pv < KILN.start && tic.pv < KILN.start && k.drive.rpm > 0.02 && kilnEm.state !== 'Running', 'Kiln running while cold', null);
     void kilnHotT;
-    // SCC, lansen
+    // SCC, ketel, voedingswater, lansen
     sccu.pre(dt);
+    bfwu.pre(dt);
+    bu.pre(dt);
     analysers.pre(dt);
     // weer: Ornstein-Uhlenbeck rond 225° / 18 km/h, rukwinden, dagcyclus van de temperatuur
     // σ ≈ 15° en 4 km/h rond het gemiddelde (stationair), met een snelle fluctuatie van enkele graden
@@ -727,8 +756,19 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     k.write('145M004.RV', sicKiln.out);
     f.step(dt);
     k.step(dt);
+    // ketel na de SCC; om rekentijd te sparen met een stap van WS_DT (de trommel heeft tijdconstanten van minuten);
+    // de ketelui­tlaat gaat één stap later naar de ID-fan-zijde van het gasnetwerk
+    wsAcc += dt;
+    if (wsAcc >= WS_DT - 1e-9) {
+      ws.step(wsAcc, flueToBoiler());
+      wsAcc = 0;
+    }
+    const mg = ws.boiler.out.gas.m;
+    k.boilerOutT = mg > 0.05 && isFinite(ws.boiler.out.gas.tOut) ? ws.boiler.out.gas.tOut : k.boilerOutT + (k.d.ambientT - k.boilerOutT) * Math.min(1, dt / 600);
   });
   plant.onPost(() => {
+    bfwu.post();
+    bu.post();
     rk.post();
     scc.post();
     sccu.post();
@@ -754,10 +794,62 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     for (const d of [spray, steam1, steam2]) d.position = d.sp;
   });
 
-  const world: KilnWorld = { plant, k, bc, feed, rk, scc, sccu, lances, seq, io, esd, feedAuto, notes, feedBlockReason };
+  const world: KilnWorld = { plant, k, bc, feed, rk, scc, sccu, lances, ws, boiler: bu, bfw: bfwu, seq, io, esd, feedAuto, notes, feedBlockReason };
+  setBoilerReady(world, false);
   if (state === 'hot') initHotKiln(world);
   else initColdKiln(world);
   return world;
+}
+
+/** rookgas naar de ketel: samenstelling stroomafwaarts van de SCC × debiet door de ketel/RGR-weerstand (BOILER.FGT) */
+export function flueGas(k: RotaryKilnPlant): GasInlet {
+  const comp = k.flueComp;
+  const m = Math.max(0, k.oDown.m);
+  const mw = mwMix(comp);
+  return { n: comp.map((x) => (x * m) / mw), t: k.scc.T, p: k.nScc.p / 1e5 };
+}
+
+/** zet een discreet apparaat meteen aan/uit (begintoestand, geen commando-historiek) */
+function force(w: KilnWorld, tag: string, on: 0 | 1): void {
+  const d = w.plant.dc(tag);
+  d.sp = on;
+  d.casSp = on;
+  d.position = on;
+}
+
+/**
+ * Ketel en voedingswater gereed: gevuld, voedingswater- en transferpomp A in bedrijf, alle kringen in hun normale mode.
+ * hot = op druk met export naar de rendering plant en de voorverwarmer.
+ */
+export function setBoilerReady(w: KilnWorld, hot: boolean): void {
+  const { plant, ws } = w;
+  if (hot) ws.initHot(flueGas(w.k));
+  else ws.initCold(0, w.k.d.ambientT);
+  for (const t of ['P-07005A', 'P-07001A']) force(w, t, 1);
+  for (const t of ['P-07005B', 'P-07001B', 'XV-08004', 'XV-08005']) force(w, t, 0);
+  for (const t of ['XV-08001', 'XV-08002']) force(w, t, hot ? 1 : 0);
+  for (const [tag, mode, out] of [['LICAS-08002', 'AUTO', hot ? 50 : 0], ['FIC-07001', 'CAS', hot ? 50 : 0], ['PICAS-08001B', 'AUTO', hot ? 45 : 0], ['TIC-08012', 'AUTO', hot ? 35 : 0],
+    ['LICA-08007', 'AUTO', 20], ['LICAS-07001', 'AUTO', 20], ['LICAS-07003', 'AUTO', 50], ['PICA-07007', 'AUTO', hot ? 40 : 100], ['TICA-07006', 'AUTO', hot ? 0 : 100]] as const) {
+    const c = plant.pid(tag);
+    c.setMode(mode);
+    c.out = out;
+    c.ix = out;
+  }
+  plant.pid('HC-08224').out = 25;
+}
+
+/** ketel buiten bedrijf (vertrekpunt van het scenario "ketel in bedrijf nemen"): koud, trommel laag (tussen SLL en AL), pompen uit,
+ *  kringen in MAN met de kleppen dicht, opstartafblaas met de hand open */
+export function setBoilerOff(w: KilnWorld): void {
+  const { plant, ws } = w;
+  ws.initCold(-180, w.k.d.ambientT);
+  for (const t of ['P-07005A', 'P-07005B', 'P-07001A', 'P-07001B', 'XV-08001', 'XV-08002', 'XV-08004', 'XV-08005']) force(w, t, 0);
+  for (const tag of ['LICAS-08002', 'FIC-07001', 'PICAS-08001B', 'TIC-08012', 'LICAS-07003', 'PICA-07007', 'TICA-07006']) {
+    const c = plant.pid(tag);
+    c.setMode('MAN');
+    c.out = tag === 'PICAS-08001B' ? 100 : 0;
+    c.ix = c.out;
+  }
 }
 
 export function resetAis(w: KilnWorld): void {
@@ -818,6 +910,7 @@ export function initHotKiln(w: KilnWorld, settleS = 1200): void {
   const { k, plant, feed } = w;
   k.preheat(900, 1000, 1050, 1100);
   feed.initRunning();
+  setBoilerReady(w, true);
   setBurnerRunning(w, w.rk, 0.3);
   setBurnerRunning(w, w.scc, 0.6);
   { const d = plant.dc('M-02001'); d.target = 'CAS'; d.sp = 1; d.casSp = 1; d.position = 1; }

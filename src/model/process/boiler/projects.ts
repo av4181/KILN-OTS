@@ -73,6 +73,10 @@ export function evapCircuit(id: string, name: string, o: { h: number; n: number;
  * Aanname (interpretatie van "three evaporator sections followed by a superheating section"): in de gasweg na de
  * twee lege trekken EV1 → EV2 → EV3 → SH (de lage oververhitting van ≈ 5 K past bij een oververhitter achteraan).
  * Alle afmetingen zijn OTS-aannames, afgeregeld op het ontwerppunt (9,5 kg/s rookgas, 1150 °C).
+ * P&ID PD-0008 rev.02: na de oververhitter een "temperature and pressure reducer" met voedingswaterinspuiting
+ * (TCV-08012 via TIC-08012) → verzadigde exportstoom; hier als inspuitkoeler na SH1. Temperatuurmeetpunten in de
+ * gasweg (interpretatie van de ligging op de P&ID): TT-08001 ingang, TT-08002 na de 1e trek, TT-08003 bovenaan
+ * de 2e trek, TT-08004 na de 2e trek, TT-08005/06/07 na EV1/EV2/EV3, TT-08011 (TIAS) ketelui­tlaat.
  */
 const B14_DUCT = { width: 2.2, height: 5.0 };
 const B14_H = 20; // trommelwaterniveau boven de onderste collectoren [m]
@@ -80,12 +84,12 @@ export const B14_10980: BoilerCfg = {
   name: 'B14.10980 waste heat boiler',
   ambient: 20,
   gasPath: [
-    membranePass({ id: 'P1', name: '1e trek (neerwaarts)', width: 3.0, depth: 2.8, height: 15, direction: 'down', extraWall: 18, tag: 'TT-07001' }),
-    membranePass({ id: 'P2', name: '2e trek (opwaarts)', width: 3.0, depth: 2.8, height: 15, direction: 'up', extraWall: 14, tag: 'TT-07002' }),
-    bank('evaporator', { id: 'EV1', name: 'Verdamper 1', rows: 8, duct: B14_DUCT, circuit: 'EV1', wallCircuit: 'W3', tag: 'TT-07003' }),
-    bank('evaporator', { id: 'EV2', name: 'Verdamper 2', rows: 6, duct: B14_DUCT, circuit: 'EV2', wallCircuit: 'W3', tag: 'TT-07004' }),
-    bank('evaporator', { id: 'EV3', name: 'Verdamper 3', rows: 6, duct: B14_DUCT, circuit: 'EV3', wallCircuit: 'W3', tag: 'TT-07005' }),
-    bank('superheater', { id: 'SH1', name: 'Oververhitter', rows: 4, duct: B14_DUCT, wallCircuit: 'W3', flowUnbalance: 5, tag: 'TT-07006' }),
+    membranePass({ id: 'P1', name: '1e trek (neerwaarts)', width: 3.0, depth: 2.8, height: 15, direction: 'down', extraWall: 18, tag: 'TT-08002' }),
+    membranePass({ id: 'P2', name: '2e trek (opwaarts)', width: 3.0, depth: 2.8, height: 15, direction: 'up', extraWall: 14, tag: 'TT-08004' }),
+    bank('evaporator', { id: 'EV1', name: 'Verdamper 1', rows: 8, duct: B14_DUCT, circuit: 'EV1', wallCircuit: 'W3', tag: 'TT-08005' }),
+    bank('evaporator', { id: 'EV2', name: 'Verdamper 2', rows: 6, duct: B14_DUCT, circuit: 'EV2', wallCircuit: 'W3', tag: 'TT-08006' }),
+    bank('evaporator', { id: 'EV3', name: 'Verdamper 3', rows: 6, duct: B14_DUCT, circuit: 'EV3', wallCircuit: 'W3', tag: 'TT-08007' }),
+    bank('superheater', { id: 'SH1', name: 'Oververhitter', rows: 4, duct: B14_DUCT, wallCircuit: 'W3', flowUnbalance: 5, tag: 'TT-08011' }),
   ],
   // document: 30 min water tussen de bodem en het regelniveau bij nominaal debiet → Ø 1,7 × 8 m (zie tests)
   drum: { diameter: 1.7, length: 8, wall: 0.032, nwl: 0, pDesign: 46, psvSet: 46.5, psvArea: 6e-4 },
@@ -99,9 +103,9 @@ export const B14_10980: BoilerCfg = {
       evapCircuit('EV2', 'Verdamperbundel 2', { h: B14_H, n: 22 * 6, dOut: 0.038, wall: 0.004, heatedLength: 5, heatedHeight: 5, feederHeight: 9, connectors: 6 }),
       evapCircuit('EV3', 'Verdamperbundel 3', { h: B14_H, n: 22 * 6, dOut: 0.038, wall: 0.004, heatedLength: 5, heatedHeight: 5, feederHeight: 9, connectors: 6 }),
     ],
-    interval: 2,
+    interval: 5,
   },
-  steam: { pNetwork: 39.5, mainValveArea: 0.0036, ventArea: 1.3e-4, shDp: 0.6, mNominal: 4.2, psvSet: 45.5, psvArea: 6e-4, shOrder: ['SH1'] },
+  steam: { pNetwork: 39.5, mainValveArea: 0.0036, ventArea: 1.3e-4, shDp: 0.6, mNominal: 4.2, psvSet: 45.5, psvArea: 6e-4, shOrder: ['SH1'], attemperatorAfter: 'SH1', sprayMax: 0.15 },
   // voedingswater uit de ontgasser bij 1,4 bara (109 °C; document: > 105 °C)
   feedwater: { t: 109, pShutoff: 60, pumpK: 0.28, valveArea: 1.4e-4, ecoOrder: [], tds: 0.5 },
   // CBD-orifice 5 mm: ≈ 1 % spui bij 25 % lift (blowdown.cbdLift); IBD DN15

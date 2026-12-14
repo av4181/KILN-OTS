@@ -4,10 +4,12 @@
  *   K2 – Voeding vast afval in dienst nemen: hydrauliek, apron feeder, batch, één cyclus, automaat.
  *   K3 – Brand in de voedingschute: alarm, voeding stoppen, stoom, herstel.
  *   K4 – Uitval hydraulische pomp P-01001-A (zonder gids).
+ *   K5 – Ketel in bedrijf nemen (voedingswater, ontgasser, trommel vullen) vóór de kiln en de SCC starten.
  * K1–K3 hebben een opstartgids zoals TO-101: links per stap wat, waarom, let op en welke waarden te bewaken; rechts de volgorde,
  * het opstartblad en de kernwaarden.
  */
 import type { GuideDef, GuideStep, ScenarioDef, World } from './engine';
+import { setBoilerOff } from '../controller/kilnWorld';
 
 const dcSp = (t: World, tag: string): number => t.plant.dc(tag).sp;
 const dcPv = (t: World, tag: string): number | null => t.plant.dc(tag).pv;
@@ -269,4 +271,83 @@ const K4: ScenarioDef = {
   maxTime: 1800,
 };
 
-export const SCENARIOS: ScenarioDef[] = [K1_GUIDE, K2_GUIDE, K3_GUIDE, K4];
+
+// ═══════════════════════════════════════════════════════════════════════════════════════════════ K5 ketel in bedrijf
+/*
+ * De volgorde "eerst de ketel, dan de kiln en de SCC" zit niet in een sequentie: het is operatorkennis. De DCS houdt
+ * alleen de branderstart tegen zolang het trommelniveau onder AL staat; de SIS (LIAS-08012) tript later op een droge trommel.
+ */
+const pidAuto = (t: World, tag: string, mode = 'AUTO'): boolean => t.plant.pid(tag).target === mode;
+const K5: ScenarioDef = {
+  id: 'K5-BOILER',
+  title: 'K5 · Ketel in bedrijf nemen vóór de opstart (PID 0007 / 0008)',
+  level: 'opstart',
+  initial: 'cold',
+  setup: (t) => setBoilerOff(t),
+  briefing:
+    'De installatie staat koud. De ketel B-08001 is buiten bedrijf: de trommel G-08001 staat laag, de pompen staan stil en de ' +
+    'regelkringen van het voedingswater staan in MAN. Breng het voedingswatersysteem en de ketel in bedrijf zodat de kiln- en ' +
+    'SCC-brander mogen starten. Start zelf nog geen brander.',
+  instructorNote:
+    'Volgorde: water in de ontgasser (P-07001A, LICAS-07003 AUTO), ontgasser op druk en temperatuur (PICA-07007 / TICA-07006 AUTO), ' +
+    'voedingswaterpomp P-07005A, trommel vullen met LICAS-08002 AUTO en FIC-07001 CAS tot boven AL (startvoorwaarde branders), ' +
+    'opstartafblaas open laten (PICAS-08001B in MAN, uitgang ≥ 90 %) zodat de oververhitter gekoeld wordt zodra de branders gas ' +
+    'leveren. Het opwarmen van de ontgasser duurt lang: simulatie op 20×. Een branderstart vóór het vullen moet weigeren (BMS-startvoorwaarde).',
+  timeline: [],
+  actions: [
+    { id: 'transfer', text: 'Start waterpomp P-07001A en zet LICAS-07003 in AUTO (SP 0 mm)', hint: 'BFW-display, links. In MAN volgde het SP de PV.', from: 0, until: 900, points: 10, check: (t) => (dcPv(t, 'P-07001A') === 1 || dcPv(t, 'P-07001B') === 1) && pidAuto(t, 'LICAS-07003') && Math.abs(t.plant.pid('LICAS-07003').sp) < 50, why: 'De ontgasser is de buffer voor de voedingswaterpompen; zonder water in DA-07001 lopen de pompen droog.' },
+    { id: 'heat', text: 'Zet PICA-07007 (SP 0,4 barg) en TICA-07006 (SP 105 °C) in AUTO: LP-stoom naar de ontgasser', hint: 'BFW-display, rechts.', from: 0, until: 1200, points: 10, check: (t) => pidAuto(t, 'PICA-07007') && pidAuto(t, 'TICA-07006') && t.plant.pid('PICA-07007').sp >= 0.3 && t.plant.pid('TICA-07006').sp >= 100, why: 'Warm, verzadigd water ontgast: opgeloste zuurstof eruit, anders corrodeert de ketel.' },
+    { id: 'pump', text: 'Start voedingswaterpomp P-07005A', hint: 'Interlock: ontgasserniveau boven SLL.', from: 0, until: 1800, points: 15, check: (t) => dcPv(t, 'P-07005A') === 1 || dcPv(t, 'P-07005B') === 1, why: 'De pomp levert het voedingswater naar de trommel (FCV-08001) en de inspuiting (TCV-08012).' },
+    { id: 'loops', text: 'Zet LICAS-08002 in AUTO met SP 0 mm en FIC-07001 in CAS', hint: 'BOILER-display, links. In MAN volgde het SP de PV.', from: 0, until: 2100, points: 15, check: (t) => pidAuto(t, 'LICAS-08002') && Math.abs(t.plant.pid('LICAS-08002').sp) < 30 && pidAuto(t, 'FIC-07001', 'CAS'), why: 'De niveauregeling staat altijd in AUTO; bij lage last werkt ze als éénpuntsregeling, boven 25 % last als driepuntsregeling.' },
+    { id: 'fill', text: 'Trommelniveau boven AL: startvoorwaarde van de branders vrij', hint: 'LICAS-08001 en LT-08002 > −100 mm.', from: 0, until: 3600, points: 20, check: (t) => t.boiler.startPermit(), why: 'Geen verbranding zonder water in de ketel: de membraanwanden worden enkel gekoeld door de natuurlijke circulatie.' },
+    { id: 'vent', text: 'Opstartafblaas PCV-08002 open (PICAS-08001B in MAN, uitgang ≥ 90 %)', hint: 'BOILER-display, stoomexport.', from: 0, until: 3600, points: 15, check: (t) => t.ws.inputs.pcv08002 > 0.5, why: 'Zolang er geen stoom naar de rendering gaat, koelt de afblaas de oververhitter en voert ze de lucht uit de ketel af.' },
+    { id: 'da', text: 'Ontgasser op temperatuur (TT-07006 > 100 °C)', hint: 'Simulatie versnellen.', from: 0, until: 14400, points: 15, check: (t) => t.plant.ai('TT-07006').pv > 100, why: 'Pas met heet voedingswater (> 105 °C) is de zuurstof eruit; koud water in een warme trommel geeft thermische spanning.' },
+  ],
+  penalties: [
+    { id: 'sis', text: 'Ketelbeveiliging (SIS) aangesproken', points: 30, check: (t) => t.boiler.trip() !== null },
+    { id: 'burner', text: 'Brander gestart (niet de opdracht)', points: 20, check: (t) => t.seq.step >= 20 || t.scc.seq.step >= 20 },
+    { id: 'dry', text: 'Voedingswaterpomp getript op ontgasserniveau laag-laag', points: 15, check: (t) => t.plant.dc('P-07005A').firstOut === 'LSLL' || t.plant.dc('P-07005B').firstOut === 'LSLL' },
+  ],
+  maxTime: 14400,
+  speedHint: 20,
+};
+
+const K5_GUIDE = guide(K5, {
+  title: 'KETEL IN BEDRIJF NEMEN', strict: false,
+  intro: 'Vóór de kiln en de SCC vuur maken, moet de ketel water hebben en gekoeld kunnen worden. Dat staat in geen enkele sequentie: jij brengt het voedingswater, de ontgasser en de trommel in bedrijf. De DCS houdt alleen de branderstart tegen zolang de trommel te laag staat.',
+  phases: [
+    { id: 'A', title: 'A · Water naar de ontgasser', why: 'Buffertank T-07001 → P-07001A/B → LCV-07002 → DA-07001. LICAS-07003 houdt het ontgasserniveau; bij SLL stoppen de voedingswaterpompen (droogloop).' },
+    { id: 'B', title: 'B · Ontgasser opwarmen', why: 'LP-stoom via TCV-07003 (TICA-07006, verwarming) en PCV-07002 (PICA-07007, pegging) brengt het water op ± 109 °C bij 0,4 barg.' },
+    { id: 'C', title: 'C · Trommel vullen', why: 'P-07005A pompt via FCV-08001 naar de trommel. LICAS-08002 (AUTO) en FIC-07001 (CAS) vullen tot NWL. Boven AL is de branderstart vrij.' },
+    { id: 'D', title: 'D · Klaar voor vuur', why: 'Opstartafblaas open: zodra de kiln en de SCC rookgas leveren, maakt de ketel stoom; die moet weg, anders oververhit SH1.' },
+  ],
+  sheet: [
+    { label: 'Trommelniveau', value: 'NWL 0 mm, AL −100, SLL −250 (2oo3 SIS), SHH +200 (1oo2 SIS)' },
+    { label: 'Trommeldruk', value: 'PICAS-08001B 39,5 barg, SHH 43,5 barg (1oo2 SIS)' },
+    { label: 'Ontgasser', value: '0,4 barg / ± 109 °C, niveau SLL −500 mm' },
+    { label: 'SIS-actie', value: 'noodschoorsteen XV-04001 open + shutdown' },
+    { label: 'Branderstart', value: 'trommelniveau > AL (DCS)' },
+  ],
+  keyTags: ['LICAS-08002', 'LICAS-08001', 'FIC-07001', 'PICAS-08001B', 'LICAS-07003', 'PICA-07007', 'TICA-07006', 'P-07005A'],
+}, {
+  transfer: { phase: 'A', screen: 'BFW', watch: ['LICAS-07003', 'LT-07001', 'P-07001A'],
+    doit: 'Open het BFW-display. Start P-07001A (faceplate → START) en zet LICAS-07003 in AUTO; zet het SP op 0 mm (in MAN volgt het SP de PV). LCV-07002 regelt het niveau van DA-07001 op NWL.',
+    caution: 'Staat de buffertank T-07001 laag-laag (LICAS-07001 SLL), dan weigert de pomp: eerst demin bijvullen (LICAS-07001 AUTO).' },
+  heat: { phase: 'B', screen: 'BFW', watch: ['PICA-07007', 'TICA-07006', 'TT-07006'],
+    doit: 'Zet TICA-07006 in AUTO en het SP op 105 °C: TCV-07003 opent de verwarmingsstoom. Zet PICA-07007 in AUTO en het SP op 0,4 barg: PCV-07002 houdt de druk zodra het water kookt.',
+    caution: 'In MAN volgt het SP de meting: na AUTO staat het SP op de koude waarde en gebeurt er niets tot je het SP invult.' },
+  pump: { phase: 'C', screen: 'BFW', watch: ['P-07005A', 'PIAS-07012', 'LICAS-07003'],
+    doit: 'Start P-07005A. PIAS-07012 stijgt naar ± 55 barg. P-07005B is de reservepomp met automatische start (knop BFW STANDBY AUTO).',
+    caution: 'Valt de ontgasser leeg, dan tript de pomp (LSLL) en daarna de ketel op trommelniveau laag-laag.' },
+  loops: { phase: 'C', screen: 'BOILER', watch: ['LICAS-08002', 'FIC-07001', 'FI-07001'],
+    doit: 'Open het BOILER-display. Zet FIC-07001 in CAS en LICAS-08002 in AUTO en zet het SP op 0 mm (in MAN volgde het SP de PV). Zonder stoom werkt de regeling als éénpuntsregeling (Level strategy: 1-ELEMENT).' },
+  fill: { phase: 'C', screen: 'BOILER', watch: ['LICAS-08001', 'LT-08002', 'LICAS-08002'],
+    doit: 'Volg het niveau. Boven −100 mm (AL) toont "Burner start permissive" dat de branders mogen starten.',
+    caution: 'Koud water zet uit bij het opwarmen (en zwelt bij koken): vul niet hoger dan NWL.' },
+  vent: { phase: 'D', screen: 'BOILER', watch: ['PICAS-08001B', 'TI-08006M'],
+    doit: 'Zet PICAS-08001B in MAN en de uitgang op 100 %: PCV-08002 (afblaas) is open. Zodra de druk opbouwt, sluit je de afblaas geleidelijk en zet je de regelaar later in AUTO (SP 39,5 barg).' },
+  da: { phase: 'B', screen: 'BFW', watch: ['TT-07006', 'PT-07007', 'QI-07O2'],
+    doit: 'Zet de simulatie op 20×. Zodra TT-07006 > 100 °C en PT-07007 rond 0,4 barg staat, is de ketel klaar voor de opstart van de kiln (K1).' },
+});
+
+export const SCENARIOS: ScenarioDef[] = [K5_GUIDE, K1_GUIDE, K2_GUIDE, K3_GUIDE, K4];

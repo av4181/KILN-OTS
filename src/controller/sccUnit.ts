@@ -54,7 +54,7 @@ export interface SccUnit {
   units: { scc: string[]; fan: string[]; wac: string[] };
 }
 
-export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () => boolean; o2LL: () => boolean; sccSeqReleased: () => boolean; rkSeqReleased: () => boolean }): SccUnit {
+export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () => boolean; o2LL: () => boolean; sccSeqReleased: () => boolean; rkSeqReleased: () => boolean; boilerTrip?: () => string | null }): SccUnit {
   const kit = dcsKit(plant);
   const U = { SCC: 'I-04001', FAN: 'F-04001', WAC: 'C-04001' };
   // ── SCC boven ──
@@ -124,9 +124,10 @@ export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () =>
       wac: ['M-04002', 'SIC-04002', 'SIAS-04001', 'LIAS-04001', 'LSH-04002', 'LSL-04001', 'XV-04002'],
     },
     pre(dt: number): void {
-      // noodschoorsteen: open op noodstop of O2 laag-laag (30 s); test met HS-04001; blijft open tot reset (operator)
+      // noodschoorsteen: open op noodstop, ketelbeveiliging (SIS PID 0008: trommeldruk SHH, trommelniveau SLL/SHH) of O2
+      // laag-laag (30 s); test met HS-04001; blijft open tot reset (operator)
       o2T = o.o2LL() ? o2T + dt : 0;
-      const cause = o.eStop() ? 'Emergency stop' : o2T > 30 ? 'O2 boiler outlet low-low (AIAS-08004 SLL)' : release.test ? 'Test HS-04001' : null;
+      const cause = o.eStop() ? 'Emergency stop' : o.boilerTrip?.() ?? (o2T > 30 ? 'O2 boiler outlet low-low (AIAS-08004 SLL)' : release.test ? 'Test HS-04001' : null);
       if (cause && !release.latched) {
         release.latched = true;
         release.cause = cause;

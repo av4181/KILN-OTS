@@ -36,6 +36,8 @@ export interface DeaeratorCfg {
   /** suppletieklep (LCV): debiet volledig open [kg/s], temperatuur [°C] */
   makeupMax: number;
   makeupT: number;
+  /** verwarmingsstoomklep (B14: TCV-07003 via TICA-07006, stoom onder het waterniveau) volledig open [m²] */
+  heatArea?: number;
 }
 
 export interface DeaeratorInputs {
@@ -51,6 +53,10 @@ export interface DeaeratorInputs {
   flashSteam?: Stream;
   /** gevraagd voedingswater [kg/s] (ketelpompen: voeding + inspuiting) */
   bfwDemand: number;
+  /** verwarmingsstoomklep 0…1 (zelfde stoomtoevoer als de pegging) */
+  heatValve?: number;
+  /** temperatuur van het suppletiewater [°C] (B14: uit buffertank T-07001; standaard cfg.makeupT) */
+  makeupT?: number;
 }
 
 export interface DeaeratorOut {
@@ -61,6 +67,8 @@ export interface DeaeratorOut {
   bfwT: number;
   makeup: number;
   peg: number;
+  /** verwarmingsstoom [kg/s] */
+  heat: number;
   vent: number;
   /** opgeloste zuurstof in het voedingswater [ppb] */
   o2: number;
@@ -117,14 +125,15 @@ export class Deaerator {
       }
     })();
     const peg = valveFlow(c.pegArea * Math.min(1, Math.max(0, i.pegValve)), i.pegSupply.p, p, rhoSup);
+    const heat = c.heatArea ? valveFlow(c.heatArea * Math.min(1, Math.max(0, i.heatValve ?? 0)), i.pegSupply.p, p, rhoSup) : 0;
     const makeup = c.makeupMax * Math.min(1, Math.max(0, i.makeupValve));
-    const hMakeup = W.h(Math.max(p, 2), c.makeupT);
+    const hMakeup = W.h(Math.max(p, 2), i.makeupT ?? c.makeupT);
     // ontluchting (alleen stoom als het vat verzadigd is boven 1 atm)
     const vent = st.saturated ? valveFlow(c.ventArea, p, P_ATM, 1 / sat(p).vg) : 0;
     // veiligheidsklep: begrenst de druk (ideaal)
     const psv = st.saturated && p > c.psvSet ? valveFlow(0.01 * Math.min(1, (p - c.psvSet) / (0.05 * c.psvSet)), p, P_ATM, 1 / sat(p).vg) : 0;
     const bfw = Math.min(i.bfwDemand, Math.max(0, (this.vessel.M - 10) / dt));
-    const inflow: Stream[] = [{ m: makeup, h: hMakeup }, i.condensate, { m: peg, h: i.pegSupply.h }];
+    const inflow: Stream[] = [{ m: makeup, h: hMakeup }, i.condensate, { m: peg + heat, h: i.pegSupply.h }];
     if (i.flashSteam) inflow.push(i.flashSteam);
     this.vessel.step(dt, { inflow, steamOut: vent + psv, waterOut: bfw });
     // zuurstof: gemengde inlaat, verwijdering afhankelijk van verzadiging en ontluchting
@@ -137,11 +146,11 @@ export class Deaerator {
     const mw = Math.max(1, s.mWater);
     // volledig gemengde tank: d(O2)/dt = ṁ_in·(O2_ontgast − O2)/M_water
     this.o2 += ((mIn * (o2Mix - this.o2)) / mw) * dt;
-    this.out = this.collect(bfw, makeup, peg, vent + psv);
+    this.out = this.collect(bfw, makeup, peg, vent + psv, heat);
     return this.out;
   }
 
-  private collect(bfw: number, makeup: number, peg: number, vent: number): DeaeratorOut {
+  private collect(bfw: number, makeup: number, peg: number, vent: number, heat = 0): DeaeratorOut {
     const s = this.vessel.state;
     const lv = this.levelMm();
     const L = this.cfg.levels ?? { hh: 300, h: 150, l: -150, ll: -400 };
@@ -152,6 +161,7 @@ export class Deaerator {
       bfwT: s.t,
       makeup,
       peg,
+      heat,
       vent,
       o2: this.o2,
       alarms: {

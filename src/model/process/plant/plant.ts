@@ -144,6 +144,13 @@ export class RotaryKilnPlant {
   /** samenstelling van het rookgas stroomafwaarts (genormaliseerd) – voor FGR */
   private fgComp: Vec = airVec(1);
   noseT = 20; // °C temperatuur kiln-neus/afdichting (malfunctie: geen afdichtingslucht)
+  /** rookgastemperatuur na de ketel [°C]: standaard het ontwerpgetal; met een gekoppeld ketelmodel (Struga) zet de
+   *  eigenaar dit na elke ketelstap (één stap vertraging) */
+  boilerOutT: number;
+  /** samenstelling van het rookgas naar de ketel (genormaliseerd, eerste orde) */
+  get flueComp(): Vec {
+    return this.fgComp;
+  }
   /** cumulatieven voor balans en KPI's */
   readonly acc = { fuelIn: 0, ashChem: 0, dripsScc: 0 };
   /** energie-audit [kJ] sinds resetAudit(): in = LHV brandstoffen + voelbare warmte lucht/stoom/FGR, uit = SCC-uitlaat
@@ -163,6 +170,7 @@ export class RotaryKilnPlant {
   constructor(design: Design = DESIGN, fuels?: FuelSpec[]) {
     this.d = design;
     const d = design;
+    this.boilerOutT = d.boilerOutT;
     this.fuels = new FuelLibrary(fuels);
     const tA = d.ambientT;
     this.kiln = new RotaryKiln(d.kiln, tA);
@@ -411,7 +419,7 @@ export class RotaryKilnPlant {
     dc1In.push(airIn(this.oSealAir.m, tA + 40));
     dc1In.push(airIn(this.oWac.m, tA));
     const fgrKmol = (kg: number): Vec => scaleVec(this.fgComp, Math.max(0, kg) / mwMix(this.fgComp));
-    const fgrT = d.boilerOutT + this.fanHeat(this.fFgr);
+    const fgrT = this.boilerOutT + this.fanHeat(this.fFgr);
     const fgrLow = fgrKmol(this.tv2308.m);
     dc1In.push({ n: fgrLow, h: hFlow(fgrLow, fgrT) });
     if (this.wac.steamKgs > 0) {
@@ -473,11 +481,11 @@ export class RotaryKilnPlant {
     this.nDc.rho = density(mwMix(this.dc2.out), this.dc2.T, this.nDc.p);
     this.nScc.rho = density(mwMix(this.scc.out), this.scc.T, this.nScc.p);
     const mwFg = mwMix(this.fgComp);
-    const rhoBo = density(mwFg, d.boilerOutT, this.nIdf.p);
+    const rhoBo = density(mwFg, this.boilerOutT, this.nIdf.p);
     this.nIdf.rho = rhoBo;
     this.nFgr.rho = density(mwFg, fgrT, this.nFgr.p);
     this.nFgrSuc.rho = rhoBo;
-    this.oDown.rhoOverride = density(mwFg, (this.scc.T + d.boilerOutT) / 2, this.nIdf.p);
+    this.oDown.rhoOverride = density(mwFg, (this.scc.T + this.boilerOutT) / 2, this.nIdf.p);
     this.sKiln.mSet = Math.max(-5, kilnGen);
     this.sDc.mSet = dcGenKgs;
     this.net.step(dt);
@@ -624,7 +632,7 @@ export class RotaryKilnPlant {
     const toWalls = this.kiln.qToWall + this.dc1.qWall + this.dc2.qWall + this.scc.qWall;
     const ao = this.kiln.ashOut;
     const ash = (ao.ash * 0.95 + ao.char * 1.1 + ao.org * 1.7) * (ao.T - 25) + ao.qChem + ao.water * (4.18 * (ao.T - 25) + 2442);
-    const fgrIn = hFlow(scaleVec(this.fgComp, Math.max(0, this.tv2308.m + this.tv2312.m) / mwMix(this.fgComp)), d.boilerOutT);
+    const fgrIn = hFlow(scaleVec(this.fgComp, Math.max(0, this.tv2308.m + this.tv2312.m) / mwMix(this.fgComp)), this.boilerOutT);
     return { fuel: this.thermalInput, sccOut, toWalls, losses, ash, wacRad: this.dc1.qExtra, fgrIn, ambient: tA };
   }
 
@@ -698,7 +706,7 @@ export class RotaryKilnPlant {
     this.addTx(new Transmitter('145PT-2335', 'Druk secundaire lucht', 'mbarg', 0, 100, 1, 0.1), () => this.nSca.mbarg);
     this.addTx(new Transmitter('145FT-2336', 'Debiet rookgasrecirculatie', 'Nm³/h', 0, 30000, 2, 50), () => this.fgrNm3h);
     this.addTrio(['145PT-2314', '145PT-2315', '145PT-2316'], 'Druk rookgasrecirculatie', 'mbarg', -10, 50, 1, 0.1, () => this.nFgr.mbarg);
-    this.addTrio(['145TT-2338', '145TT-2339', '145TT-2340'], 'Temperatuur rookgasrecirculatie (SIS)', '°C', 0, 500, 20, 0.5, () => (this.fFgr.m > 0.05 ? this.d.boilerOutT : Math.max(this.d.ambientT, this.d.boilerOutT - 80)));
+    this.addTrio(['145TT-2338', '145TT-2339', '145TT-2340'], 'Temperatuur rookgasrecirculatie (SIS)', '°C', 0, 500, 20, 0.5, () => (this.fFgr.m > 0.05 ? this.boilerOutT : Math.max(this.d.ambientT, this.boilerOutT - 80)));
     this.addTx(new Transmitter('145ZI-2308', 'Stand TV-2308 (FGR onder)', '%', 0, 100, 0.5, 0), () => 100 * this.tv2308.pos);
     this.addTx(new Transmitter('145ZI-2312', 'Stand TV-2312 (FGR boven)', '%', 0, 100, 0.5, 0), () => 100 * this.tv2312.pos);
     // branders

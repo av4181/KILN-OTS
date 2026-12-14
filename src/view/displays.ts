@@ -6,6 +6,7 @@ import { lancesDisplay, rkBurnerDisplay, rkLancesDisplay, sccBurnerDisplay, sccD
 import { homeDisplay } from './homeDisplay';
 import { LANCE_SEQ_DISPLAYS } from './lanceSeqDisplay';
 import { analysisDisplay } from './analysisDisplay';
+import { bfwDisplay, boilerDisplay } from './boilerDisplays';
 import { h, makeStage } from './dom';
 import { title } from './draw';
 import { TrendChart } from './trend';
@@ -57,15 +58,16 @@ const trendDisplay: DisplayDef = {
 /**
  * Hiërarchie (DeltaV Live display set):
  *   L1 HOME
- *   L2 FEED · KILN (rotary kiln) · SCC · LANCES      ← tabs in de navigatiebalk, in deze volgorde
- *   L3 onder KILN: RKLANCES, RKBURNER, BMS · onder SCC: SCCLANCES, SCCBURNER, BMS2   ← dropdown ▾ van de tab
+ *   L2 FEED · KILN (rotary kiln) · SCC · BOILER · LANCES      ← tabs in de navigatiebalk, in deze volgorde
+ *   L3 onder KILN: RKLANCES, RKBURNER, BMS · onder SCC: SCCLANCES, SCCBURNER, BMS2 · onder BOILER: BFW   ← dropdown ▾
  *   L4 sequentiedisplay per lans (LS-L-0xxxx) onder het L3-scherm waarop die lans staat
  *   TRENDS hangt nergens onder (bereikbaar via het home-display en de trendknop).
  */
 export const DISPLAYS: DisplayDef[] = [
-  homeDisplay, feedDisplay, kilnDisplay, sccDisplay, lancesDisplay,
+  homeDisplay, feedDisplay, kilnDisplay, sccDisplay, boilerDisplay, lancesDisplay,
   rkLancesDisplay, rkBurnerDisplay, bmsDisplay,
   sccLancesDisplay, sccBurnerDisplay, bmsSccDisplay,
+  bfwDisplay,
   ...LANCE_SEQ_DISPLAYS,
   analysisDisplay,
   trendDisplay,

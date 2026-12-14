@@ -72,6 +72,8 @@ export interface BoilerInputs {
   foulingSpeed?: number;
   /** netdruk stoom [bar abs] (standaard uit de configuratie) */
   pNetwork?: number;
+  /** voedingswaterpomp in bedrijf (standaard true); zonder pomp geen voeding en geen inspuiting */
+  fwPump?: boolean;
 }
 
 export interface SectionResult {
@@ -238,6 +240,8 @@ export class WasteHeatBoiler {
   private hEcoOut = 0;
   private tSteamOut = 0;
   private hSteamOut = 0;
+  /** werkelijk ingespoten water in deze stap [kg/s] */
+  sprayNow = 0;
 
   constructor(readonly cfg: BoilerCfg) {
     this.drum = new SteamDrum(cfg);
@@ -523,10 +527,10 @@ export class WasteHeatBoiler {
       }
       x.res.tFluidIn = x.tIn;
       x.res.tFluidOut = x.tOut;
-      if (this.cfg.steam.attemperatorAfter === order[k] && this.inputs.spray > 0 && m > 1e-3) {
+      if (this.cfg.steam.attemperatorAfter === order[k] && this.sprayNow > 0 && m > 1e-3) {
         const hSp = hFw;
-        h = (m * h + this.inputs.spray * hSp) / (m + this.inputs.spray);
-        m += this.inputs.spray;
+        h = (m * h + this.sprayNow * hSp) / (m + this.sprayNow);
+        m += this.sprayNow;
       }
     }
     this.hSteamOut = h;
@@ -583,7 +587,7 @@ export class WasteHeatBoiler {
   private feedFlow(p: number, tFw: number): number {
     const f = this.cfg.feedwater;
     const A = f.valveArea * Math.max(0, Math.min(1, this.inputs.fwValve));
-    if (A <= 0) return 0;
+    if (A <= 0 || this.inputs.fwPump === false) return 0;
     const rho = 1 / W.v(f.pShutoff, tFw);
     const c = 2 * rho * 1e5;
     const m2 = (A * A * c * (f.pShutoff - p)) / (1 + A * A * c * f.pumpK);
@@ -662,14 +666,17 @@ export class WasteHeatBoiler {
     // 3: water/stoom
     this.mFeed = this.feedFlow(p0, tFw);
     const fl = this.steamFlows(p0);
-    this.mSteam = fl.m;
+    // inspuiting na de oververhitter zit in het afsluiterdebiet; de trommel levert de rest
+    const spray = this.cfg.steam.attemperatorAfter && inp.fwPump !== false ? Math.min(inp.spray, 0.5 * fl.m) : 0;
+    this.sprayNow = spray;
+    this.mSteam = Math.max(0, fl.m - spray);
     this.fluidChains(p0, hFw, dt);
     const ds0 = this.drum.state;
     const hIn = this.mFeed > 1e-6 ? this.hEcoOut : hFw;
     const bdf = this.blowdownFlows(p0);
     const bd = ds0.saturated ? bdf.total : 0;
     this.lastBd = bdf;
-    this.drum.stepDrum(dt, { Q: qEvap, mFeed: this.mFeed, hFeed: hIn, tdsFeed: this.cfg.feedwater.tds, mSteam: fl.m + fl.psvDrum, mBlowdown: bd });
+    this.drum.stepDrum(dt, { Q: qEvap, mFeed: this.mFeed, hFeed: hIn, tdsFeed: this.cfg.feedwater.tds, mSteam: this.mSteam + fl.psvDrum, mBlowdown: bd });
     // 4: circulatie
     this.circTimer -= dt;
     if (this.circTimer <= 0) {

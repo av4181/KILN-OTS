@@ -42,7 +42,7 @@ export const homeDisplay: DisplayDef = {
     // SCC
     svg.append(line([860, 265, 940, 265], 'flue', true));
     const sccR = block(940, 90, 150, 360, 'SCC I-04001', 'SCC', 'k-cell');
-    svg.append(line([1090, 110, 1300, 110], 'flue', true), text(1300, 104, 'BOILER (PID 0008)', 'glabel dim', 'end'));
+    svg.append(line([1090, 110, 1300, 110], 'flue', true), text(1300, 104, 'BOILER (PID 0008)', 'glabel dim', 'end'), connector(app, 1310, 96, 120, 'BOILER ►', 'BOILER'));
     svg.append(line([800, 360, 940, 360], 'oil', true), text(800, 354, 'B-04001', 'glabel dim'));
     svg.append(line([800, 390, 940, 390], 'liq', true), text(800, 384, 'L-04001/2', 'glabel dim'));
     svg.append(line([1015, 450, 1015, 500], 'ash', true));
