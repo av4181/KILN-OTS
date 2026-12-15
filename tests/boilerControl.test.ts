@@ -155,3 +155,15 @@ describe('ID-fan bij SIS-trip', () => {
     expect(pic.out).toBeGreaterThan(ID_FAN_SIS_MIN); // kilndruk positief → regelaar trekt weer op
   });
 });
+
+describe('LICAS-08002 SP in IMAN', () => {
+  it('SP schrijfbaar met target AUTO terwijl FIC-07001 nog niet in CAS staat', () => {
+    const w = buildKilnWorld('cold'); setBoilerOff(w); const p = w.plant;
+    p.tick(1); p.pid('LICAS-08002').setMode('AUTO'); p.tick(1); p.tick(1);
+    expect(p.pid('LICAS-08002').actual).not.toBe('AUTO');
+    expect(p.pid('LICAS-08002').setSp(0).ok).toBe(true);
+    expect(p.pid('LICAS-08002').sp).toBe(0);
+    p.pid('LICAS-08002').setMode('MAN'); p.tick(1);
+    expect(p.pid('LICAS-08002').setSp(0).ok).toBe(false);
+  });
+});

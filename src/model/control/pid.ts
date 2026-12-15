@@ -113,7 +113,10 @@ export class Pid implements SimModule {
 
   // ---------- operatoracties ----------
   setSp(v: number): WriteResult {
-    if (this.actual !== 'AUTO') return { ok: false, reason: `SP can only be changed in AUTO (actual mode ${this.actual})` };
+    // DeltaV: met target AUTO blijft het SP schrijfbaar als de actuele mode IMAN (slave niet in CAS) of LO (tracking) is;
+    // het SP wordt dan bewaard en stootvrij gebruikt zodra de regelaar terug in AUTO komt.
+    const spOk = this.actual === 'AUTO' || (this.target === 'AUTO' && (this.actual === 'IMAN' || this.actual === 'LO'));
+    if (!spOk) return { ok: false, reason: `SP can only be changed in AUTO (actual mode ${this.actual})` };
     const nv = clamp(v, this.spMin, this.spMax);
     logChange(this.ctx, this, 'SP', this.sp.toFixed(1), nv.toFixed(1));
     this.sp = nv;
