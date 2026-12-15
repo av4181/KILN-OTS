@@ -138,6 +138,7 @@ export function buildBoilerUnit(plant: Plant, k: RotaryKilnPlant, ws: WaterSteam
     .limits.gate = () => b.out.gas.m > 2 && b.out.gas.tIn > 600;
   kit.ai('PIT-08010', 'Flue gas boiler outlet pressure (PT-08010)', U.BOILER, 'mbarg', -60, 10, [W('WARNING', 'HI_ALM', 0)], () => k.nIdf.mbarg * 0.3 + k.nScc.mbarg * 0.7, 1, 1);
   kit.ai('TI-08006M', 'Hottest superheater tube (OTS, unbalance)', U.BOILER, 'degC', 0, 700, [W('WARNING', 'HI_ALM', b.cfg.shMetalLimit ?? 450)], () => Math.max(0, ...secs().filter((x) => x.role === 'superheater').map((x) => x.tMetalMax)), 0, 10);
+  kit.ai('TI-08DRUM', 'Steam drum water temperature (OTS, saturation)', U.DRUM, 'degC', 0, 300, [], () => b.out.drum.t, 0, 1);
   kit.ai('TI-08DEW', 'Acid dew point margin boiler outlet (OTS)', U.BOILER, 'K', -100, 300, [W('WARNING', 'LO_ALM', 20)], () => b.out.gas.dewMargin, 0, 30)
     .limits.gate = () => b.out.gas.m > 2 && b.out.gas.tIn > 600;
   const xvIbd = kit.dc('XV-08004', 'Intermittent blowdown boiler bottom headers (FC)', U.BOILER, 'VALVE', VALVE_CFG, 0);
@@ -162,7 +163,7 @@ export function buildBoilerUnit(plant: Plant, k: RotaryKilnPlant, ws: WaterSteam
     startPermit: () => lt1.pv > BOILER_START_LEVEL && lt2.pv > BOILER_START_LEVEL,
     level: lv,
     units: {
-      drum: ['LICAS-08001', 'LT-08002', 'LICAS-08002', 'FIC-07001', 'FI-07001', 'LSH-08005', 'LSL-08006', 'LIAS-08012', 'LIAS-08013', 'PIAS-08001A', 'PT-08001B', 'PIAS-08001', 'PICAS-08001B', 'QIA-08001'],
+      drum: ['LICAS-08001', 'LT-08002', 'LICAS-08002', 'FIC-07001', 'FI-07001', 'LSH-08005', 'LSL-08006', 'LIAS-08012', 'LIAS-08013', 'PIAS-08001A', 'PT-08001B', 'PIAS-08001', 'PICAS-08001B', 'QIA-08001', 'TI-08DRUM'],
       boiler: ['FY-08001', 'PIAS-08007', 'TT-08012', 'TIC-08012', 'PIC-08008', 'FQI-08001', 'TIC-08013', 'XV-08001', 'XV-08002', 'TI-08001', 'TI-08002', 'TI-08003', 'TI-08004', 'TI-08005', 'TI-08006', 'TI-08007', 'TIAS-08011', 'PIT-08010', 'TI-08006M', 'TI-08DEW', 'XV-08004', 'XV-08005'],
       bdv: ['HC-08224', 'LT-08007', 'LICA-08007', 'TI-08009'],
     },

@@ -26,7 +26,7 @@ describe('geleide scenario\'s', () => {
       if (t === 20) { p.pid('PICA-07007').setMode('AUTO'); p.pid('TICA-07006').setMode('AUTO'); }
       if (t === 40) { p.dc('P-07005A').setSp(1); p.pid('FIC-07001').setMode('CAS'); p.pid('LICAS-08002').setMode('AUTO'); }
       if (t === 30) { p.pid('LICAS-07003').setSp(0); p.pid('PICA-07007').setSp(0.4); p.pid('TICA-07006').setSp(105); }
-      if (t === 60) { p.pid('LICAS-08002').setSp(0); p.pid('PICAS-08001B').setOut(100); }
+      if (t === 60) { p.pid('LICAS-08002').setSp(-50); p.pid('PICAS-08001B').setOut(100); }
     }, 14400);
     expect(blockedBefore).toBe(true);
     expect(e.results.map((r) => [r.id, r.doneAt !== null])).toEqual(e.def.actions.map((a) => [a.id, true]));

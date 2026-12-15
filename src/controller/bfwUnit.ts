@@ -58,7 +58,7 @@ export function buildBfwUnit(plant: Plant, ws: WaterSteamCycle): BfwUnit {
 
   // ── ontgasser ──
   const lt03 = kit.ai('LT-07003', 'Deaerator level (LT-07003)', U.DA, 'mm', -800, 800, [], () => da.out.levelMm, 0, 2);
-  const licas03 = kit.pid('LICAS-07003', 'Deaerator level → LCV-07002 (FO, from T-07001)', U.DA, 'mm', -800, 800, () => ok(lt03), [W('WARNING', 'HI_ALM', 200), W('WARNING', 'LO_ALM', -200), W('CRITICAL', 'LO_LO_ALM', BFW_LIMITS.daSLL)], { kp: 3, ti: 200, direct: false }, { sp: 0, out: 50, mode: 'AUTO' });
+  const licas03 = kit.pid('LICAS-07003', 'Deaerator level → LCV-07002 (FO, from T-07001)', U.DA, 'mm', -800, 800, () => ok(lt03), [W('WARNING', 'HI_ALM', 200), W('WARNING', 'LO_ALM', -200), W('CRITICAL', 'LO_LO_ALM', BFW_LIMITS.daSLL)], { kp: 12, ti: 400, direct: false }, { sp: 0, out: 50, mode: 'AUTO' });
   const lsl05 = kit.ai('LSL-07005', 'Deaerator level low switch (LS-07005)', U.DA, '-', 0, 1, [W('CRITICAL', 'HI_ALM', 0.5)], () => (da.out.levelMm < BFW_LIMITS.daSLL - 50 ? 1 : 0), 0, 0.1);
   kit.ai('LI-07004', 'Deaerator level (LI-07004, gauge)', U.DA, 'mm', -800, 800, [], () => da.out.levelMm, 0, 1);
   const pt07 = kit.ai('PT-07007', 'Deaerator pressure (PT-07007)', U.DA, 'barg', -1, 2, [], () => da.out.state.p - BARG, 2, 1);

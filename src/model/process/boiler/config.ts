@@ -117,6 +117,8 @@ export interface BlowdownCfg {
   pFlash: number;
   /** effectieve doorlaat IBD-klep volledig open [m²] */
   ibdArea: number;
+  /** statische hoogte trommel → IBD-aftap (onderste collector) [bar]; ook drukloos/koud kan de trommel zo afgelaten worden. Standaard 0,8 */
+  ibdHead?: number;
 }
 
 export interface CirculationCfg {

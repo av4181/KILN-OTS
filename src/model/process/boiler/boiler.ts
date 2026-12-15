@@ -286,7 +286,13 @@ export class WasteHeatBoiler {
     const s = sat(p);
     this.hEcoOut = W.h(p, Math.min(s.ts - 10, this.inputs.fwT ?? this.cfg.feedwater.t));
     for (const x of this.secs) x.tIn = x.tOut = s.ts;
-    if (gas) this.settle(gas);
+    if (gas) {
+      this.settle(gas);
+      this.circulation();
+      // dampvolume in de stijgpijpen meteen op zijn evenwicht (anders verschuift het niveau tijdens de eerste minuten)
+      this.drum.initDrum(p, 0, this.alphaTarget(0), 50 * this.cfg.feedwater.tds);
+      this.settle(gas);
+    }
   }
 
   /** stationaire toestand van rookgasweg, oververhitters en economisers bij de huidige trommeldruk (geen tijdstap) */
@@ -579,10 +585,14 @@ export class WasteHeatBoiler {
   private lastBd = { cbd: 0, ibd: 0, total: 0 };
   /** spuidebieten [kg/s]: CBD via de orifice naar de flash tank, IBD naar het (atmosferische) spuivat */
   private blowdownFlows(p: number): { cbd: number; ibd: number; total: number } {
-    if (!this.drum.state.saturated) return { cbd: 0, ibd: 0, total: 0 };
     const b = this.cfg.blowdown;
+    // IBD: aftap onderaan (statische hoogte) naar het atmosferische spuivat – werkt ook koud en drukloos (aflaten bij opstart/swell)
+    const dpIbd = Math.max(0, p - P_ATM) + (b.ibdHead ?? 0.8);
+    // onderkoeld (koude trommel): vloeistoforifice Cd·√(2ρΔp); verzadigd: flashend debiet (tabel)
+    const flux = this.drum.state.saturated ? cbdMassFlux(dpIbd) : 0.62 * Math.sqrt(2 * 990 * dpIbd * 1e5);
+    const ibd = b.ibdArea * Math.min(1, Math.max(0, this.inputs.ibdValve)) * flux;
+    if (!this.drum.state.saturated) return { cbd: 0, ibd, total: ibd };
     const cbd = cbdFlow(b.cbdOrifice, Math.min(1, Math.max(0, this.inputs.cbdValve)), p - b.pFlash);
-    const ibd = b.ibdArea * Math.min(1, Math.max(0, this.inputs.ibdValve)) * cbdMassFlux(p - P_ATM);
     return { cbd, ibd, total: cbd + ibd };
   }
 
@@ -638,6 +648,9 @@ export class WasteHeatBoiler {
    */
   private alphaTarget(dx: number): number {
     const s = sat(this.drum.state.p);
+    // dampvolumefractie met slip (Zivi 1964: S = (ρf/ρg)^(1/3)). Homogeen (S = 1) overschat de damp bij lage druk sterk
+    // (bij 1 bar is vg/vf ≈ 1600): zonder slip gaf het eerste koken bij een koude opstart een onrealistische swell van ~300 mm.
+    const S = Math.cbrt(s.vg / s.vf);
     let va = 0;
     let vt = 0;
     for (const r of this.riserSegs) {
@@ -646,7 +659,7 @@ export class WasteHeatBoiler {
         const f = j / 4;
         const x0 = r.xIn + (r.xOut - r.xIn) * f + dx * (r.heated ? f : 1);
         const x = Math.min(1, Math.max(0, x0));
-        a += (x * s.vg) / (x * s.vg + (1 - x) * s.vf) / 5;
+        a += (x * s.vg) / (x * s.vg + S * (1 - x) * s.vf) / 5;
       }
       va += a * r.v;
       vt += r.v;
@@ -676,7 +689,7 @@ export class WasteHeatBoiler {
     const ds0 = this.drum.state;
     const hIn = this.mFeed > 1e-6 ? this.hEcoOut : hFw;
     const bdf = this.blowdownFlows(p0);
-    const bd = ds0.saturated ? bdf.total : 0;
+    const bd = bdf.total; // IBD ook koud (aflaten); CBD is 0 zolang niet verzadigd
     this.lastBd = bdf;
     this.drum.stepDrum(dt, { Q: qEvap, mFeed: this.mFeed, hFeed: hIn, tdsFeed: this.cfg.feedwater.tds, mSteam: this.mSteam + fl.psvDrum, mBlowdown: bd });
     // 4: circulatie

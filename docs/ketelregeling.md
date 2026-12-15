@@ -108,3 +108,23 @@ heeft geen eigen branders, meer stoom kan alleen via meer warmte uit de kiln en 
 
 Scenario **K6** gebruikt dit: slingeren van de stadsverwarming (±25 %, 5 min), turbinetrip (vraag naar 10 % in 5 s),
 herstart (naar 100 % in 2 min) en een koude avond (125 %).
+
+## Koude opstart van de ketel (aanvulling)
+
+- **LICAS-07003** (ontgasserniveau) is strakker afgesteld: Kp 12, Ti 400 s (was 3 / 200). De regeling kan alleen
+  bijvullen via LCV-07002. Tijdens het opwarmen stijgt het niveau ook met LCV-07002 dicht, omdat de verwarmingsstoom
+  condenseert en het water uitzet (~+150 mm van 20 naar 115 °C). Dat zakt pas als er voedingswater afgenomen wordt.
+- **Trommel opstartniveau −50 mm** (K5). Van koud tot het eerste koken zet het water ~+80 mm uit. Bij het eerste koken
+  komt daar ~+80 mm swell bij. LICAS-08002 kan alleen bijvullen: aflaten gebeurt met de IBD XV-08004. Die werkt nu ook
+  koud en drukloos dankzij de statische hoogte (`ibdHead`, standaard 0,8 bar) met vloeistofdebiet (~5 t/h op B14).
+  Zonder ingrijpen spreekt bij ~2,5 barg de SIS aan op SHH +200 mm.
+- **Druk opbouwen:** zonder warmte (SCC en kiln koud) stijgt de druk niet, ook niet met PICAS-08001B in AUTO. Met de SCC
+  op de opwarmcurve kookt de trommel na ~5,5 h, en na ~8 h staat er ~5 barg. Goede praktijk: houd PICAS-08001B in MAN met
+  de afblaas licht open (stoom door de oververhitter als koeling) en verhoog daarna het SP stapsgewijs.
+- **Trendgroepen:** BFW, DA, DRUM en BOILER (Trends-venster). Nieuwe OTS-tag TI-08DRUM (trommelwatertemperatuur).
+
+## Dampvolume in de stijgpijpen
+
+De dampvolumefractie gebruikt nu slip volgens Zivi (S = (ρf/ρg)^⅓) in plaats van het homogene model. Bij 40 bar
+verandert er weinig (α ≈ 0,10, swell bij een drukval ~20 mm). Bij 1 bar overschatte het homogene model de damp sterk:
+het eerste koken gaf een swell van ~320 mm in 2 min. Met slip is dat ~75 mm. `initHot` zet α meteen op zijn evenwicht.

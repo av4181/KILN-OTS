@@ -107,7 +107,7 @@ describe('B14.10980: dynamica', () => {
       lMax = Math.max(lMax, b.out.drum.levelMm);
     }
     expect(b.out.drum.p).toBeLessThan(p0 - 0.2);
-    expect(lMax).toBeGreaterThan(l0 + 20); // zwelling door flashing in de stijgpijpen
+    expect(lMax).toBeGreaterThan(l0 + 15); // zwelling door flashing in de stijgpijpen (met slip, Zivi: kleiner dan homogeen)
   });
   it('vervuiling verhoogt de uitlaattemperatuur; roetblazen verlaagt ze weer', () => {
     const b = new WasteHeatBoiler(B14_10980);

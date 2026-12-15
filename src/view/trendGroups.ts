@@ -14,6 +14,7 @@ export interface TrendGroup { id: string; title: string; note: string; span: num
 const ai = (tag: string, label: string, lo: number, hi: number): Pen => ({ tag, kind: 'AI', label, lo, hi });
 const pv = (tag: string, label: string, lo: number, hi: number): Pen => ({ tag, kind: 'PV', label, lo, hi });
 const sp = (tag: string, label: string, lo: number, hi: number): Pen => ({ tag, kind: 'SP', label, lo, hi });
+const out = (tag: string, label: string): Pen => ({ tag, kind: 'OUT', label, lo: 0, hi: 100 });
 
 export const penPath = (p: Pen): string => (p.kind === 'AI' ? `${p.tag}/PV.CV` : `${p.tag}/${p.kind}`);
 
@@ -57,6 +58,26 @@ export const TREND_GROUPS: TrendGroup[] = [
     id: 'ANALYSIS', title: 'Gasanalyse kiln-uitlaat / SCC-uitlaat', span: 3600,
     note: 'QT-04010 (kiln-uitlaat, ruw gas) en QT-04030 (SCC-uitlaat): O2 droog, CO, NO, SO2 en HCl in mg/Nm³ droog bij werkelijke O2. Dode tijd monsterleiding 20 s.',
     pens: [ai('AI-04011', 'O2 kiln %d', 0, 25), ai('AI-04031', 'O2 SCC %d', 0, 25), ai('AI-04015', 'CO kiln mg', 0, 2000), ai('AI-04035', 'CO SCC mg', 0, 200), ai('AI-04036', 'NO SCC mg', 0, 1000), ai('AI-04038', 'SO2 SCC mg', 0, 3000), ai('AI-04039', 'HCl SCC mg', 0, 5000)],
+  },
+  {
+    id: 'BFW', title: 'Voedingswater T-07001 / P-07005', span: 3600,
+    note: 'Waterbuffer T-07001 (LICAS-07001 → demiwater LCV-07001, retourcondensaat), persdruk van de voedingswaterpompen PIAS-07012 (AL → reservepomp start) en het voedingswaterdebiet naar de ketel. Bij opstart: eerst T-07001 en de ontgasser op niveau, dan P-07005A.',
+    pens: [pv('LICAS-07001', 'Niveau T-07001 %', 0, 100), sp('LICAS-07001', 'SP', 0, 100), out('LICAS-07001', 'LCV-07001 %'), ai('FI-07CR', 'Condensaat t/h', 0, 25), ai('PIAS-07012', 'P pers barg', 0, 80), ai('FI-07001', 'Voedingswater t/h', 0, 25), ai('TI-07007', 'T voedingswater', 0, 200)],
+  },
+  {
+    id: 'DA', title: 'Ontgasser DA-07001', span: 3600,
+    note: 'Niveau (LICAS-07003 → LCV-07002 uit T-07001), druk (PICA-07007 → pegging PCV-07002) en temperatuur (TICA-07006 → TCV-07003). Bij het opwarmen stijgt het niveau ook zonder suppletie: de verwarmingsstoom condenseert en het water zet uit. Opgeloste O2 zakt pas boven ~100 °C.',
+    pens: [pv('LICAS-07003', 'Niveau mm', -800, 800), sp('LICAS-07003', 'SP niveau', -800, 800), out('LICAS-07003', 'LCV-07002 %'), pv('PICA-07007', 'P barg', -1, 2), pv('TICA-07006', 'T °C', 0, 150), sp('TICA-07006', 'SP T', 0, 150), ai('QI-07O2', 'O2 ppb', 0, 200)],
+  },
+  {
+    id: 'DRUM', title: 'Stoomtrommel G-08001', span: 1800,
+    note: 'Driepuntsregeling: LICAS-08002 (PV/SP/uitgang) → FIC-07001 (voedingswater) met het stoomdebiet FY-08001 als voorwaartskoppeling. LICAS-08001 is de tweede transmitter (SIS). Kijk naar shrink en swell bij drukwijzigingen: het niveau beweegt eerst de verkeerde kant op.',
+    pens: [pv('LICAS-08002', 'Niveau mm', -400, 400), sp('LICAS-08002', 'SP', -400, 400), ai('LICAS-08001', 'LT-08001 mm', -400, 400), out('LICAS-08002', 'LICAS uit %'), pv('FIC-07001', 'Voedingswater t/h', 0, 25), sp('FIC-07001', 'SP voedingsw.', 0, 25), ai('FY-08001', 'Stoom t/h', 0, 25), ai('PT-08001B', 'P trommel barg', 0, 60)],
+  },
+  {
+    id: 'BOILER', title: 'Ketel B-08001 opstart', span: 7200,
+    note: 'Op druk brengen: de trommeltemperatuur TI-08DRUM volgt de verzadiging; houd de opwarmsnelheid beperkt (dikwandige trommel). PICAS-08001B: uitgang 0–50 % = PCV-08001 (export), 50–100 % = afblaas PCV-08002. Zonder warmte uit de SCC (TI-08001) stijgt de druk niet, ook niet in AUTO.',
+    pens: [pv('PICAS-08001B', 'P trommel barg', 0, 60), sp('PICAS-08001B', 'SP', 0, 60), out('PICAS-08001B', 'PICAS uit %'), ai('TI-08DRUM', 'T trommel', 0, 300), ai('TI-08001', 'T gas inlaat', 0, 1400), ai('TIAS-08011', 'T gas uitlaat', 0, 600), ai('FY-08001', 'Stoom t/h', 0, 25), ai('PIC-08008', 'P net barg', 0, 60)],
   },
 ];
 
