@@ -31,9 +31,9 @@ In de Struga-wereld rekent ze om de 2 s (`WS_DT`). De ketelui­tlaat gaat naar `
 
 | Tag | Meting → stuurorgaan | Opmerking |
 |---|---|---|
-| LICAS-08002 | LT-08002 → FIC-07001 (CAS) → FCV-08001 (FO) | Driepuntsregeling: SP_FIC = FY-08001 + (uit − 50)/50 · 6 t/h. Onder 3,5 t/h éénpunts (uit · 12 t/h), hysterese tot 5,25 t/h, stootvrij. Afgestemd als integrerend proces (Kp 6, Ti 600 s). |
+| LICAS-08002 | LT-08002 → FIC-07001 (CAS) → FCV-08001 (FO) | Driepuntsregeling: SP_FIC = FY-08001 + (uit − 50)/50 · 10 t/h. Onder 3,5 t/h éénpunts (uit · 20 t/h), hysterese tot 5,25 t/h, stootvrij. Afgestemd als integrerend proces (Kp 4, Ti 600 s). De trim is ruim (±10 t/h) omdat FT-08001 ná PCV-08001 zit: afgeblazen stoom (PCV-08002) zit niet in de voorwaartskoppeling en moet door de niveaucorrectie gedekt worden. |
 | FY-08001 | FT-08001 + PIC-08008 + TIC-08013 | Gecorrigeerd stoomdebiet. Interpretatie: de P&ID stuurt het naar een "waste heat recovery system control valve"; hier is dat FCV-08001. |
-| PICAS-08001B | PT-08001B → PCV-08001 (FC, 0–80 %) + PCV-08002 (afblaas, 80–100 %) | SP 39,5 barg |
+| PICAS-08001B | PT-08001B → PCV-08001 (FC, 0–50 %) + PCV-08002 (afblaas, 50–100 %) | SP 39,5 barg, Kp 5, Ti 40 s. De afblaas is als 100 % MCR-dumpklep gedimensioneerd (OTS-aanname, ~18 t/h bij 40 barg) zodat een volledige afnameval zonder SIS-trip opgevangen wordt. |
 | TIC-08012 | TT-08012 → TCV-08012 (FO) | Voedingswaterinspuiting in de "temperature and pressure reducer"; SP 256 °C (verzadigde exportstoom) |
 | LICA-08007 | LT-08007 → TCV-08003 (FO) | Afvoer van het spuivat naar de put |
 | HC-08224 | — | CBD-handklep V-08224/25 (noot 8). De CBD is op B14 dus **niet** geleidbaarheidsgeregeld; QIA-08001 geeft alleen een alarm. |
@@ -57,6 +57,12 @@ na 10 s als de persdruk laag blijft (PIAS-07012 AL). Een pomp die de operator ze
 
 PD-0004 rev.01 noemt "PIAS 8007" als oorzaak. Rev.02 van PD-0008 is recenter en heeft PIAS-08001 (trommel);
 PIAS-08007 geeft daar alleen een alarm.
+
+**ID-fan bij een SIS-trip:** zolang de noodschoorsteen open staat (UC-04001 vergrendeld), valt de ID-fan terug naar
+25 % toerental (`ID_FAN_SIS_MIN`). PIC-02006 staat dan in volgmodus (LO) en neemt na de reset stootvrij over. Dat geeft
+nog ~4,5–5 kg/s door de ketel (~25 % van het maximum), genoeg om de ketel te spoelen en af te koelen. Zonder terugval trok
+de kilndrukregeling tot 100 % en ging er ~19 kg/s lucht van ~950 °C door de ketel. Gevolg voor de operator: de kilndruk
+wordt licht positief (+1 à +2 mbar) zolang de noodschoorsteen open staat.
 
 **Pompinterlocks:**
 - P-07005A/B stoppen bij ontgasserniveau SLL (LICAS-07003 / LSL-07005), trillingen HH en lagertemperatuur HH.
@@ -85,3 +91,20 @@ In `ws.inputs`:
 - `foulingSpeed`: snelheid van de vervuiling.
 
 Storingen op transmitters verlopen via de bestaande AI-fouten (bv. een LT-08001 die vastloopt), pompuitval via `tripNow()`.
+
+
+## Exportnet (stoomafname)
+
+De afnemers zelf (rendering plant, stoomturbine, stadsverwarming) worden niet gemodelleerd, wel hun gevolg. Het exportnet
+na PCV-08001 is een volume van 40 m³ met een eigen druk (PIC-08008):
+
+    dp/dt = (export − afname) / (V · ρ/p)
+    afname = nominaal · vraag · (p_net − p_atm)/(p_nom − p_atm)      (rendering 3,5 kg/s, voorverwarmer 0,55 kg/s, p_nom 39,5 bara)
+
+De vraag (`ws.inputs.renderingDemand`, 1 = nominaal) zet de instructeur of het scenario. Valt de vraag weg, dan loopt het net
+vol tot de trommeldruk en sluit de export vanzelf; PICAS-08001B opent dan de afblaas. Is de vraag groter dan wat de ketel kan
+maken, dan knijpt PICAS-08001B de export om de trommeldruk te houden en zakt het net (PIC-08008 LO). Dat is bewust: de ketel
+heeft geen eigen branders, meer stoom kan alleen via meer warmte uit de kiln en de SCC.
+
+Scenario **K6** gebruikt dit: slingeren van de stadsverwarming (±25 %, 5 min), turbinetrip (vraag naar 10 % in 5 s),
+herstart (naar 100 % in 2 min) en een koude avond (125 %).

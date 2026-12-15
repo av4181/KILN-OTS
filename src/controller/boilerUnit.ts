@@ -7,11 +7,13 @@
  * Regelingen (interpretatie van de signaallijnen):
  *   LICAS-08002 (LT-08002)  trommelniveau, driepuntsregeling: niveau (primair) → FIC-07001 (OTS-tag, FT-07001 PID 0007)
  *                           in CAS met SP = FY-08001 (stoomdebiet) + niveaucorrectie → FCV-08001 (FO). Onder 25 % last
- *                           éénpuntsregeling (SP = niveau-uitgang × 12 t/h), stootvrij omgeschakeld met hysterese.
+ *                           éénpuntsregeling (SP = niveau-uitgang × 20 t/h), stootvrij omgeschakeld met hysterese.
  *                           P&ID: LICAS-08002 + FY-08001 gaan naar "waste heat recovery system control valve" → hier FCV-08001.
- *                           Afstemming als integrerend proces (λ ≈ 400 s): ±50 % uitgang = ±6 t/h ≈ ±0,12 t/h per %.
+ *                           Afstemming als integrerend proces: ±50 % uitgang = ±10 t/h (0,2 t/h per %, in beide strategieën gelijk).
+ *                           FT-08001 zit ná PCV-08001: afblazen via PCV-08002 ziet de voorwaartskoppeling niet, de
+ *                           niveaucorrectie (±10 t/h) moet dat opvangen.
  *   FY-08001                stoomdebiet FT-08001 gecorrigeerd met PIC-08008 (druk) en TIC-08013 (temperatuur), t/h
- *   PICAS-08001B (PT-08001B) trommeldruk → split range PCV-08001 (FC, export, 0–80 %) en PCV-08002 (afblaas, 80–100 %)
+ *   PICAS-08001B (PT-08001B) trommeldruk → split range PCV-08001 (FC, export, 0–50 %) en PCV-08002 (afblaas, 50–100 %)
  *   TIC-08012               temperatuur na de "temperature and pressure reducer" → TCV-08012 (FO, BFW-inspuiting)
  *   LICA-08007              niveau spuivat T-08001 → TCV-08003 (FO) op de afvoer naar de put (P-08001)
  *   HC-08224                CBD-handklep V-08224/V-08225 (P&ID noot 8: "manual controlled valve"; OTS: veldbediening)
@@ -38,9 +40,9 @@ const BARG = 1.01325;
 /** last waaronder de driepuntsregeling naar éénpunts schakelt [t/h] (met hysterese tot 1,5×) */
 export const ONE_ELEMENT_BELOW = 3.5;
 /** schaal van de niveaucorrectie in driepuntsbedrijf [t/h bij ±50 % uitgang] */
-const LEVEL_TRIM = 6;
+const LEVEL_TRIM = 10;
 /** éénpuntsbedrijf: voedingsdebiet bij 100 % niveau-uitgang [t/h] */
-const ONE_ELEMENT_MAX = 12;
+const ONE_ELEMENT_MAX = 20;
 /** SIS-grenzen */
 export const BOILER_SIS = { pSHH: 43.5, lSLL: -250, lSHH: 200, delay: { level: 3, pressure: 1 } };
 /** DCS-startvoorwaarde branders: trommelniveau boven AL */
@@ -99,7 +101,7 @@ export function buildBoilerUnit(plant: Plant, k: RotaryKilnPlant, ws: WaterSteam
   // driepuntsregeling
   const fy = kit.ai('FY-08001', 'Export steam mass flow (FT-08001, P/T compensated)', U.BOILER, 't/h', 0, 25, [], () => 3.6 * b.out.steam.main, 2, 2);
   const fi = kit.ai('FI-07001', 'Boiler feedwater flow (FT-07001, PID 0007)', U.DRUM, 't/h', 0, 25, [], () => 3.6 * b.out.feedwater.m, 2, 1);
-  const licas = kit.pid('LICAS-08002', 'Steam drum level control (LT-08002) → FIC-07001', U.DRUM, 'mm', -400, 400, () => ok(lt2), lvlSpecs, { kp: 6, ti: 600, direct: false }, { sp: 0, out: 50, mode: 'AUTO' });
+  const licas = kit.pid('LICAS-08002', 'Steam drum level control (LT-08002) → FIC-07001', U.DRUM, 'mm', -400, 400, () => ok(lt2), lvlSpecs, { kp: 4, ti: 600, direct: false }, { sp: 0, out: 50, mode: 'AUTO' });
   const fic = kit.pid('FIC-07001', 'Boiler feedwater flow (FT-07001) → FCV-08001 (OTS tag)', U.DRUM, 't/h', 0, 25, () => ok(fi), [], { kp: 0.4, ti: 8, direct: false }, { sp: 0, out: 30, mode: 'CAS' });
   let three = false;
   const casSp = (): number => (three ? fy.pv + ((licas.out - 50) / 50) * LEVEL_TRIM : (licas.out / 100) * ONE_ELEMENT_MAX);
@@ -108,15 +110,15 @@ export function buildBoilerUnit(plant: Plant, k: RotaryKilnPlant, ws: WaterSteam
   const invSp = (sp: number): number => Math.min(100, Math.max(0, three ? 50 + ((sp - fy.pv) / LEVEL_TRIM) * 50 : (100 * sp) / ONE_ELEMENT_MAX));
   licas.track = () => (fic.actual === 'CAS' ? null : invSp(fic.sp));
   // ── stoomzijde ──
-  const picas = kit.pid('PICAS-08001B', 'Steam drum pressure (PT-08001B) → PCV-08001 / PCV-08002 (split range)', U.DRUM, 'barg', 0, 60, () => ok(ptB), [W('WARNING', 'HI_ALM', 41.5), W('CRITICAL', 'HI_HI_ALM', BOILER_SIS.pSHH)], { kp: 3, ti: 60, direct: true }, { sp: 39.5, out: 0, mode: 'AUTO' });
-  const SPLIT = 80;
+  const picas = kit.pid('PICAS-08001B', 'Steam drum pressure (PT-08001B) → PCV-08001 / PCV-08002 (split range)', U.DRUM, 'barg', 0, 60, () => ok(ptB), [W('WARNING', 'HI_ALM', 41.5), W('CRITICAL', 'HI_HI_ALM', BOILER_SIS.pSHH)], { kp: 5, ti: 40, direct: true }, { sp: 39.5, out: 0, mode: 'AUTO' });
+  const SPLIT = 50;
   const pcv01 = (): number => Math.min(1, picas.out / SPLIT);
   const pcv02 = (): number => Math.max(0, (picas.out - SPLIT) / (100 - SPLIT));
   kit.ai('PIAS-08007', 'Pressure temperature & pressure reducer (PT-08007)', U.BOILER, 'barg', 0, 60, [W('WARNING', 'HI_ALM', 42)], () => b.out.steam.p - BARG, 1, 0.5);
   const tt12 = kit.ai('TT-08012', 'Steam temperature after reducer (TT-08012)', U.BOILER, 'degC', 0, 400, [], () => b.out.steam.t, 1, 5);
   const tic12 = kit.pid('TIC-08012', 'Export steam temperature → TCV-08012 (BFW injection, FO)', U.BOILER, 'degC', 0, 400, () => ok(tt12), [], { kp: 2, ti: 60, direct: true }, { sp: 256, out: 0, mode: 'AUTO' });
   tic12.track = () => (ws.pumpRunning && b.out.steam.m > 0.2 ? null : 0);
-  kit.ai('PIC-08008', 'Export steam pressure (PT-08008, to FY-08001)', U.BOILER, 'barg', 0, 60, [W('WARNING', 'HI_ALM', 42), W('WARNING', 'LO_ALM', 35)], () => (ws.flows.export > 0.05 ? b.inputs.pNetwork ?? b.cfg.steam.pNetwork : 1.013) - BARG, 1, 2)
+  kit.ai('PIC-08008', 'Export steam pressure (PT-08008, to FY-08001)', U.BOILER, 'barg', 0, 60, [W('WARNING', 'HI_ALM', 42), W('WARNING', 'LO_ALM', 35)], () => ws.pHeader - BARG, 1, 2)
     .limits.gate = () => ws.flows.export > 0.5;
   kit.ai('FQI-08001', 'Export steam flow (FT-08001)', U.BOILER, 't/h', 0, 25, [], () => 3.6 * ws.flows.export, 2, 2);
   kit.ai('TIC-08013', 'Export steam temperature (TT-08013, to FY-08001)', U.BOILER, 'degC', 0, 400, [], () => (ws.flows.export > 0.05 ? b.out.steam.t - 1 : Math.max(20, b.out.steam.t - 30)), 1, 10);

@@ -33,6 +33,23 @@ describe('geleide scenario\'s', () => {
     expect(e.penaltyHits.size).toBe(0);
   }, 120000);
 
+  it('K6 wisselende stoomafname: ideale operator haalt alle acties zonder SIS of straf', () => {
+    const e = run('K6-STEAMDEMAND', (e, t) => {
+      if (t === 1290) e.t.feedAuto.perHour = 10;
+      if (t === 2250) e.t.feedAuto.perHour = 20;
+      if (t === 2900) e.t.feedAuto.perHour = 24;
+    }, 3600);
+    expect(e.results.map((r) => [r.id, r.doneAt !== null])).toEqual(e.def.actions.map((a) => [a.id, true]));
+    expect([...e.penaltyHits]).toEqual([]);
+  }, 180000);
+
+  it('K6 zonder ingrijpen: afblaas vangt de turbinetrip op, maar de operatorpunten blijven uit', () => {
+    const e = run('K6-STEAMDEMAND', () => {}, 1800);
+    expect(e.results.find((r) => r.id === 'vent')?.doneAt).not.toBeNull();
+    expect(e.results.find((r) => r.id === 'reduce')?.doneAt).toBeNull();
+    expect(e.t.boiler.trip()).toBeNull();
+  }, 180000);
+
   it('K2 voeding in dienst: alle stappen afgevinkt', () => {
     const e = run('K2-FEED', (e, t) => {
       const p = e.t.plant;

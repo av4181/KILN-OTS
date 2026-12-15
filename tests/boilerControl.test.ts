@@ -3,7 +3,7 @@
  * (bfwUnit.ts, boilerUnit.ts), SIS-trips naar de noodschoorsteen en de DCS-startvoorwaarde van de branders.
  */
 import { describe, expect, it } from 'vitest';
-import { buildKilnWorld, setBoilerOff } from '../src/controller/kilnWorld';
+import { buildKilnWorld, setBoilerOff, ID_FAN_SIS_MIN } from '../src/controller/kilnWorld';
 import { WaterSteamCycle, B14_WATER_STEAM } from '../src/model/process/boiler/waterSteam';
 import { BlowdownVessel } from '../src/model/process/boiler/blowdown';
 import { Deaerator } from '../src/model/process/boiler/deaerator';
@@ -135,5 +135,23 @@ describe('Struga koud: ketel buiten bedrijf blokkeert de branderstart (DCS) tot 
     expect(w.boiler.trip()).toBeNull();
     // geen automatische start van de reservepomp bij een normale start
     expect(p.dc('P-07005B').sp).toBe(0);
+  });
+});
+
+describe('ID-fan bij SIS-trip', () => {
+  it('valt terug naar het minimale toerental en neemt na reset stootvrij over', () => {
+    const w = buildKilnWorld('hot'); const pic = w.plant.pid('PIC-02006');
+    for (let t = 0; t < 30; t++) w.plant.tick(1);
+    w.sccu.release.test = true;
+    for (let t = 0; t < 120; t++) w.plant.tick(1);
+    expect(w.sccu.release.latched).toBe(true);
+    expect(pic.out).toBeCloseTo(ID_FAN_SIS_MIN, 5);
+    expect(w.k.fIdf.speed).toBeLessThan(0.3);
+    expect(w.ws.boiler.out.gas.m).toBeLessThan(7); // was ~19 kg/s zonder terugval
+    w.sccu.release.test = false; w.sccu.release.latched = false; w.sccu.release.cause = null;
+    w.plant.tick(1);
+    expect(Math.abs(pic.out - ID_FAN_SIS_MIN)).toBeLessThan(5); // stootvrij
+    for (let t = 0; t < 60; t++) w.plant.tick(1);
+    expect(pic.out).toBeGreaterThan(ID_FAN_SIS_MIN); // kilndruk positief → regelaar trekt weer op
   });
 });

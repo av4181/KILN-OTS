@@ -5,6 +5,7 @@
  *   K3 – Brand in de voedingschute: alarm, voeding stoppen, stoom, herstel.
  *   K4 – Uitval hydraulische pomp P-01001-A (zonder gids).
  *   K5 – Ketel in bedrijf nemen (voedingswater, ontgasser, trommel vullen) vóór de kiln en de SCC starten.
+ *   K6 – Sterk wisselende stoomafname (stadsverwarming, turbinetrip, koude avond) – gevolgen voor ketel en kiln.
  * K1–K3 hebben een opstartgids zoals TO-101: links per stap wat, waarom, let op en welke waarden te bewaken; rechts de volgorde,
  * het opstartblad en de kernwaarden.
  */
@@ -350,4 +351,67 @@ const K5_GUIDE = guide(K5, {
     doit: 'Zet de simulatie op 20×. Zodra TT-07006 > 100 °C en PT-07007 rond 0,4 barg staat, is de ketel klaar voor de opstart van de kiln (K1).' },
 });
 
-export const SCENARIOS: ScenarioDef[] = [K5_GUIDE, K1_GUIDE, K2_GUIDE, K3_GUIDE, K4];
+// ═══════════════════════════════════════════════════════════════════════════════════════════════ K6 stoomafname
+/*
+ * De afnemer zelf (turbine, stadsverwarming) is niet gemodelleerd: de instructeur stuurt de stoomvraag van de rendering
+ * plant (ws.inputs.renderingDemand). Het gevolg wel: exportnet (PIC-08008), trommeldruk (PICAS-08001B → PCV-08001 /
+ * afblaas PCV-08002), shrink/swell op het trommelniveau, inspuiting (TIC-08012) en – bij een te trage reactie – de SIS.
+ */
+const K6_DEMAND = (t: World, v: number): void => { t.ws.inputs.renderingDemand = v; };
+const lerp = (a: number, b: number, f: number): number => a + (b - a) * f;
+const K6: ScenarioDef = {
+  id: 'K6-STEAMDEMAND',
+  title: 'K6 · Sterk wisselende stoomafname (stadsverwarming, turbinetrip)',
+  level: 'gevorderd',
+  initial: 'hot',
+  briefing:
+    'Normaal bedrijf: voeding in automaat, ketel op druk, stoom naar de rendering plant en de voorverwarmer. De afnemer ' +
+    'stroomafwaarts (stoomturbine en stadsverwarming) meldt een onrustige avond. Houd de ketel en de kiln stabiel en ' +
+    'beperk het afblazen van stoom.',
+  instructorNote:
+    'Fase 1 (2–17 min): de stadsverwarming slingert ±25 % met een periode van 5 min – driepuntsregeling en drukregeling moeten in AUTO ' +
+    'blijven. Fase 2 (20 min): turbinetrip, de vraag valt in 5 s naar 10 %: het exportnet loopt vol, PICAS-08001B opent de afblaas ' +
+    'PCV-08002 (split range > 50 %), shrink op het niveau. Verwacht: niets in MAN zetten, afvaldoorzet terugnemen (≤ 12 cycli/h) om het ' +
+    'afblazen te beperken. Fase 3 (35 min): turbine terug, vraag naar 100 % in 2 min: doorzet terug naar 20/h, afblaas moet weer dicht. ' +
+    'Fase 4 (45 min): koude avond, vraag 125 %: de ketel kan dat niet leveren, het net zakt (PIC-08008 LO) – PICAS-08001B knijpt de export ' +
+    'om de trommeldruk te houden. Verwacht: doorzet verhogen (≥ 24/h) en de afnemer laten afschakelen in plaats van de trommeldruk te laten zakken. ' +
+    'Simulatie op 5×.',
+  timeline: [
+    { at: 120, ramp: 900, label: 'Stadsverwarming slingert ±25 % (periode 5 min)', apply: (t, f) => K6_DEMAND(t, f >= 1 ? 1 : 1 + 0.25 * Math.sin(2 * Math.PI * 3 * f)) },
+    { at: 1200, ramp: 5, label: 'Turbinetrip stroomafwaarts: stoomvraag valt naar 10 %', apply: (t, f) => K6_DEMAND(t, lerp(1, 0.1, f)) },
+    { at: 2100, ramp: 120, label: 'Turbine terug in dienst: vraag naar 100 %', apply: (t, f) => K6_DEMAND(t, lerp(0.1, 1, f)) },
+    { at: 2700, ramp: 300, label: 'Koude avond: stadsverwarming vraagt 125 %', apply: (t, f) => K6_DEMAND(t, lerp(1, 1.25, f)) },
+    { at: 3300, ramp: 120, label: 'Vraag terug naar 100 %', apply: (t, f) => K6_DEMAND(t, lerp(1.25, 1, f)) },
+  ],
+  actions: [
+    { id: 'auto', text: 'Laat LICAS-08002, FIC-07001 en PICAS-08001B in hun normale mode tijdens het slingeren', hint: 'Niet ingrijpen met MAN.', from: 900, until: 1100, points: 15,
+      check: (t) => t.plant.pid('LICAS-08002').target === 'AUTO' && t.plant.pid('FIC-07001').target === 'CAS' && t.plant.pid('PICAS-08001B').target === 'AUTO',
+      why: 'De driepuntsregeling volgt de stoomvraag met de voorwaartskoppeling; de drukregelaar vangt de rest. Met de hand ingrijpen tegen een slingering maakt ze meestal erger.' },
+    { id: 'vent', text: 'Na de turbinetrip: afblaas PCV-08002 opent vanzelf (PICAS-08001B > 50 %)', hint: 'BOILER-display, stoomexport.', from: 1200, until: 1500, points: 10,
+      check: (t) => t.ws.inputs.pcv08002 > 0.3,
+      why: 'De warmte van de kiln en de SCC valt niet weg: wat het net niet afneemt, moet via de afblaas weg, anders stijgt de trommeldruk tot de SIS (PIAS-08001 SHH) de noodschoorsteen opent.' },
+    { id: 'reduce', text: 'Neem de afvaldoorzet terug (≤ 12 cycli/h) om het afblazen te beperken', hint: 'FEED-display, voedingsautomaat.', from: 1200, until: 1600, points: 20,
+      check: (t) => !t.feedAuto.on || t.feedAuto.perHour <= 12,
+      why: 'Afblazen is verloren stoom en demiwater (en lawaai). Minder afval = minder warmte, al reageert de kiln traag (minuten).' },
+    { id: 'restore', text: 'Turbine terug: doorzet weer naar normaal (≥ 18 cycli/h, automaat aan)', hint: 'Vraag weer 100 %.', from: 2100, until: 2700, points: 15,
+      check: (t) => t.feedAuto.on && t.feedAuto.perHour >= 18,
+      why: 'Zonder meer afval levert de ketel niet genoeg en zakt het exportnet.' },
+    { id: 'ventclosed', text: 'Afblaas weer dicht (PCV-08002 < 5 %)', hint: 'PICAS-08001B onder 50 %.', from: 2100, until: 2900, points: 10,
+      check: (t) => t.ws.inputs.pcv08002 < 0.05,
+      why: 'Bij normale vraag hoort de afblaas dicht te zijn; blijft hij open, dan staat de drukregelaar verkeerd of in MAN.' },
+    { id: 'more', text: 'Koude avond: verhoog de doorzet (≥ 24 cycli/h)', hint: 'PIC-08008 LO: het net zakt.', from: 2700, until: 3300, points: 20,
+      check: (t) => t.feedAuto.on && t.feedAuto.perHour >= 24,
+      why: 'De ketel heeft geen eigen branders: meer stoom kan alleen via meer warmte uit de kiln en de SCC. PICAS-08001B houdt de trommeldruk door de export te knijpen; de afnemer krijgt minder.' },
+  ],
+  penalties: [
+    { id: 'sis', text: 'Ketelbeveiliging (SIS) aangesproken', points: 40, check: (t) => t.boiler.trip() !== null },
+    { id: 'psv', text: 'Veiligheidsklep trommel of oververhitter open', points: 20, check: (t) => t.ws.boiler.out.steam.psv + t.ws.boiler.out.steam.psvDrum > 0.01 },
+    { id: 'lvlman', text: 'Trommelniveauregeling LICAS-08002 niet in AUTO', points: 15, check: (t) => t.plant.pid('LICAS-08002').target !== 'AUTO' },
+    { id: 'lvl', text: 'Trommelniveau buiten ±150 mm', points: 10, check: (t) => Math.abs(t.boiler.level()) > 150 },
+    { id: 'drum', text: 'Trommeldruk onder 37 barg (export niet geknepen)', points: 10, check: (t) => t.plant.pid('PICAS-08001B').pv < 37 },
+  ],
+  maxTime: 3600,
+  speedHint: 5,
+};
+
+export const SCENARIOS: ScenarioDef[] = [K5_GUIDE, K1_GUIDE, K2_GUIDE, K3_GUIDE, K4, K6];

@@ -105,7 +105,8 @@ export const B14_10980: BoilerCfg = {
     ],
     interval: 5,
   },
-  steam: { pNetwork: 39.5, mainValveArea: 0.0036, ventArea: 1.3e-4, shDp: 0.6, mNominal: 4.2, psvSet: 45.5, psvArea: 6e-4, shOrder: ['SH1'], attemperatorAfter: 'SH1', sprayMax: 0.15 },
+  // opstart-/dumpafblaas PCV-08002 voor ±100 % MCR (OTS-aanname): de warmte van de kiln valt niet snel weg
+  steam: { pNetwork: 39.5, mainValveArea: 0.0036, ventArea: 4.5e-4, shDp: 0.6, mNominal: 4.2, psvSet: 45.5, psvArea: 6e-4, shOrder: ['SH1'], attemperatorAfter: 'SH1', sprayMax: 0.15 },
   // voedingswater uit de ontgasser bij 1,4 bara (109 °C; document: > 105 °C)
   feedwater: { t: 109, pShutoff: 60, pumpK: 0.28, valveArea: 1.4e-4, ecoOrder: [], tds: 0.5 },
   // CBD-orifice 5 mm: ≈ 1 % spui bij 25 % lift (blowdown.cbdLift); IBD DN15

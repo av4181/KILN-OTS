@@ -56,6 +56,9 @@ import { WaterSteamCycle, B14_WATER_STEAM } from '../model/process/boiler/waterS
 import { mwMix } from '../model/process/thermo/thermo';
 import type { GasInlet } from '../model/process/boiler/boiler';
 
+/** ID-fan-toerental (%) tijdens een SIS-trip / open noodschoorsteen */
+export const ID_FAN_SIS_MIN = 25;
+
 /** λ voor de afvalvoeding en de kiln-lansen in de luchtvraag FY-02001 (feed-forward) */
 export const LAMBDA_WASTE = 1.3;
 export const AIR_EXTRA_MAX = 18000; // Nm³/h extra primaire lucht bij TICS 0 %
@@ -429,6 +432,13 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   };
   const airDemand = (): number => Math.max(AIR_MIN, wasteAir() + Math.max(extraAir(), (aic.out / 100) * AIR_EXTRA_MAX));
   pic06.outLo = 10;
+  /*
+   * SIS-trip (noodschoorsteen XV-04001 open, UC-04001): de ID-fan valt terug naar een minimaal luchtdebiet. Zonder
+   * terugval trekt de kiltrekregeling bij open noodschoorsteen tot 100 % en zuigt ze ~19 kg/s lucht van ~950 °C door de
+   * ketel. 25 % toerental ≈ 25 % van het maximale gasdebiet door de ketel (gangbare minimale spoellucht). PIC-02006 volgt
+   * (mode LO) en neemt na het resetten van de noodschoorsteen stootvrij over. De kilndruk wordt dan licht positief.
+   */
+  pic06.track = () => (sccu.release.latched ? ID_FAN_SIS_MIN : null);
   /** TCV-02001 stand (FO): 0–30 % FICAS → 0–100 % open; daarboven volledig open */
   const tcvCmd = (): number => (mPaf.sp === 1 ? Math.min(100, (100 * ficas.out) / FIC_SPLIT) : 100);
   plant.historian.register({ path: 'TCV-02001/POS', module: 'TCV-02001', label: 'POS', eu: '%', lo: 0, hi: 100, get: () => 100 * k.tv2304.pos });
@@ -828,7 +838,7 @@ export function setBoilerReady(w: KilnWorld, hot: boolean): void {
   for (const t of ['P-07005A', 'P-07001A']) force(w, t, 1);
   for (const t of ['P-07005B', 'P-07001B', 'XV-08004', 'XV-08005']) force(w, t, 0);
   for (const t of ['XV-08001', 'XV-08002']) force(w, t, hot ? 1 : 0);
-  for (const [tag, mode, out] of [['LICAS-08002', 'AUTO', hot ? 50 : 0], ['FIC-07001', 'CAS', hot ? 50 : 0], ['PICAS-08001B', 'AUTO', hot ? 45 : 0], ['TIC-08012', 'AUTO', hot ? 35 : 0],
+  for (const [tag, mode, out] of [['LICAS-08002', 'AUTO', hot ? 50 : 0], ['FIC-07001', 'CAS', hot ? 50 : 0], ['PICAS-08001B', 'AUTO', hot ? 20 : 0], ['TIC-08012', 'AUTO', hot ? 35 : 0],
     ['LICA-08007', 'AUTO', 20], ['LICAS-07001', 'AUTO', 20], ['LICAS-07003', 'AUTO', 50], ['PICA-07007', 'AUTO', hot ? 40 : 100], ['TICA-07006', 'AUTO', hot ? 0 : 100]] as const) {
     const c = plant.pid(tag);
     c.setMode(mode);

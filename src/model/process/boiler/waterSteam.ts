@@ -43,8 +43,12 @@ export interface WaterSteamCfg {
   blowdownVessel: BlowdownVesselCfg;
   /** LP-stoomnet voor de ontgasser: druk [bar abs] en temperatuur [°C] */
   lpSteam: { p: number; t: number };
-  /** aandeel van de afsluiterdoorlaat dat elke afnemer bij vraag 1 gebruikt */
-  consumers: { rendering: number; preheater: number };
+  /**
+   * stoomnet naar de afnemers (exportleiding na PCV-08001): stoomvolume [m³] en nominale druk [bar abs]; elke afnemer neemt
+   * bij vraag 1 en nominale druk zijn nominaal debiet [kg/s], evenredig met de netdruk (zelfregelend). Is de vraag kleiner dan
+   * de productie, dan loopt de netdruk op tot de trommeldruk en sluit de export vanzelf → de trommeldruk stijgt.
+   */
+  consumers: { rendering: number; preheater: number; volume: number; pNominal: number };
   /** condensaatretour van de rendering plant: fractie, temperatuur [°C], vertraging [s] */
   condensate: { fraction: number; t: number; tau: number };
   /** minimale watermassa in de ontgasser voor aanzuiging van de voedingswaterpompen [kg] */
@@ -100,6 +104,8 @@ export class WaterSteamCycle {
   };
   /** export en afgeleide debieten van de laatste stap [kg/s] */
   readonly flows = { rendering: 0, preheater: 0, condensate: 0, demin: 0, spray: 0, bfw: 0, transfer: 0, export: 0 };
+  /** druk in het exportnet (na PCV-08001) [bar abs] */
+  pHeader = 1.01325;
   private readonly area: number;
   private condLag = 0;
 
@@ -150,6 +156,7 @@ export class WaterSteamCycle {
     this.boiler.initCold(levelMm);
     this.da.initCold(t);
     this.setBuffer(0.7, t);
+    this.pHeader = P_ATM;
     this.condLag = 0;
   }
 
@@ -158,7 +165,8 @@ export class WaterSteamCycle {
     this.da.initHot();
     this.setBuffer(0.6, 60);
     const fwT = this.da.out.bfwT;
-    this.boiler.initHot(gas, { fwValve: 0.5, steamValve: 0.6, ventValve: 0, cbdValve: this.inputs.cbd, ibdValve: 0, fwT, fwPump: true });
+    this.pHeader = this.cfg.consumers.pNominal;
+    this.boiler.initHot(gas, { fwValve: 0.5, steamValve: 0.6, ventValve: 0, cbdValve: this.inputs.cbd, ibdValve: 0, fwT, fwPump: true, pNetwork: this.pHeader });
     this.condLag = this.cfg.condensate.fraction * this.boiler.out.steam.main;
   }
 
@@ -169,9 +177,9 @@ export class WaterSteamCycle {
     const da = this.da;
     const clamp = (x: number): number => Math.min(1, Math.max(0, x));
     // ── stoomzijde: afnemers ──
-    const dem = (i.xv08001 ? c.consumers.rendering * Math.max(0, i.renderingDemand) : 0) + (i.xv08002 ? c.consumers.preheater * Math.max(0, i.preheaterDemand) : 0);
     const pumpOk = this.pumpRunning && da.vessel.M > c.npshMass;
-    b.inputs.steamValve = Math.min(1, clamp(i.pcv08001) * dem);
+    b.inputs.steamValve = clamp(i.pcv08001);
+    b.inputs.pNetwork = this.pHeader;
     b.inputs.ventValve = clamp(i.pcv08002);
     b.inputs.fwValve = clamp(i.fcv08001);
     b.inputs.fwPump = pumpOk;
@@ -182,10 +190,8 @@ export class WaterSteamCycle {
     b.inputs.foulingSpeed = i.foulingSpeed;
     const o = b.step(dt, gas);
     const main = o.steam.main;
-    const share = dem > 1e-9 ? (i.xv08001 ? c.consumers.rendering * Math.max(0, i.renderingDemand) : 0) / dem : 0;
     this.flows.export = main;
-    this.flows.rendering = main * share;
-    this.flows.preheater = main * (1 - share);
+    this.stepHeader(dt, main);
     this.flows.spray = b.sprayNow;
     const bfwDemand = o.feedwater.m + b.sprayNow;
     // ── buffertank → ontgasser ──
@@ -225,6 +231,26 @@ export class WaterSteamCycle {
     const inflow = [o.blowdown.cbd, o.blowdown.ibd, { m: pre, h: sat(5).hf }];
     this.bdv.step(dt, inflow, clamp(i.coil), clamp(i.tcv08003));
   }
+
+  /** exportnet: dp/dt = (export − afname) / (V · dρ/dp), met dρ/dp ≈ ρ/p (verzadigde stoom); in deelstappen voor stabiliteit */
+  private stepHeader(dt: number, main: number): void {
+    const c = this.cfg.consumers;
+    const i = this.inputs;
+    const n = 8;
+    const h = dt / n;
+    let mR = 0, mP = 0;
+    for (let k = 0; k < n; k++) {
+      const p = this.pHeader;
+      const f = Math.max(0, p - P_ATM) / (c.pNominal - P_ATM);
+      mR = i.xv08001 ? c.rendering * Math.max(0, i.renderingDemand) * f : 0;
+      mP = i.xv08002 ? c.preheater * Math.max(0, i.preheaterDemand) * f : 0;
+      const C = c.volume * (1 / sat(Math.max(1.2, p)).vg) / Math.max(1.2, p);
+      const pMax = Math.max(P_ATM, this.boiler.out.steam.p);
+      this.pHeader = Math.min(pMax, Math.max(P_ATM, p + ((main - mR - mP) * h) / C));
+    }
+    this.flows.rendering = mR;
+    this.flows.preheater = mP;
+  }
 }
 
 /** samenstelling van een rookgasstroom (kmol/s per species) → ketelingang */
@@ -248,7 +274,7 @@ export const B14_WATER_STEAM: WaterSteamCfg = {
   buffer: { diameter: 3.0, height: 4.0, deminMax: 6, deminT: 15 },
   blowdownVessel: { diameter: 1.0, height: 2.5, weir: 2.2, coolingMax: 0, coolingT: 20, dischargeLimit: 60, drainMax: 1.5, coilUA: 3 },
   lpSteam: { p: 5, t: 160 },
-  consumers: { rendering: 1.2, preheater: 0.2 },
+  consumers: { rendering: 3.5, preheater: 0.55, volume: 40, pNominal: 39.5 },
   condensate: { fraction: 0.7, t: 90, tau: 600 },
   npshMass: 1500,
 };

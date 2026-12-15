@@ -513,9 +513,11 @@ export class WasteHeatBoiler {
       x.hIn = h;
       x.tIn = W.tPH(pk, h).t;
       if (m > 1e-3) {
-        h += x.qFluid / m;
+        // begrensd tot het geldigheidsgebied van IF97 (bij zeer kleine doorstroming en snelle transiënten)
+        const pk2 = Math.max(P_ATM, pk - shDp / order.length);
+        h = Math.min(W.h(pk2, 780), Math.max(sat(pk2).hf + 1, h + x.qFluid / m));
         x.hOut = h;
-        x.tOut = W.tPH(Math.max(P_ATM, pk - shDp / order.length), h).t;
+        x.tOut = W.tPH(pk2, h).t;
         const dh = x.hOut - x.hIn;
         const dT = x.tOut - x.tIn;
         x.cpEff = dh > 1 && dT > 0.5 ? dh / dT : W.cp(Math.max(P_ATM, pk), W.ts(Math.min(pk, 200)) + 3);
