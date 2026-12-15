@@ -269,3 +269,14 @@ describe('fysica: aandrijving, branderstop, analysers, RAM, bodemas', () => {
     expect(w.k.emis.ash.comp.SiO2).toBeGreaterThan(5);
   });
 });
+
+describe('EM-02001 koude start', () => {
+  it('START vanuit koud: motoren, daarna SIC-02003 in CAS en de kiln draait', () => {
+    const w = buildKilnWorld('cold');
+    w.plant.em('EM-02001').run('START');
+    for (let t = 0; t < 300; t++) w.plant.tick(1);
+    expect(w.plant.em('EM-02001').state).toBe('Complete');
+    expect(w.plant.pid('SIC-02003').target).toBe('CAS');
+    expect(w.k.drive.rpm).toBeGreaterThan(0.1);
+  });
+});

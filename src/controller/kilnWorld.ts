@@ -398,8 +398,10 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
       { label: 'Check start conditions (drives / sealing air available, no transmitter failure)', done: () => kilnStartOk() === null, fail: () => kilnStartOk(), maxTime: 5 },
       { label: 'Start sealing air blower F-02002 (M-02002)', enter: () => mSeal.casCommand(1), done: () => mSeal.pv === 1, maxTime: 30 },
       { label: 'Warning light XA-02001 on (15 s)', enter: () => xaKiln.casCommand(1), done: () => kilnEm.stepTime >= 15, maxTime: 30 },
-      { label: 'Start kiln drives M-02003 / M-02004 (warning light off)', enter: () => { xaKiln.casCommand(0); kilnRampSp = Math.min(kilnRampSp, k.drive.rpm); drive.forEach((d) => d.casCommand(1)); }, done: () => drive.every((d) => d.pv === 1) && k.drive.rpm > 0.05, maxTime: 60 },
-      { label: 'Enable speed program SIC-02003 (CAS)', enter: () => sicKiln.setMode('CAS'), done: () => true, maxTime: 5 },
+      // Eerst de motoren, dan het toerentalprogramma: zolang SIC-02003 in MAN staat, is de uitgang 0 % (tracking bij stilstand).
+      // Vroeger wachtte deze stap op toerental vóór SIC-02003 in CAS ging → de stap liep altijd in timeout (koude start).
+      { label: 'Start kiln drives M-02003 / M-02004 (warning light off)', enter: () => { xaKiln.casCommand(0); kilnRampSp = Math.min(kilnRampSp, k.drive.rpm); drive.forEach((d) => d.casCommand(1)); }, done: () => drive.every((d) => d.pv === 1), maxTime: 60 },
+      { label: 'Enable speed program SIC-02003 (CAS), kiln turning (SAL-02001 > 0.05 rpm)', enter: () => sicKiln.setMode('CAS'), done: () => k.drive.rpm > 0.05, fail: () => (sicKiln.target !== 'CAS' ? 'SIC-02003 taken out of CAS' : null), maxTime: 180 },
     ],
     STOP: [
       { label: `Kiln cold enough (TIA-02001 and TICS-04002 < ${KILN.stop} °C)`, done: () => tia.pv < KILN.stop && tic.pv < KILN.stop, fail: () => (Math.max(tia.pv, tic.pv) >= KILN.stop ? `Kiln still hot (${Math.max(tia.pv, tic.pv).toFixed(0)} °C) – keep rotating until < ${KILN.stop} °C (use FORCED_STOP only in an emergency)` : null), maxTime: 5 },
@@ -698,7 +700,8 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     const hot = Math.max(tia.pv, tic.pv) > KILN.norm;
     const nDrive = drive.filter((d) => d.pv === 1).length;
     plant.alarms.set(almOneDrive, nDrive === 1 && (kilnEm.target === 'START' || hot), `Kiln on one drive motor (${drive.find((d) => d.pv !== 1)?.tag} stopped) – reduced speed ${KILN.sp2} rpm`, null);
-    rotLostT = drive.some((d) => d.sp === 1 || d.pv === 1) && plant.ai('SAL-02001').pv < 0.05 ? rotLostT + dt : 0;
+    // alleen met een toerentalcommando (SIC-02003 > 10 %): tijdens de aanloophelling (0,05 rpm/min) geen vals alarm
+    rotLostT = drive.some((d) => d.sp === 1 || d.pv === 1) && sicKiln.out > 10 && plant.ai('SAL-02001').pv < 0.05 ? rotLostT + dt : 0;
     plant.alarms.set(almRotLost, rotLostT > 30, 'SIS: kiln rotation lost (SAL-02001) with a drive motor commanded on', null);
     notRunningHotT = hot && k.drive.rpm < 0.05 ? notRunningHotT + dt : 0;
     notes.sifHot = hot; notes.sifT = notRunningHotT;
