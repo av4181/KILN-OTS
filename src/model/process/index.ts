@@ -25,3 +25,4 @@ export * from './boiler/steamDrum';
 export * from './boiler/deaerator';
 export * from './boiler/blowdown';
 export * from './boiler/boiler';
+export * from './fgt/index';
