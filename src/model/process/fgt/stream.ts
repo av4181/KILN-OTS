@@ -26,13 +26,13 @@ export const MW_TRACE = { SO3: 80.063, HBr: 80.912 } as const;
 
 export const SOLIDS = [
   'ash', 'CaOH2', 'CaCl2', 'CaSO3', 'CaSO4', 'CaF2', 'CaBr2',
-  'NaHCO3', 'Na2CO3', 'NaCl', 'Na2SO4', 'NaF', 'NaBr', 'salt',
+  'NaHCO3', 'Na2CO3', 'NaCl', 'Na2SO4', 'NaF', 'NaBr', 'salt', 'AC',
 ] as const;
 export type Solid = (typeof SOLIDS)[number];
-/** molmassa's [kg/kmol] ('salt' = mengsel uit de wasserspui, als NaCl gerekend) */
+/** molmassa's [kg/kmol] ('salt' = mengsel uit de wasserspui, als NaCl gerekend; 'AC' = actieve kool) */
 export const MW_SOLID: Record<Solid, number> = {
   ash: 100, CaOH2: 74.093, CaCl2: 110.98, CaSO3: 120.14, CaSO4: 136.14, CaF2: 78.075, CaBr2: 199.89,
-  NaHCO3: 84.007, Na2CO3: 105.99, NaCl: 58.443, Na2SO4: 142.04, NaF: 41.988, NaBr: 102.89, salt: 58.443,
+  NaHCO3: 84.007, Na2CO3: 105.99, NaCl: 58.443, Na2SO4: 142.04, NaF: 41.988, NaBr: 102.89, salt: 58.443, AC: 12.011,
 };
 
 export type Traces = Record<Trace, number>;

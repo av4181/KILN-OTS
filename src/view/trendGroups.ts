@@ -79,6 +79,11 @@ export const TREND_GROUPS: TrendGroup[] = [
     note: 'Op druk brengen: de trommeltemperatuur TI-08DRUM volgt de verzadiging; houd de opwarmsnelheid beperkt (dikwandige trommel). PICAS-08001B: uitgang 0–50 % = PCV-08001 (export), 50–100 % = afblaas PCV-08002. Zonder warmte uit de SCC (TI-08001) stijgt de druk niet, ook niet in AUTO.',
     pens: [pv('PICAS-08001B', 'P trommel barg', 0, 60), sp('PICAS-08001B', 'SP', 0, 60), out('PICAS-08001B', 'PICAS uit %'), ai('TI-08DRUM', 'T trommel', 0, 300), ai('TI-08001', 'T gas inlaat', 0, 1400), ai('TIAS-08011', 'T gas uitlaat', 0, 600), ai('FY-08001', 'Stoom t/h', 0, 25), ai('PIC-08008', 'P net barg', 0, 60)],
   },
+  {
+    id: 'FGT', title: 'Rookgasreiniging', span: 3600,
+    note: 'Gaskoeltoren TICAS-46001 (lanswater), droge reactor (bicarbonaat in CAS op SOx na het filter), ΔP doekenfilter (zaagtand van de pulse-jet-reiniging), pH van de scrubber en de emissies aan de schouw (mg/Nm³ droog, 7 % O2).',
+    pens: [pv('TICAS-46001', 'T GCT-uitlaat', 100, 300), out('TICAS-46001', 'lanswater %'), ai('FI-46031', 'Bicarbonaat kg/h', 0, 1200), ai('AI-46032', 'SOx na filter', 0, 3000), ai('PDIA-46040', 'ΔP filter mbar', 0, 30), pv('AIC-46110', 'pH scrubber', 0, 14), ai('AI-46201', 'HCl schouw', 0, 20), ai('AI-46202', 'SOx schouw', 0, 100)],
+  },
 ];
 
 /** Trendvenster met een groepskeuze, vaste pennen, tijdspanne en live-legenda. */

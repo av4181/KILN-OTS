@@ -10,7 +10,7 @@ describe('trendgroepen', () => {
     expect(missing).toEqual([]);
   });
   it('ketel- en voedingswatergroepen aanwezig, maximaal 8 pennen per groep', () => {
-    for (const id of ['BFW', 'DA', 'DRUM', 'BOILER']) expect(TREND_GROUPS.some((g) => g.id === id)).toBe(true);
+    for (const id of ['BFW', 'DA', 'DRUM', 'BOILER', 'FGT']) expect(TREND_GROUPS.some((g) => g.id === id)).toBe(true);
     for (const g of TREND_GROUPS) expect(g.pens.length).toBeLessThanOrEqual(8);
   });
 });

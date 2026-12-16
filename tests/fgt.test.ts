@@ -223,12 +223,12 @@ describe('FGT: verzadigingsquench en polishing scrubber', () => {
 });
 
 describe('FGT: keten SANO', () => {
-  it('met eenvoudige regelkringen haalt de keten de SANO-emissiegrenzen en sluit de chloorbalans', () => {
+  it('met eenvoudige regelkringen (en 5 kg/h actieve kool) haalt de keten de SANO-emissiegrenzen', () => {
     const t = new FgtTrain(C);
     const L = loops(t);
     t.gct.init(195, 190); t.baghouse.init(185); t.scrubber.init(62, { Na: 0.3, Cl: 0.3 });
     const g = sanoInlet();
-    const avg: Record<string, number> = { HCl: 0, SOx: 0, HF: 0, HBr: 0, dust: 0 };
+    const avg: Record<string, number> = { HCl: 0, SOx: 0, HF: 0, HBr: 0, dust: 0, PCDD: 0, Hg: 0 };
     let n = 0;
     for (let s = 0; s < 3 * 3600; s++) {
       t.step(1, { ...g, n: g.n, tr: { ...g.tr, SO3: 0 }, s: { ...g.s } } as never);
@@ -240,6 +240,9 @@ describe('FGT: keten SANO', () => {
     expect(avg.SOx).toBeLessThan(C.limits.SOx);
     expect(avg.HF).toBeLessThan(C.limits.HF);
     expect(avg.dust).toBeLessThan(C.limits.dust);
+    // actieve kool 5 kg/h: dioxines < 0,1 ng I-TEQ/Nm³, Hg < 0,05 mg/Nm³
+    expect(avg.PCDD).toBeLessThan(0.1);
+    expect(avg.Hg).toBeLessThan(0.05);
     expect(t.gct.out.tOut).toBeGreaterThan(185);
     expect(t.gct.out.tOut).toBeLessThan(205);
     expect(t.scrubber.out.pH).toBeGreaterThan(6.2);

@@ -24,6 +24,8 @@ import { CP_WATER_LIQ, H_FG_WATER, I, MW, NS, airVec, cpFlow, hFlow } from '../t
 import { am3, cloneStream, kmol, rhoGas, type FlueStream, type Solids } from './stream';
 
 const HFG25 = H_FG_WATER / MW.H2O; // kJ/kg
+/** 1 kg/s waterdamp als gasvector (voor de voelbare enthalpie) */
+const H2O_KG = Float64Array.from({ length: NS }, (_, k) => (k === I.H2O ? 1 / MW.H2O : 0));
 const RHO_L = 958; // kg/m³ (water bij ~100 °C)
 
 export interface GctCfg {
@@ -244,7 +246,15 @@ export class GasCoolingTower {
     let tPrev = gas.t;
     const hWater = CP_WATER_LIQ * (i.waterT - 25) - HFG25; // kJ/kg: vloeistof bij Tw → damp bij 25 °C (voelbaar via hFlow)
     const hA = (c.hInside / 1000) * this.wallA; // kW/K
+    let carry = 0; // water dat een cel niet kan verdampen (te weinig warmte) zakt naar de volgende cel
     for (let k = 0; k < N; k++) {
+      // verdamping begrenzen: het gas kan niet onder ~natteboltemperatuur + 5 K koelen door verdamping
+      evap[k] += carry;
+      const tMin = 75;
+      const perKg = hFlow(H2O_KG, tMin) - hWater; // kJ/kg om water bij Tw tot damp bij tMin te brengen
+      const room = Math.max(0, (hFlow(n, tPrev) - hFlow(n, tMin)) / perKg);
+      carry = Math.max(0, evap[k] - room);
+      evap[k] -= carry;
       const hIn = hFlow(n, tPrev) + evap[k] * hWater;
       n[I.H2O] += evap[k] / MW.H2O;
       const vol = this.area * this.cellH;
@@ -270,6 +280,7 @@ export class GasCoolingTower {
       tPrev = t;
     }
 
+    wet += carry;
     // ── uitlaat ───────────────────────────────────────────────────────────────────────────────────────────────
     const o = cloneStream(gas);
     o.n = n;

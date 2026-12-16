@@ -19,9 +19,13 @@ ketel (~300–400 °C) → GCT gaskoeltoren (195 °C) → R droge reactor (Ca(OH
         └──────── buffertank ← industriewater ──────────────┘
 ```
 
-Bewust weggelaten: actieve kool (dus geen Hg0/dioxineverwijdering op de koek buiten de stofgebonden fractie), de
-gas/gas-warmtewisselaar en de DeNOx/SCR. **Zonder actieve kool haalt de keten de dioxinegrens niet** (2 → ~0,6 ng I-TEQ/Nm³
-bij een grens van 0,1): dat is fysisch correct en een bewuste keuze, geen fout.
+Bewust weggelaten: de gas/gas-warmtewisselaar en de DeNOx/SCR.
+
+**Actieve kool** (FIC-46033, standaard 5 kg/h zoals SANO) adsorbeert dioxines en kwik. Dat gebeurt in vlucht en vooral
+op de koek: NTU = k·m_kool/Q, met k = 20 (PCDD), 12 (Hg2+) en 6 (Hg0) m³/(kg·s).
+- Met 5 kg/h: dioxines 2 → ~0,01 ng I-TEQ/Nm³ en Hg 0,2 → ~0,01 mg/Nm³.
+- Zonder kool: dioxines ~0,6 ng, boven de grens van 0,1 ng.
+- Het brand- en hotspotrisico van kool in het filter is nog niet gemodelleerd.
 
 Ons rookgasdebiet (~34 000 Nm³/h, warme plant) valt binnen het SANO-werkgebied (27 000–50 000 Nm³/h); de afmetingen zijn
 dus ongewijzigd uit SANO overgenomen.
@@ -125,29 +129,58 @@ vertraging naar de koeltoren.
 **SANO-nominaal, met eenvoudige lussen:**
 - GCT 195 °C;
 - bicarbonaat geregeld op SOx na het filter;
-- pH 7, niveau, geleidbaarheid en redox geregeld.
+- pH 7, niveau, geleidbaarheid en redox geregeld;
+- actieve kool 5 kg/h.
 
 | | HCl | SOx | HF | stof | Hg | PCDD/F |
 |---|---|---|---|---|---|---|
-| na doekenfilter [mg/Nm³ 7 %] | 0–50 | 200–700 | < 5 | 3–5 | | |
-| schouw | < 0,1 | 1–5 | < 0,01 | ~0,6 | 0,04 | ~0,6 ng |
+| na doekenfilter [mg/Nm³ 7 %] | 0–50 | 200–700 | < 5 | 3–5 | ~0,015 | ~0,01 ng |
+| schouw | < 0,1 | 1–5 | < 0,01 | ~0,6 | ~0,007 | ~0,01 ng |
+| zonder actieve kool, schouw | | | | | 0,04 | ~0,6 ng |
 | SANO-grens | 10 | 50 | 1 | 10 | | 0,1 ng |
 
-Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa. Die moet straks bij de ID-fan.
+Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa bij het SANO-debiet (zit nu in het gasnetwerk, zie hieronder).
 
 **Met het echte rookgas van onze warme plant** (386 °C, ~34 000 Nm³/h, HCl ~3400 / SOx ~1600 mg/Nm³ bij 7 %):
 - GCT: ~3,1 t/h water;
 - bicarbonaat: ~190 kg/h bij een SOx-setpunt van 400 mg/Nm³;
 - schouw: HCl 0,03, SOx 2 en stof 0,3 mg/Nm³.
 
+## Koppeling aan de plant (`kilnWorld`, `controller/fgtUnit.ts`)
+
+- **Gasnetwerk:** SCC → `BOILER` (ketel, av 0,5) → knoop `BOIL.OUT` → `FGT` → knoop `IDF` → ID-fan.
+  - De weerstand `FGT` volgt elke ketelstap (2 s) uit de berekende FGT-drukval: av = m/√(ρ·Δp), gefilterd.
+  - De zaagtand van het doekenfilter is zo zichtbaar in de drukken. Warme plant: ketel ~19–24 mbar, FGT ~22–31 mbar,
+    ID-faninlaat ~−40…−55 mbar, ID-fan ~65–75 %.
+  - Zonder FGT-model (losse plant) blijven beide vaste weerstanden in serie gelijk aan de vroegere 0,34.
+- **ID-fan:** zuigt het natte, koude gas na de scrubber aan (~67 °C, dichter). De massa die de FGT toevoegt (~2 kg/s
+  verdampt water en lucht) gaat als bron `FGT.GAIN` naar de ID-fan.
+- **FGR:** zuigt nu aan bij de ketelui­tlaat (`BOIL.OUT`), dus droog en heet gas, zoals vroeger.
+- **DCS-regelingen** (SANO-stijl tags, sectie 46):
+
+  | Deel | Regelingen en tags |
+  |---|---|
+  | Gaskoeltoren | TICAS-46001 (2oo3) → lanswater |
+  | Droge reactor | FIC-46030 kalk, FIC-46031 bicarbonaat in CAS van AIC-46032 (SOx na het filter), FIC-46033 kool |
+  | Doekenfilter | PDIA-46040 + reinigingssequencer, compartimentkleppen XV-46051…56, draaisluizen M-46071…76 |
+  | Quench/scrubber | pompen P-46101A/B en P-46102A/B; AIC-46110 pH, AIC-46111 redox, AIC-46112 geleidbaarheid, LIC-46113 niveau |
+  | Spui | LIC-46120 buffertank, FIC-46121 recirculatie naar de koeltoren |
+  | Schouw | CEMS AI-46201…06 |
+
+- **Noodwater:**
+  - GCT (XV-46021): automatisch boven 250 °C of bij waterverlies boven 230 °C; blijft open tot < 210 °C met lanswater.
+  - Quench (XV-46103): automatisch boven 85 °C of zodra geen quenchpomp meer loopt.
+- **SIS → noodschoorsteen** (via de SCC-vrijgave, zoals de ketelbeveiliging): quenchuitlaat > 95 °C (2oo3, 10 s) en
+  filterinlaat > 260 °C (30 s).
+- **Begintoestand:**
+  - warm: de FGT loopt 30 min in op typisch ketelgas vóór de plant begint te tikken, en de PID's worden stootvrij gezet;
+  - koud: alles op omgevingstemperatuur, pompen en regelingen in bedrijf.
+- **Trendgroep** FGT. Tests: `tests/fgtWorld.test.ts`.
+
 ## Volgende stappen
 
-1. Integratie in `kilnWorld`: inlaat = ketelgas. De drukval van de FGT komt in het drukvereffeningsnet vóór de ID-fan;
-   de ID-fan komt na de scrubber (natte ID-fan in SANO: duplex-waaier).
-2. DCS: TIC GCT-uitlaat (per lans FIC + verstuivingsluchtdruk), FIC bicarbonaat (cascade op SOx), PIC/ΔP-sequencer
-   filter, pH/ORP/geleidbaarheid/niveau scrubber, interlocks:
-   - GCT-uitlaat HH → noodwater;
-   - filterinlaat > 240 °C → bypass niet toegelaten → trip;
-   - quenchuitlaat > 95 °C → noodwater + trip.
-3. HMI-schermen en trendgroepen; scenario's: natte bodem, gescheurde zak, kalk-/bicarbonaatuitval, verlies van de
-   recirculatie, pH-meterfout.
+1. HMI-schermen (L2 per deel) en de figuur op het overzicht in plaats van de plaatshouder.
+2. Scenario's en storingen: natte bodem (verstuivingslucht), gescheurde zak, bicarbonaatuitval, verlies van de
+   recirculatie, pH-meterfout, compartiment uit dienst.
+3. Koude opstart van de FGT: voorverwarmen van het filter (≥ 140 °C), voorcoating met kalk, en het filter pas op het
+   rookgas zetten als het opgewarmd is.

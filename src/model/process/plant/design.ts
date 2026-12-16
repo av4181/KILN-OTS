@@ -59,7 +59,9 @@ export const DESIGN = {
     sealAir: 0.0105,
     burnerRegister: 0.031,
     dcToScc: 2.4,
-    downstream: 0.34, // ketel + rookgasreiniging (aanname) – rand van het model
+    downstream: 0.34, // ketel + rookgasreiniging samen (aanname): wordt verdeeld over boiler en fgt hieronder
+    boiler: 0.5, // ketel (SCC → ketelui­tlaat)
+    fgt: 0.465, // rookgasreiniging als vaste weerstand zolang geen FGT-model gekoppeld is (in serie met boiler ≈ 0,34)
     fgrShutoff: 1.0, // HV-2820
     fgrLower: 0.08, // TV-2308 incl. nozzles
     fgrUpper: 0.08, // TV-2312 incl. nozzles

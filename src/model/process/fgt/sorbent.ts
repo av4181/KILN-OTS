@@ -44,6 +44,8 @@ export interface SorbentCfg {
   rawFactor: number;
   /** fractie van het met kalk gebonden SO2 dat als CaSO4 eindigt */
   fOx: number;
+  /** actieve kool: adsorptieconstante [m³/(kg·s)] voor dioxines, Hg2+ en Hg0 */
+  kAC: { PCDD: number; Hg2: number; Hg0: number };
 }
 
 export const DEFAULT_SORBENT: SorbentCfg = {
@@ -60,7 +62,25 @@ export const DEFAULT_SORBENT: SorbentCfg = {
   decompE: 80,
   rawFactor: 0.05,
   fOx: 0.3,
+  kAC: { PCDD: 20, Hg2: 12, Hg0: 6 },
 };
+
+/**
+ * Adsorptie op actieve kool (SANO: ~5 kg/h, constant): NTU = k·m_AC·E met E zoals bij react (vlucht τ/Q, koek 1/Q).
+ * Seghers-ketenrekening: 100 mg/Nm³ kool → dioxines 97,5 %, Hg 90 %. De geadsorbeerde massa is verwaarloosbaar en
+ * wordt niet als vaste stof bijgehouden. Kool op de koek is brandbaar (hotspot-risico in het filter): nog niet gemodelleerd.
+ */
+export function adsorb(g: FlueStream, s: Solids, mode: 'flight' | 'cake', tau: number, cfg: SorbentCfg = DEFAULT_SORBENT): void {
+  const ac = Math.max(0, s.AC);
+  if (!(ac > 0)) return;
+  const nt = kmol(g);
+  if (nt <= 0) return;
+  const Q = (nt * 8.314462 * (g.t + 273.15)) / (g.p * 100);
+  const E = mode === 'flight' ? tau / Q : 1 / Q;
+  g.tr.PCDD *= Math.exp(-cfg.kAC.PCDD * ac * E);
+  g.tr.Hg2 *= Math.exp(-cfg.kAC.Hg2 * ac * E);
+  g.tr.Hg0 *= Math.exp(-cfg.kAC.Hg0 * ac * E);
+}
 
 const mol = (s: Solids, k: keyof Solids): number => Math.max(0, s[k]) / MW_SOLID[k]; // kmol
 /** beschikbare eq [keq] */

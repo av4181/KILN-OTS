@@ -105,6 +105,8 @@ export class RotaryKilnPlant {
   readonly nDc: GasNode;
   readonly nScc: GasNode;
   readonly nIdf: GasNode;
+  /** ketelui­tlaat = inlaat rookgasreiniging */
+  readonly nBoil: GasNode;
   readonly nKca: GasNode;
   readonly nSca: GasNode;
   readonly nFgr: GasNode;
@@ -138,6 +140,12 @@ export class RotaryKilnPlant {
   readonly oWac: Opening;
   readonly oDcScc: Opening;
   readonly oDown: Opening;
+  /** rookgasreiniging (ketelui­tlaat → inlaat ID-fan): vaste weerstand, of door de controller bijgesteld uit het FGT-model */
+  readonly oFgt: Opening;
+  /** massa die de rookgasreiniging toevoegt (verdampt water, transport- en verstuivingslucht) [kg/s] */
+  readonly sFgt: Source;
+  /** gas aan de ID-fan (na de natte wassing) als een FGT-model gekoppeld is; anders null (= ketelui­tlaatgas) */
+  idfGas: { t: number; mw: number } | null = null;
   readonly sKiln: Source;
   readonly sDc: Source;
   // ── afgeleide toestand ──
@@ -199,6 +207,7 @@ export class RotaryKilnPlant {
     this.nDc = node('DC', v.dc);
     this.nScc = node('SCC', v.scc);
     this.nIdf = node('IDF', v.idf, 0.74);
+    this.nBoil = node('BOIL.OUT', 150, 0.55);
     this.nKca = node('KCA.HDR', v.kcaHdr);
     this.nSca = node('SCA.HDR', v.scaHdr);
     this.nFgr = node('FGR.HDR', v.fgrHdr, 0.74);
@@ -234,10 +243,12 @@ export class RotaryKilnPlant {
     this.oSbuReg.pos = 1;
     this.oWac = add(new Opening('WAC.SEAL', 0), this.atm, this.nDc);
     this.oDcScc = add(new Opening('DC.SCC', av.dcToScc), this.nDc, this.nScc);
-    this.oDown = add(new Opening('BOILER.FGT', av.downstream), this.nScc, this.nIdf);
+    this.oDown = add(new Opening('BOILER', av.boiler ?? av.downstream * Math.SQRT2), this.nScc, this.nBoil);
+    this.oFgt = add(new Opening('FGT', av.fgt ?? av.downstream * Math.SQRT2), this.nBoil, this.nIdf);
+    this.sFgt = add(new Source('FGT.GAIN'), this.atm, this.nIdf);
     this.xvRelease = add(new Damper('SCC.RELEASE', { avMax: av.emergencyRelease ?? 1.2, strokeTime: 3, onOff: true, failPos: 0 }), this.nScc, this.atm);
     this.fIdf = add(new Fan('145M112.1', d.fans.idf), this.nIdf, this.atm);
-    this.hv2820 = add(new Damper('145HV-2820', { avMax: av.fgrShutoff, strokeTime: 15, onOff: true, failPos: 0, avMin: 1e-4 }), this.nIdf, this.nFgrSuc);
+    this.hv2820 = add(new Damper('145HV-2820', { avMax: av.fgrShutoff, strokeTime: 15, onOff: true, failPos: 0, avMin: 1e-4 }), this.nBoil, this.nFgrSuc);
     this.fFgr = add(new Fan('145M014.1', d.fans.fgr), this.nFgrSuc, this.nFgr);
     this.tv2308 = add(new Damper('145TV-2308', { avMax: av.fgrLower, strokeTime: 20, failPos: 0, avMin: 0.002 }), this.nFgr, this.nDc);
     this.tv2312 = add(new Damper('145TV-2312', { avMax: av.fgrUpper, strokeTime: 20, failPos: 0, avMin: 0.002 }), this.nFgr, this.nDc);
@@ -481,11 +492,14 @@ export class RotaryKilnPlant {
     this.nDc.rho = density(mwMix(this.dc2.out), this.dc2.T, this.nDc.p);
     this.nScc.rho = density(mwMix(this.scc.out), this.scc.T, this.nScc.p);
     const mwFg = mwMix(this.fgComp);
-    const rhoBo = density(mwFg, this.boilerOutT, this.nIdf.p);
-    this.nIdf.rho = rhoBo;
+    const rhoBo = density(mwFg, this.boilerOutT, this.nBoil.p);
+    this.nBoil.rho = rhoBo;
+    const ig = this.idfGas;
+    this.nIdf.rho = ig ? density(ig.mw, ig.t, this.nIdf.p) : rhoBo;
+    this.oFgt.rhoOverride = ig ? (rhoBo + this.nIdf.rho) / 2 : null;
     this.nFgr.rho = density(mwFg, fgrT, this.nFgr.p);
     this.nFgrSuc.rho = rhoBo;
-    this.oDown.rhoOverride = density(mwFg, (this.scc.T + this.boilerOutT) / 2, this.nIdf.p);
+    this.oDown.rhoOverride = density(mwFg, (this.scc.T + this.boilerOutT) / 2, this.nBoil.p);
     this.sKiln.mSet = Math.max(-5, kilnGen);
     this.sDc.mSet = dcGenKgs;
     this.net.step(dt);

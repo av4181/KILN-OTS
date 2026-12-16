@@ -136,7 +136,7 @@ export function buildBoilerUnit(plant: Plant, k: RotaryKilnPlant, ws: WaterSteam
   kit.ai('TI-08003', 'Flue gas top of 2nd pass (TT-08003)', U.BOILER, 'degC', 0, 1400, [], gasT(() => { const p = secs().find((x) => x.id === 'P2'); return p ? 0.5 * (p.tGasIn + p.tGasOut) : 20; }), 0, 20);
   kit.ai('TIAS-08011', 'Flue gas boiler outlet (TT-08011)', U.BOILER, 'degC', 0, 600, [W('WARNING', 'HI_ALM', 400), W('CRITICAL', 'HI_HI_ALM', 450), W('WARNING', 'LO_ALM', 230)], () => b.out.gas.tOut, 0, 15)
     .limits.gate = () => b.out.gas.m > 2 && b.out.gas.tIn > 600;
-  kit.ai('PIT-08010', 'Flue gas boiler outlet pressure (PT-08010)', U.BOILER, 'mbarg', -60, 10, [W('WARNING', 'HI_ALM', 0)], () => k.nIdf.mbarg * 0.3 + k.nScc.mbarg * 0.7, 1, 1);
+  kit.ai('PIT-08010', 'Flue gas boiler outlet pressure (PT-08010)', U.BOILER, 'mbarg', -60, 10, [W('WARNING', 'HI_ALM', 0)], () => k.nBoil.mbarg, 1, 1);
   kit.ai('TI-08006M', 'Hottest superheater tube (OTS, unbalance)', U.BOILER, 'degC', 0, 700, [W('WARNING', 'HI_ALM', b.cfg.shMetalLimit ?? 450)], () => Math.max(0, ...secs().filter((x) => x.role === 'superheater').map((x) => x.tMetalMax)), 0, 10);
   kit.ai('TI-08DRUM', 'Steam drum water temperature (OTS, saturation)', U.DRUM, 'degC', 0, 300, [], () => b.out.drum.t, 0, 1);
   kit.ai('TI-08DEW', 'Acid dew point margin boiler outlet (OTS)', U.BOILER, 'K', -100, 300, [W('WARNING', 'LO_ALM', 20)], () => b.out.gas.dewMargin, 0, 30)

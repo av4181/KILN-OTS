@@ -1,6 +1,6 @@
 /**
  * Droge reactor (SANO §4.2, Dry_Reactor_Sizing): venturireactor met binnen- en buitenkolom. Het rookgas uit de
- * gaskoeltoren mengt met pneumatisch ingeblazen kalkhydraat en (gemalen) natriumbicarbonaat; transportlucht is
+ * gaskoeltoren mengt met pneumatisch ingeblazen kalkhydraat, (gemalen) natriumbicarbonaat en actieve kool; transportlucht is
  * elektrisch voorverwarmd tot ≥ 90 °C (anders kleeft het reagens).
  *
  *  - verblijftijd τ = V/Q (binnenkolom + ringruimte), SANO-eis ≥ 2 s nominaal
@@ -10,7 +10,7 @@
  *  - drukval venturi: Δp = Δp_nom·ρQ²/(ρQ²)_nom; warmteverlies via de geïsoleerde mantel
  */
 import { NS, airVec, cpFlow, hFlow } from '../thermo/thermo';
-import { DEFAULT_SORBENT, react, stoichRatio, type ReactResult, type SorbentCfg } from './sorbent';
+import { DEFAULT_SORBENT, adsorb, react, stoichRatio, type ReactResult, type SorbentCfg } from './sorbent';
 import { am3, cloneStream, rhoGas, solveGasT, type FlueStream } from './stream';
 
 export interface DryReactorCfg {
@@ -39,6 +39,8 @@ export interface DryReactorInputs {
   /** kalkhydraat en bicarbonaat (product, incl. onzuiverheid) [kg/s] */
   lime: number;
   bicarb: number;
+  /** actieve kool [kg/s] (SANO: ~5 kg/h, constant, eigen ejector) */
+  carbon: number;
   /** transportlucht [kg/s] per reagenslijn */
   airLime: number;
   airBicarb: number;
@@ -58,7 +60,7 @@ export interface DryReactorOut {
 }
 
 export class DryReactor {
-  readonly inputs: DryReactorInputs = { lime: 0, bicarb: 0, airLime: 0, airBicarb: 0, heater: true, tAmb: 20 };
+  readonly inputs: DryReactorInputs = { lime: 0, bicarb: 0, carbon: 0, airLime: 0, airBicarb: 0, heater: true, tAmb: 20 };
   readonly out: DryReactorOut;
   readonly volume: number;
   private readonly aInner: number;
@@ -93,6 +95,7 @@ export class DryReactor {
     g.s.CaOH2 += lime * c.purityLime;
     g.s.NaHCO3 += bic * c.purityBicarb;
     g.s.ash += lime * (1 - c.purityLime) + bic * (1 - c.purityBicarb);
+    g.s.AC += Math.max(0, i.carbon);
     // mantelverlies
     const q0 = am3(g);
     const tau = q0 > 0 ? this.volume / q0 : 0;
@@ -101,6 +104,7 @@ export class DryReactor {
       g.t -= loss / Math.max(1e-6, cpFlow(g.n, g.t));
     }
     this.out.react = react(g, g.s, 'flight', tau, 1, this.sorbent);
+    adsorb(g, g.s, 'flight', tau, this.sorbent);
     const q = am3(g);
     const rho = rhoGas(g);
     const dp = (c.dpNom * rho * q * q) / (c.rhoNom * c.qNom * c.qNom);

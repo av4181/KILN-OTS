@@ -16,7 +16,7 @@ export class PI {
 
 export interface Loops {
   tGct: PI; bic: PI; ph: PI; lvl: PI; cond: PI; orp: PI; buf: PI; seq: PulseSequencer;
-  sp: { tGct: number; sox: number; pH: number; level: number; kappa: number; orp: number; buffer: number; lime: number; recycle: number };
+  sp: { carbon: number; tGct: number; sox: number; pH: number; level: number; kappa: number; orp: number; buffer: number; lime: number; recycle: number };
   step(dt: number): void;
 }
 
@@ -32,12 +32,13 @@ export function loops(t: FgtTrain): Loops {
     orp: new PI(0.002, 600, 0, 1, true),
     buf: new PI(0.05, 300, 0, 1),
     seq,
-    sp: { tGct: 195, sox: 400, pH: 7, level: 1.5, kappa: 60, orp: 150, buffer: 50, lime: 60 / 3600, recycle: 0.5 },
+    sp: { carbon: 5 / 3600, tGct: 195, sox: 400, pH: 7, level: 1.5, kappa: 60, orp: 150, buffer: 50, lime: 60 / 3600, recycle: 0.5 },
     step(dt: number) {
       const w = L.tGct.step(dt, L.sp.tGct, t.gct.out.tOut);
       const n = c.gct.lances;
       for (let k = 0; k < n; k++) { t.gct.inputs.lanceWater[k] = w / n; t.gct.inputs.lanceAir[k] = (c.gct.alrRef * w) / n; }
       t.reactor.inputs.lime = L.sp.lime;
+      t.reactor.inputs.carbon = L.sp.carbon;
       t.reactor.inputs.bicarb = L.bic.step(dt, L.sp.sox, emission(t.at.baghouse, 'SOx', c.inlet.o2Ref));
       t.reactor.inputs.airLime = 0.12; t.reactor.inputs.airBicarb = 0.15;
       const s = t.scrubber;

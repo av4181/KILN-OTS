@@ -18,7 +18,7 @@
  *  - Trechters: massa, niveau, afvoer door draaisluizen.
  */
 import { I, cpFlow } from '../thermo/thermo';
-import { DEFAULT_SORBENT, react, type SorbentCfg } from './sorbent';
+import { DEFAULT_SORBENT, adsorb, react, type SorbentCfg } from './sorbent';
 import { SOLIDS, am3, cloneStream, rhoGas, solidsTotal, zeroSolids, type FlueStream, type Solids } from './stream';
 
 export interface BaghouseCfg {
@@ -220,6 +220,7 @@ export class Baghouse {
         sg.tr.PCDD = sg.tr.PCDD * (pP * pen + (1 - pP) * (1 - c.pcddCake));
         sg.tr.Hg2 = sg.tr.Hg2 * (1 - c.hg2Cake);
         react(sg, row.cake, 'cake', 0, dt, this.sorbent);
+        adsorb(sg, row.cake, 'cake', 0, this.sorbent);
         addInto(out, sg);
       }
       if (leak > 0) {
