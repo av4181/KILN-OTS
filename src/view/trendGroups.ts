@@ -87,7 +87,7 @@ export function buildTrendGroups(app: App, start = 'KILN'): View {
   let grp = TREND_GROUPS.find((g) => g.id === start) ?? TREND_GROUPS[0];
   const chart = new TrendChart(app, [], { axes: true, height: 260, span: grp.span });
   const spanSel = h('select', { onchange: () => { chart.span = Number(spanSel.value); chart.draw(); } },
-    ...[['300', '5 min'], ['900', '15 min'], ['3600', '1 uur'], ['7200', '2 uur'], ['21600', '6 uur'], ['43200', '12 uur']].map(([v, l]) => h('option', { value: v }, l)));
+    ...[['300', '5 min'], ['900', '15 min'], ['1800', '30 min'], ['3600', '1 uur'], ['7200', '2 uur'], ['21600', '6 uur'], ['43200', '12 uur']].map(([v, l]) => h('option', { value: v }, l)));
   const note = h('div', { class: 'tg-note' });
   const legend = h('tbody');
   const tabs = h('div', { class: 'penbar' });
@@ -96,6 +96,7 @@ export function buildTrendGroups(app: App, start = 'KILN'): View {
     chart.paths = g.pens.map(penPath);
     chart.scales = Object.fromEntries(g.pens.map((p) => [penPath(p), [p.lo, p.hi] as [number, number]]));
     chart.dashed = new Set(g.pens.filter((p) => p.kind === 'SP').map(penPath));
+    chart.labels = Object.fromEntries(g.pens.map((p) => [penPath(p), p.label]));
     chart.span = g.span; spanSel.value = String(g.span);
     note.textContent = g.note;
     clear(tabs);
