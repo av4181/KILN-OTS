@@ -42,7 +42,7 @@ export const DESIGN = {
     kca: { qDesign: 7.2, dpDesign: 3500, dpShutoff: 4600, rhoRef: 1.2, minSpeed: 0.2 }, // ≈ 24 000 Nm³/h
     sca: { qDesign: 4.5, dpDesign: 5000, dpShutoff: 7000, rhoRef: 1.2, minSpeed: 0.2 }, // ≈ 15 000 Nm³/h
     fgr: { qDesign: 9.6, dpDesign: 6000, dpShutoff: 8000, rhoRef: 0.74, minSpeed: 0.2 }, // ≈ 20 000 Nm³/h @ 200 °C
-    idf: { qDesign: 32, dpDesign: 5200, dpShutoff: 6800, rhoRef: 0.74, minSpeed: 0.1, rampTime: 20 },
+    idf: { qDesign: 36, dpDesign: 5200, dpShutoff: 6800, rhoRef: 0.74, minSpeed: 0.1, rampTime: 20 }, // + GGH1 (PD-0012): schoon gas ~105 °C i.p.v. ~60 °C
     kbu: { qDesign: 1.56, dpDesign: 4000, dpShutoff: 5500, rhoRef: 1.2, minSpeed: 0.2, rampTime: 10 },
     sbu: { qDesign: 1.56, dpDesign: 4000, dpShutoff: 5500, rhoRef: 1.2, minSpeed: 0.2, rampTime: 10 },
     seal: { qDesign: 0.45, dpDesign: 2500, dpShutoff: 3500, rhoRef: 1.2, minSpeed: 1, rampTime: 5 },

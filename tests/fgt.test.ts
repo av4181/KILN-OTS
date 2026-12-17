@@ -217,7 +217,7 @@ describe('FGT: verzadigingsquench en polishing scrubber', () => {
     const s = mk();
     for (let k = 0; k < 600; k++) s.step(1, feed());
     s.inputs.quenchFlow = 0; s.inputs.scrubberFlow = 0;
-    s.step(1, feed());
+    for (let k = 0; k < 60; k++) s.step(1, feed()); // natte wanden houden de quench ~15 s nat
     expect(s.out.tQuenchOut).toBeGreaterThan(C.scrubber.quench.frpMax);
   });
 });

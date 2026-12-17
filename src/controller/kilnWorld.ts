@@ -58,6 +58,8 @@ import { FgtTrain } from '../model/process/fgt/train';
 import { SANO_FGT } from '../model/process/fgt/projects';
 import { kgGas } from '../model/process/fgt/stream';
 import { buildFgtUnit, type FgtUnit } from './fgtUnit';
+import { buildIdFanUnit, type IdFanUnit } from './idFanUnit';
+import { HvMotor, IDF_MOTOR } from '../model/process/plant/hvMotor';
 import type { GasInlet } from '../model/process/boiler/boiler';
 
 /** ID-fan-toerental (%) tijdens een SIS-trip / open noodschoorsteen */
@@ -177,6 +179,8 @@ export interface KilnWorld {
   /** rookgasreiniging (fysica) en haar DCS-configuratie */
   fgt: FgtTrain;
   fgtu: FgtUnit;
+  /** ID-fan F-14001 (HS-motor M-14001, SIC-14001) en schouw T-14001 (PID 0014) */
+  idfu: IdFanUnit;
   /** = rk.seq / rk.io (kiln-BMS, voor bestaande schermen en scenario's) */
   seq: BurnerSequence;
   io: BurnerIo;
@@ -489,7 +493,12 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
    * ketel. 25 % toerental ≈ 25 % van het maximale gasdebiet door de ketel (gangbare minimale spoellucht). PIC-02006 volgt
    * (mode LO) en neemt na het resetten van de noodschoorsteen stootvrij over. De kilndruk wordt dan licht positief.
    */
-  pic06.track = () => (sccu.release.latched ? ID_FAN_SIS_MIN : null);
+  // ID-fan F-14001: HS-motor M-14001 met VSD (SIC-14001 in cascade van PIC-02006), schouw-CEMS (PID 0014)
+  const hvIdf = new HvMotor(IDF_MOTOR, k.d.ambientT);
+  k.extraMalf.push(hvIdf, fgt.ggh);
+  const idfu = buildIdFanUnit(plant, k, fgt, hvIdf, pic06);
+  // ID-fan stil (trip): PIC-02006 volgt het minimum, zodat de herstart niet meteen op vol toerental vertrekt
+  pic06.track = () => (sccu.release.latched ? ID_FAN_SIS_MIN : !idfu.running() ? pic06.outLo : null);
   /** TCV-02001 stand (FO): 0–30 % FICAS → 0–100 % open; daarboven volledig open */
   const tcvCmd = (): number => (mPaf.sp === 1 ? Math.min(100, (100 * ficas.out) / FIC_SPLIT) : 100);
   plant.historian.register({ path: 'TCV-02001/POS', module: 'TCV-02001', label: 'POS', eu: '%', lo: 0, hi: 100, get: () => 100 * k.tv2304.pos });
@@ -710,8 +719,9 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     { tag: 'LSF-16', description: 'Lime silo filling LSF (FD 02.9)', area: 'RK_AREA', modules: fgtu.lime.units.lsf },
     { tag: 'S-11001', description: 'Bag house filter S-11001 – flue gas side and cleaning (PID 0011a/b)', area: 'RK_AREA', modules: fgtu.units.bhf },
     { tag: 'C-11009', description: 'Bag filter ash removal – screw conveyors C-11001…C-11009 (PID 0011b)', area: 'RK_AREA', modules: fgtu.units.ash },
-    { tag: 'C46002', description: 'Quench Q46001 + polishing scrubber C46002 + blowdown buffer (FGT)', area: 'RK_AREA', modules: fgtu.units.scrubber },
-    { tag: 'CEMS-46', description: 'Stack emission monitoring (CEMS)', area: 'RK_AREA', modules: fgtu.units.cems },
+    { tag: 'R-12001', description: 'GGH1 E-12001, scrubber quench T-12002, caustic scrubber R-12001, emergency water tank T-12001 (PID 0012)', area: 'RK_AREA', modules: fgtu.units.scrubber },
+    { tag: 'F-14001', description: 'ID fan F-14001 – HV motor M-14001 with VSD (PID 0014)', area: 'RK_AREA', modules: idfu.modules.idf },
+    { tag: 'T-14001', description: 'Stack T-14001 – emission monitoring (PID 0014)', area: 'RK_AREA', modules: idfu.modules.stack },
     { tag: 'METEO', description: 'Weather station (OTS): wind and outside temperature', area: 'RK_AREA', modules: ['SI-09001', 'ZI-09001', 'TI-09001'] },
     { tag: 'QT-ANALYSERS', description: 'Gas analysers QT-04010 (kiln outlet) / QT-04030 (SCC outlet) – OTS', area: 'RK_AREA', modules: analysers.modules },
     ...(['L-02001', 'L-02002', 'L-02003', 'L-04001', 'L-04002'].map((tag) => ({
@@ -829,8 +839,9 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     binDev.forEach((d, i) => { f.bins[i].flap.cmd = d.flap.sp; f.bins[i].clamp.cmd = d.clamp.sp; f.bins[i].lift.cmd = d.lift.sp; });
     f.kilnFrontT = k.kiln.Tg[0];
     // DCS → model: kiln
-    k.write('145M112.1.O', true);
-    k.write('145M112.1.RV', pic06.out);
+    idfu.pre(dt);
+    k.write('145M112.1.O', idfu.motor.sp === 1 && !idfu.motor.blockOn);
+    k.write('145M112.1.RV', idfu.sic.out);
     k.write('145M007.1.O', mPaf.sp === 1 && !mPaf.blockOn);
     k.write('145M007.1.RV', sic02.out);
     k.write('145TV-2304.O', tcvCmd());
@@ -880,7 +891,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     for (const d of [spray, steam1, steam2]) d.position = d.sp;
   });
 
-  const world: KilnWorld = { plant, k, bc, feed, rk, scc, sccu, lances, ws, boiler: bu, bfw: bfwu, fgt, fgtu, seq, io, esd, feedAuto, notes, feedBlockReason };
+  const world: KilnWorld = { plant, k, bc, feed, rk, scc, sccu, lances, ws, boiler: bu, bfw: bfwu, fgt, fgtu, idfu, seq, io, esd, feedAuto, notes, feedBlockReason };
   setBoilerReady(world, false);
   if (state === 'hot') initHotKiln(world);
   else initColdKiln(world);
@@ -959,6 +970,7 @@ export function initColdKiln(w: KilnWorld): void {
   const seqs = [w.rk.seq, w.scc.seq];
   for (const s of seqs) s.frozen = true;
   for (let i = 0; i < 60; i++) plant.tick(1);
+  w.idfu.hv.init(w.k.fIdf.speed, w.k.fIdf.power, w.k.idfGas?.t ?? 20, w.k.d.ambientT);
   for (const s of seqs) {
     s.frozen = false;
     s.step = 10;
@@ -1031,5 +1043,6 @@ export function initHotKiln(w: KilnWorld, settleS = 1200): void {
     if (i === Math.min(300, settleS - 1)) for (const s of seqs) s.frozen = false;
     plant.tick(1);
   }
+  w.idfu.hv.init(k.fIdf.speed, k.fIdf.power, k.idfGas?.t ?? 100, k.d.ambientT);
   clearHistory(w);
 }

@@ -1,6 +1,7 @@
 /**
  * De rookgasreinigingsketen als geheel: ketel → gaskoeltoren → droge reactor → doekenfilter → verzadigingsquench +
- * polishing scrubber → (ID-fan, schouw). De spui van de scrubber gaat via de buffertank terug naar de koeltoren
+ * GGH1 (ruwe zijde) → verzadigingsquench +
+ * polishing scrubber → GGH1 (schone zijde) → (GGH2, ID-fan, schouw). De spui van de scrubber gaat via de buffertank terug naar de koeltoren
  * via T-09002 en de lansen (één tijdstap vertraging). Het filterstof gaat naar T-10001; F-10001 recirculeert een deel
  * naar de reactor, F-10002 brengt de rest naar de silo T-10002 (PD-0010). Alleen fysica: setpunten, regelaars en sequenties komen in de controllerlaag.
  */
@@ -13,6 +14,8 @@ import { WetScrubber } from './scrubber';
 import { QuenchWaterSystem } from './quenchWater';
 import { ResidueSystem } from './residue';
 import { LimeSystem } from './limeSystem';
+import { GasGasHeater } from './ggh';
+import { EmergencyWaterTank } from './emergencyTank';
 import { MW_TRACE, P_ATM_FGT as P_ATM, emissions, emptyStream, fromEmission, type EmissionKey, type FlueStream } from './stream';
 
 /** rookgas uit de ketel (gasvector + t + p) aanvullen met sporen en stof volgens de inlaatconfiguratie */
@@ -30,7 +33,8 @@ export function fgtInlet(gas: { n: ArrayLike<number>; t: number; p?: number }, c
   return s;
 }
 
-export type FgtPoint = 'inlet' | 'gct' | 'reactor' | 'baghouse' | 'stack';
+/** meetpunten: ggh = ruw gas na GGH1 (quenchinlaat), scrubber = uitlaat scrubber (vóór GGH1), stack = schoon gas na GGH1 */
+export type FgtPoint = 'inlet' | 'gct' | 'reactor' | 'baghouse' | 'ggh' | 'scrubber' | 'stack';
 
 export class FgtTrain {
   readonly gct: GasCoolingTower;
@@ -41,6 +45,9 @@ export class FgtTrain {
   readonly residue: ResidueSystem;
   /** kalkopslag en -dosering (LSD/LSF); de controller zet de geleverde kalk in de reactor */
   readonly lime: LimeSystem;
+  /** GGH1 E-12001 en noodwatertank T-12001 (PD-0012) */
+  readonly ggh: GasGasHeater;
+  readonly emTank: EmergencyWaterTank;
   /** stromen op de meetpunten (laatste stap) */
   readonly at: Record<FgtPoint, FlueStream>;
 
@@ -52,8 +59,10 @@ export class FgtTrain {
     this.qw = new QuenchWaterSystem(cfg.quenchWater);
     this.residue = new ResidueSystem(cfg.residue);
     this.lime = new LimeSystem(cfg.lime);
+    this.ggh = new GasGasHeater(cfg.ggh);
+    this.emTank = new EmergencyWaterTank(cfg.emergencyTank);
     const e = emptyStream();
-    this.at = { inlet: e, gct: e, reactor: e, baghouse: e, stack: e };
+    this.at = { inlet: e, gct: e, reactor: e, baghouse: e, ggh: e, scrubber: e, stack: e };
   }
 
   /** één tijdstap met rookgas uit de ketel (gasvector [kmol/s] in thermo.SPECIES) */
@@ -81,10 +90,15 @@ export class FgtTrain {
     const g2 = this.reactor.step(dt, g1);
     const g3 = this.baghouse.step(dt, g2);
     this.residue.step(dt, this.baghouse.out.discharged, this.baghouse.out.tOut);
-    const g4 = this.scrubber.step(dt, g3);
+    const gh = this.ggh.hot(g3);
+    // noodwater uit T-12001 (de controller zet de kleppen; het debiet volgt uit de tankdruk)
+    this.emTank.step(dt);
+    this.scrubber.inputs.emergency = this.emTank.out.flow / Math.max(1e-6, this.cfg.scrubber.quench.emergencyMax);
+    const g4 = this.scrubber.step(dt, gh);
+    const g5 = this.ggh.cold(dt, g4);
     this.qw.step(dt, this.scrubber.out.blowdown, this.scrubber.conc, this.scrubber.T);
-    Object.assign(this.at, { inlet, gct: g1, reactor: g2, baghouse: g3, stack: g4 });
-    return g4;
+    Object.assign(this.at, { inlet, gct: g1, reactor: g2, baghouse: g3, ggh: gh, scrubber: g4, stack: g5 });
+    return g5;
   }
 
   /** emissies op een meetpunt [mg/Nm³ droog bij de referentie-O2] */

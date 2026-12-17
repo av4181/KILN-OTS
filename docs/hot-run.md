@@ -52,13 +52,13 @@ Per symptoom staan hieronder de oorzaak, wat er in de OTS veranderd is en wat de
 **Oorzaak**
 
 - Er komt meer water in de tank dan de lansen verbruiken.
-- De scrubberspui via AIC-46112 (geleidbaarheid) loopt naar de tank (~1,5 kg/s).
+- De scrubberspui (AIC-12002 → FIC-12005, geleidbaarheid) loopt naar de tank (~1,5 kg/s).
 - Het lansverbruik van de EV-koeler (TICA-09006) is maar ~1,2 kg/s. Dat is lager bij weinig afval, want dan is het rookgas kouder.
 - XV-09001 (industriewater) is dicht boven 70 %, dus het surplus komt van de spui.
 
 **Operator**
 
-- AIC-46112 setpoint hoger zetten (bv. 80 → 100 mS/cm) of tijdelijk in MAN met een lagere output. Er wordt dan minder gespuid. Hou de scrubber-pH en -geleidbaarheid in de gaten.
+- AIC-12002 setpoint hoger zetten (bv. 80 → 100 mS/cm), of FIC-12005 tijdelijk in AUTO/MAN op een lager debiet (minimum 0,5 m³/h). Er wordt dan minder gespuid. Hou de scrubber-pH en -geleidbaarheid in de gaten.
 - TICA-09006 setpoint enkele graden lager zetten (bv. 195 → 185 °C). De lansen gebruiken dan meer water. Blijf ruim boven het zuurdauwpunt.
 - Controleren dat XV-09001 dicht is.
 - Boven LSHH (95 %) loopt de tank over naar IPW. Dat beschermt de tank, maar is water dat verloren gaat.

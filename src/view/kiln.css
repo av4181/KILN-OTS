@@ -261,3 +261,8 @@ table.comp td.num { text-align: right; font-family: Consolas, monospace; }
 .pid-svg .rose-a { fill: #1f5fa8; stroke: #123c6e; stroke-width: 1; }
 /* ketel: buizenbundels */
 .pid-svg .tube { stroke: #5d6878; stroke-width: 1.4; fill: none; }
+
+/* ── ID-fan HS-motor: elektrische gegevens (PD-0014) ── */
+.el-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 2px 0; border-bottom: 1px dotted #c7cfdb; }
+.el-row .el-k { color: var(--ink-2); }
+.el-row .vb-v { font-family: var(--mono, monospace); text-align: right; }

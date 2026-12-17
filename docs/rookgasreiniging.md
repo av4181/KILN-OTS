@@ -14,7 +14,8 @@ pulse-jet-sequencer staat in `src/model/control/pulseSequencer.ts`.
 
 ```
 ketel (~300–400 °C) → GCT gaskoeltoren (195 °C) → R droge reactor (Ca(OH)2 + NaHCO3) → F doekenfilter (6 compartimenten)
-   → Q verzadigingsquench (~64 °C) → C polishing scrubber (NaOH, NaHSO3) → [ID-fan, schouw]
+   → GGH1 E-12001 ruwe zijde (~135 °C) → T-12002 quench (~64 °C) → R-12001 caustic scrubber (NaOH)
+   → GGH1 schone zijde (~105 °C) → [GGH2/SCR PID 0013/0015 niet in het model] → ID-fan F-14001 → schouw T-14001
         ↑                                                   │ spui (geleidbaarheid)
         └──────── buffertank ← industriewater ──────────────┘
 ```
@@ -165,13 +166,13 @@ Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa bij het SANO-debiet (zit 
   | T-09002 + P-09001-A/B | LIAS-09001: XV-09001 industriewater (OSBL) aan < 40 %, dicht > 70 %; PICAS-09014 → spillback PCV-09001 (7 barg); SLL stopt de pompen, lage persdruk start de reservepomp |
   | Droge reactor | FIC-46030 kalk, FIC-46031 bicarbonaat in CAS van AIC-46032 (SOx na het filter), FIC-46033 kool |
   | Doekenfilter S-11001 | PD-0011a/b: PDIS-11007, compartimentkleppen, offline reiniging, asafvoer C-11001…09 (zie onder) |
-  | Quench/scrubber | pompen P-46101A/B en P-46102A/B; AIC-46110 pH, AIC-46111 redox, AIC-46112 geleidbaarheid, LIC-46113 niveau |
+  | GGH / quench / scrubber | PD-0012, zie § GGH, quench en scrubber hieronder |
   | Spui | scrubberspui → T-09002 (lanswater van de EV cooler), overloop → IPW |
-  | Schouw | CEMS AI-46201…06 |
+  | ID-fan + schouw | PD-0014, zie § ID-fan en schouw hieronder |
 
 - **Noodwater:**
   - EV cooler: geen noodwater op PD-0009; de bescherming is de SIS.
-  - Quench (XV-46103): automatisch boven 85 °C of zodra geen quenchpomp meer loopt.
+  - Quench: UIC-12001 opent XV-12001/XV-12002 (noodwatertank T-12001) boven 85 °C (UY-12001), bij FSA-12003 SLL of zodra geen quenchpomp meer loopt.
 - **SIS → noodschoorsteen** (via de SCC-vrijgave, zoals de ketelbeveiliging): TIAS-09008 uitlaat EV cooler
   > 260 °C (2oo3 TIA-09005A/B/C, 5 s) en quenchuitlaat > 95 °C (2oo3, 10 s).
 - **Begintoestand:**
@@ -241,6 +242,54 @@ Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa bij het SANO-debiet (zit 
 - **Displays:** BHF (L2, rookgaskant) en BHFCLEAN (L3, reiniging en asafvoer).
 - **Tests:** `tests/bagFilter.test.ts`. Instructeur: `fgtu.setAirLoss(true)` (persluchtuitval).
 
+## GGH, quench en scrubber (Struga PD-0012, `ggh.ts`, `emergencyTank.ts`, `controller/scrubberUnit.ts`)
+
+- **GGH1 E-12001:** gas/gas-warmtewisselaar met de wand als buffer (NTU per zijde ∝ m^−0,2, wandcapaciteit 9 MJ/K).
+  - Het ruwe gas (~185 °C) koelt tot ~135 °C vóór de quench; het schone gas (~61 °C) warmt op tot ~105 °C.
+  - Malfunctie `E-12001 fouling`: minder warmteoverdracht, meer Δp aan de ruwe zijde.
+  - Tags: TIA-12005, PIA-12005, PDIA-12002, PIA-12009, PDIA-12003, PIAS-12010.
+- **T-12002 quench:**
+  - TIA-12001 inlaat; TICAS-12002/3/4 uitlaat → UY-12001 (2oo3).
+  - UIC-12001 → XV-12001/XV-12002 (FC) noodwater; FRP-trip > 95 °C 2oo3 10 s.
+  - Natte wanden en leeglopende leidingen houden de quench ~15 s nat als de recirculatie wegvalt.
+- **T-12001 noodwatertank:**
+  - 15 m³ onder 4 barg perslucht (V-12101, PIAS-12011 AL 3 / SLL 2), LIAS-12002 (AL 60 / SLL 30 %), LSL-12001.
+  - Vullen via V-12401. Beide kleppen open ≈ 5 kg/s, goed voor ~50 min.
+  - Niet beschikbaar (SLL) blokkeert de afvalvoeding (C&E).
+- **R-12001:**
+  - Pompen: P-12002-A/B (quench, FSA-12003, PIAS-12003) en P-12001-A/B (caustic, FIA-12004). De standby-pomp start als de draaiende pomp uitvalt. LICAS-12004 SLL stopt alle pompen.
+  - pH: AT-12001/AT-12004 (gemiddelde) → AICA-12004 → NaOH (FIA-12002, PID 0019). Geen redoxregeling op deze P&ID.
+  - Spui: AIC-12002 geleidbaarheid → FIC-12005 in cascade, tussen 0,5 en 5 m³/h (noot 3) → T-09002.
+  - Make-up: LICAS-12004 → XV-12004 aan < 62 %, dicht > 72 %.
+  - Demister: de aanslag groeit in ~8 h. PDIAS-12006 > 3 mbar (S) of elke 4 h start de spoeling XV-12003 (120 s).
+- De lokale manometers PI-12001A/B / PI-12002A/B staan niet in de DCS (PI-12001A/B bestaat al op PD-0009).
+
+## ID-fan en schouw (Struga PD-0014, `plant/hvMotor.ts`, `controller/idFanUnit.ts`)
+
+- **M-14001:** HS-motor 6 kV / 355 kW / 1490 rpm met VSD.
+  - Regeling: SIC-14001 (VSD) krijgt het setpunt in cascade van PIC-02006 (kilndruk). Is de motor gestopt, dan volgt PIC-02006 het minimum.
+  - Elektrische gegevens zoals de reactorpompen in de HDPE-OTS:
+    - II-14001 stroom (HI = I_n 41,6 A, HH 1,1·I_n);
+    - JI-14001 vermogen;
+    - EI-14001 motorspanning (V/f);
+    - SI-14001 toerental;
+    - cos φ, frequentie en netvermogen op het display.
+  - Model: ijzer-/wrijvingsverliezen ∝ n, koperverliezen ∝ koppel²; stroom = √(I_w² + I_m²) met I_m = I_n·sin φ_n.
+- **Bewaking (HH = trip na 3 s):**
+  - TIA-14001 / TIA-14002 lagers (H 85 / HH 95 °C);
+  - TIA-14003 wikkeling TE-14003 (H 130 / HH 145 °C, eerste orde met eigen ventilatie);
+  - VIA-14001 / VIA-14002 trillingen (H 4,5 / HH 7,1 mm/s, ISO 10816);
+  - EA-14001 VSD-fout.
+- **HS-startregel:** max. 3 starts per uur koud en 2 warm (wikkeling > T_omg + ½·ΔT_n). Daarna "restart inhibit".
+- **Malfuncties `M-14001`:** lagerschade motor- en ventilatorzijde, verstopte motorkoeling, onbalans van de waaier (plus de bestaande VSD-trip en curvedegradatie van de ventilator).
+- **Ontwerp ID-fan:** 36 m³/s (was 32), omdat het gas na GGH1 warmer en dus volumineuzer is.
+- **Schouw T-14001** (mg/Nm³ droog bij de referentie-O2 van het FGT-model):
+  - FI-14001, AI-14001 stof, TI-14001, PI-14001, AI-14002 TOC (≈ 0,8 + 0,03·CO);
+  - AI-14003 O2, AI-14004 CO, AI-14005 SO2, AI-14006 HCl, AI-14008 H2O, AI-14009 HF, AI-14011 Hg;
+  - AI-14010 Cd+Tl en AI-14012 overige zware metalen (als fractie van het stof);
+  - AICA-14007 NOx uit het NOx-model van de SCC. De NH3-injectie (PID 0015) is niet gemodelleerd: alarm pas bij 800 mg/Nm³.
+  - De P&ID gebruikt PI-14001 en AI-14011 elk twee keer. Hier is de zuigdruk PIA-14001 en de metalen AI-14012.
+
 ## Kalkdosering (LSD/LSF)
 
 Zie FD-analyse § 7.3. De kalk voor R-10001 komt uit `fgt.lime` (silo T-16001, lijnen A/B). FIC-16021 volgt in CAS
@@ -248,7 +297,7 @@ de theoretische behoefte plus de HCl-correctie. De recirculatie (SIC-10002) volg
 
 ## Volgende stappen
 
-1. HMI-schermen L2 voor de droge reactor, het filter, de scrubber en de schouw; daarna de FGT-blokken op het overzicht.
+1. FGT-blokken op het overzicht; GGH2 en deNOx (PID 0013/0015) zodra die P&ID's er zijn.
 2. Scenario's en storingen: natte bodem (verstuivingslucht), gescheurde zak, bicarbonaatuitval, verlies van de
    recirculatie, pH-meterfout, compartiment uit dienst.
 3. Koude opstart van de FGT: voorverwarmen van het filter (≥ 140 °C), voorcoating met kalk, en het filter pas op het

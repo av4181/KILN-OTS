@@ -32,7 +32,8 @@ describe('FGT in de warme plant', () => {
     for (const d of [...w.fgtu.quenchPumps, ...w.fgtu.scrubberPumps]) d.setSp(0);
     let maxT = 0;
     for (let t = 0; t < 300; t++) { p.tick(1); maxT = Math.max(maxT, w.fgt.scrubber.out.tQuenchOut); }
-    expect(w.fgt.scrubber.inputs.emergency).toBe(1);
+    expect(w.fgt.scrubber.inputs.emergency).toBeGreaterThan(0.9); // T-12001 via XV-12001/12002 (UIC-12001)
+    expect(w.fgtu.scrub.emergency.active).toBe(true);
     expect(maxT).toBeLessThan(w.fgt.cfg.scrubber.quench.frpMax + 5);
     expect(w.fgtu.trip()).toBeNull();
   }, 300000);

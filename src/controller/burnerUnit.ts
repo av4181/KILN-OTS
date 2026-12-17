@@ -139,7 +139,7 @@ export function buildBurnerUnit(o: BurnerUnitOpts): BurnerUnit {
   kit.cond(mFan, 'TSHH', `Motor winding temperature high-high (TIAS-${n}001)`, () => plant.ai(`TIAS-${n}001`).pv > 145);
   mFan.meter = { amps: () => (fan.running ? 1.7 * Math.max(1, fan.power) : 0), rpm: () => 2960 * fan.speed };
   const flowNm3h = (kgs: number): number => (Math.max(0, kgs) * 3600) / 1.293;
-  const ficasAir = kit.pid(o.airTag, `Burner combustion air ${unit} (${o.airTag.replace('FICAS', 'FT')}) → FCV-${n}003`, fanUnit, 'Nm3/h', 0, 10000, () => ({ pv: flowNm3h(o.damper.m), status: 'GOOD' }), [W('WARNING', 'LO_ALM', 500), W('CRITICAL', 'LO_LO_ALM', 300)], { kp: 0.5, ti: 4, direct: false }, { sp: 0, out: 100, mode: 'CAS' });
+  const ficasAir = kit.pid(o.airTag, `Burner combustion air ${unit} (${o.airTag.replace('FICAS', 'FT')}) → FCV-${n}003`, fanUnit, 'Nm3/h', 0, 10000, () => ({ pv: flowNm3h(o.damper.m), status: 'GOOD' }), [W('WARNING', 'LO_ALM', 500), W('CRITICAL', 'LO_LO_ALM', 300)], { kp: 0.6, ti: 2, direct: false }, { sp: 0, out: 100, mode: 'CAS' });
   ficasAir.limits.gate = () => seq.step >= 40 && seq.step < 150 && !seq.tripped;
   const picas = kit.pid(`PICAS-${n}009`, `F-${n}001 discharge pressure → SIC-${n}001`, fanUnit, 'mbarg', 0, 100, () => ({ pv: fanNode.mbarg, status: 'GOOD' }), [W('WARNING', 'LO_ALM', 10), W('CRITICAL', 'LO_LO_ALM', 5)], { kp: 0.5, ti: 8, direct: false }, { sp: 35, out: 40, mode: 'AUTO' });
   picas.limits.gate = fanRunning;

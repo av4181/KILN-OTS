@@ -10,3 +10,5 @@ export * from './train';
 export * from './quenchWater';
 export * from './residue';
 export * from './limeSystem';
+export * from './ggh';
+export * from './emergencyTank';

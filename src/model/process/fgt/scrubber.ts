@@ -103,6 +103,8 @@ export interface ScrubberOut {
   /** drukval quench en kolom [Pa], flooding [–], gassnelheid kolom [m/s], vloeistofbelasting [m³/m²h], L/G [kg/kg] */
   dpQuench: number;
   dpColumn: number;
+  /** drukval van de demister [Pa] (deel van dpColumn) */
+  dpDemister: number;
   flooding: number;
   velocity: number;
   liquidLoad: number;
@@ -125,6 +127,10 @@ export class WetScrubber {
   /** water in de sump [kg], totalen [mol], temperatuur [°C] */
   M: number;
   mol: Liquor = zeroLiquor();
+  /** aanslag (zouten) op de demister 0…1: groeit in bedrijf (~8 h tot 1), de demisterspoeling wast ze af */
+  demisterFoul = 0;
+  /** nalopend quenchwater (film, leeglopende leidingen) [kg/s] */
+  private lqFilm = 0;
   T = 20;
   private readonly aCol: number;
   private readonly aQ: number;
@@ -137,7 +143,7 @@ export class WetScrubber {
     this.orp = cfg.orp ?? DEFAULT_ORP;
     this.out = {
       tQuenchOut: 20, tOut: 20, tLiquor: 20, pH: 7, orp: 0, kappa: 0, level: cfg.sump.levelNom, levelPct: 0, evaporation: 0,
-      dpQuench: 0, dpColumn: 0, flooding: 0, velocity: 0, liquidLoad: 0, lg: 0, absorbed: { HCl: 0, HF: 0, HBr: 0, SO2: 0, SO3: 0 },
+      dpQuench: 0, dpColumn: 0, dpDemister: 0, flooding: 0, velocity: 0, liquidLoad: 0, lg: 0, absorbed: { HCl: 0, HF: 0, HBr: 0, SO2: 0, SO3: 0 },
       blowdown: 0, overflow: 0, tds: 0, spec: speciate(zeroLiquor(), 20, this.orp), naohKgH: 0, bisulfiteKgH: 0,
     };
   }
@@ -175,7 +181,9 @@ export class WetScrubber {
     const h2oIn = gin.n[I.H2O];
     // ── verzadigingsquench ───────────────────────────────────────────────────────────────────────────────────────
     const emW = c.quench.emergencyMax * Math.min(1, Math.max(0, i.emergency));
-    const Lq = Math.max(0, i.quenchFlow) + emW;
+    // natte wanden en de leeglopende sproeileidingen houden de quench nog even nat als de recirculatie wegvalt (~15 s)
+    const Lq = Math.max(0, i.quenchFlow + emW, this.lqFilm);
+    this.lqFilm = Lq * Math.exp(-dt / 15);
     const rq = Math.sqrt(Lq / c.quench.lRef);
     const eh = 1 - Math.exp(-c.quench.ntuHeat * rq);
     g.t = this.T + (gin.t - this.T) * (1 - eh);
@@ -271,7 +279,10 @@ export class WetScrubber {
     const v = q / this.aCol;
     const F = v * Math.sqrt(rho);
     const uL = (Ls / 1000 / this.aCol) * 3600;
-    const dpCol = c.column.packingH * c.column.cDp * F * F * (1 + c.column.cL * uL) + c.column.dpDemister * (v / 1.8) ** 2;
+    if (i.demisterWash) this.demisterFoul = Math.max(0, this.demisterFoul - dt / 60);
+    else if (colOn) this.demisterFoul = Math.min(1, this.demisterFoul + dt / 28800);
+    const dpDem = c.column.dpDemister * (v / 1.8) ** 2 * (1 + 2 * this.demisterFoul);
+    const dpCol = c.column.packingH * c.column.cDp * F * F * (1 + c.column.cL * uL) + dpDem;
     const fFl = c.column.fFlood0 * Math.max(0.2, 1 - c.column.fFloodSlope * uL);
     const qQ = am3(gin);
     const dpQ = (c.quench.dpNom * rhoGas(gin) * qQ * qQ) / (c.quench.rhoNom * c.quench.qNom * c.quench.qNom);
@@ -281,7 +292,7 @@ export class WetScrubber {
     const level = this.M / 1000 / c.sump.area;
     Object.assign(this.out, {
       tQuenchOut: tQ, tOut: g.t, tLiquor: this.T, pH: sp2.pH, orp: sp2.orp, kappa: sp2.kappa, level, levelPct: (100 * level) / c.sump.levelMax,
-      evaporation: ev, dpQuench: dpQ, dpColumn: dpCol, flooding: F / fFl, velocity: v, liquidLoad: uL, lg: G > 0 ? Ls / G : 0,
+      evaporation: ev, dpQuench: dpQ, dpColumn: dpCol, dpDemister: dpDem, flooding: F / fFl, velocity: v, liquidLoad: uL, lg: G > 0 ? Ls / G : 0,
       absorbed: abs, blowdown: bd, overflow, tds: dissolvedSalts(this.conc).salt, spec: sp2, naohKgH: naoh * d.naohWt * 3600, bisulfiteKgH: bis * d.bisulfiteWt * 3600,
     });
     return g;

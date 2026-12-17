@@ -899,8 +899,11 @@ export class RotaryKilnPlant {
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // malfuncties (instructeur)
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  /** malfunctie-objecten van buiten het kilnmodel (FGT, HS-motor ID-fan) die de wereld hier registreert */
+  readonly extraMalf: Malfunctional[] = [];
   malfunctionables(): Malfunctional[] {
     return [
+      ...this.extraMalf,
       ...this.tx.values(),
       ...this.sw.values(),
       this.fKca,

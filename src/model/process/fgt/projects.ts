@@ -16,6 +16,8 @@ import type { ScrubberCfg } from './scrubber';
 import type { QuenchWaterCfg } from './quenchWater';
 import type { ResidueCfg } from './residue';
 import type { LimeCfg } from './limeSystem';
+import type { GghCfg } from './ggh';
+import type { EmergencyTankCfg } from './emergencyTank';
 
 export interface FgtInletCfg {
   /** referentie-O2 voor concentraties (SANO 7 % droog) */
@@ -42,6 +44,10 @@ export interface FgtCfg {
   quenchWater: QuenchWaterCfg;
   residue: ResidueCfg;
   lime: LimeCfg;
+  /** GGH1 E-12001 ruw/schoon gas (Struga PD-0012) */
+  ggh: GghCfg;
+  /** noodwatertank T-12001 (Struga PD-0012) */
+  emergencyTank: EmergencyTankCfg;
   /** emissiegrenzen aan de schouw [mg/Nm³ droog bij o2Ref] (SANO tabel 10/11, nominaal/maximaal) */
   limits: { HCl: number; SOx: number; HF: number; HBr: number; dust: number };
 }
@@ -102,5 +108,9 @@ export const SANO_FGT: FgtCfg = {
     siloCap: 30000, hopperCap: 400, vibRate: 0.4, vibRateDry: 0.1, screwMax: 300 / 3600, p0: 220, kLoad: 2000, pBlock: 600,
     truck: 25000, truckRate: 5.5, lsl: 0.25,
   },
+  // Struga PD-0012 (afmetingen niet op de P&ID: OTS-aannames). GGH1: ruw 180 → ~135 °C, schoon 60 → ~105 °C, Δp ~4,5 mbar per zijde.
+  ggh: { ntuHot: 1.4, ntuCold: 1.4, mHot: 17, mCold: 18, cWall: 9000, dpHot: 450, qHot: 23, rhoHot: 0.75, dpCold: 450, qCold: 17, rhoCold: 1.05 },
+  // T-12001: 15 m³ onder 4 barg perslucht; beide kleppen open ≈ 5 kg/s (= quench.emergencyMax) → ~50 min autonomie.
+  emergencyTank: { volume: 15, height: 3.5, pAir: 4, psv: 6, qMax: 5, pRef: 4.3, refill: 3, levelInit: 0.9 },
   limits: { HCl: 10, SOx: 50, HF: 1, HBr: 10, dust: 10 },
 };

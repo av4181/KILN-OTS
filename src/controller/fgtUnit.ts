@@ -41,6 +41,7 @@ import { MOTOR_CFG, VALVE_CFG, W, dcsKit, med3 } from './dcsKit';
 import { ConveyLine } from './conveyLine';
 import { buildLimeUnit, type LimeUnit } from './limeUnit';
 import { AshEvacuation, FilterCleaning, HgfSequence } from './filterCleaning';
+import { buildScrubberUnit, type ScrubberUnit } from './scrubberUnit';
 
 export const FGT_SIS = { quenchTHH: 95, evTHH: 260, evTAH: 230, quenchEmergency: 85 };
 /** setpunten EV-cooler-watersysteem */
@@ -62,10 +63,8 @@ export interface FgtUnit {
   bicFic: Pid;
   soxAic: Pid;
   carbonFic: Pid;
-  ph: Pid;
-  orp: Pid;
-  cond: Pid;
-  level: Pid;
+  /** GGH / quench / scrubber (PD-0012) */
+  scrub: ScrubberUnit;
   header: Pid;
   qwPumps: [DiscreteDevice, DiscreteDevice];
   /** PD-0011a/b: reiniging, asafvoer, compartimentstand (IN dienst / OUT of service / ISOlated) */
@@ -98,7 +97,7 @@ export interface FgtUnit {
   initHot(gas: { n: ArrayLike<number>; t: number; p?: number }): void;
   /** begintoestand koud: alles op omgevingstemperatuur, pompen en regelingen klaar */
   initCold(tAmb: number): void;
-  units: { gct: string[]; qw: string[]; reactor: string[]; residue: string[]; silo: string[]; bhf: string[]; ash: string[]; scrubber: string[]; cems: string[] };
+  units: { gct: string[]; qw: string[]; reactor: string[]; residue: string[]; silo: string[]; bhf: string[]; ash: string[]; scrubber: string[] };
   /** PD-0010: recirculatie (F-10001/V-10001), transport naar de silo (F-10002/V-10002), uitladen */
   recircLine: ConveyLine;
   transferLine: ConveyLine;
@@ -281,6 +280,8 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
     if (hot >= 0) return `Bag filter hopper temperature HH (TS-${11001 + hot})`;
     if (res.out.lsHigh) return 'Ash hopper T-10001 level high (LSH-10001)';
     if (res.out.siloHigh) return 'Fly ash silo T-10002 level high (LSH-10003)';
+    const em = scrub.releaseBlock();
+    if (em) return em;
     return null;
   };
   const filterInService = (): void => {
@@ -377,48 +378,15 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
     stop(): void { for (const d of [m10006, m10007, xv10001, m10008]) d.casCommand(0); loading.state = 'IDLE'; },
   };
 
-  // ── quench / scrubber ──
-  const quenchPumps: [DiscreteDevice, DiscreteDevice] = [
-    kit.dc('P-46101A', 'Quench recirculation pump A', U.S, 'MOTOR', MOTOR_CFG, 1),
-    kit.dc('P-46101B', 'Quench recirculation pump B', U.S, 'MOTOR', MOTOR_CFG, 0),
-  ];
-  const scrubberPumps: [DiscreteDevice, DiscreteDevice] = [
-    kit.dc('P-46102A', 'Scrubber recirculation pump A', U.S, 'MOTOR', MOTOR_CFG, 1),
-    kit.dc('P-46102B', 'Scrubber recirculation pump B', U.S, 'MOTOR', MOTOR_CFG, 0),
-  ];
-  const tq = ['A', 'B', 'C'].map((x, k) => kit.ai(`TT-46100${x}`, `Quench outlet temperature (TT-46100${x})`, U.S, 'degC', 0, 250, [], () => s.out.tQuenchOut + (k - 1) * 0.2, 1, 2));
-  const tQ = kit.ai('TIAS-46100', 'Quench outlet temperature 2oo3 (median)', U.S, 'degC', 0, 250, [W('WARNING', 'HI_ALM', 75), W('CRITICAL', 'HI_HI_ALM', FGT_SIS.quenchEmergency)], () => med3(tq[0].pv, tq[1].pv, tq[2].pv), 1, 0.5);
-  const xvQem = kit.dc('XV-46103', 'Quench emergency water (FC)', U.S, 'VALVE', VALVE_CFG, 0);
-  const aPh = kit.ai('AI-46110', 'Scrubber liquor pH (AT-46110A/B)', U.S, 'pH', 0, 14, [W('WARNING', 'LO_ALM', 5.5), W('WARNING', 'HI_ALM', 8.5)], () => s.out.pH, 2, 20);
-  const ph = kit.pid('AIC-46110', 'Scrubber pH → NaOH 25 % (FCV-46110)', U.S, 'pH', 0, 14, () => ok(aPh), [], { kp: 2, ti: 300, direct: false }, { sp: 7, out: 10, mode: 'AUTO' });
-  const aOrp = kit.ai('AI-46111', 'Scrubber liquor redox (AT-46111)', U.S, 'mV', -300, 700, [W('WARNING', 'HI_ALM', 300)], () => s.out.orp, 0, 20);
-  const orp = kit.pid('AIC-46111', 'Scrubber redox → NaHSO3 38 % (FCV-46111)', U.S, 'mV', -300, 700, () => ok(aOrp), [], { kp: 1, ti: 600, direct: true }, { sp: 150, out: 0, mode: 'AUTO' });
-  const aK = kit.ai('AI-46112', 'Scrubber liquor conductivity (AT-46112)', U.S, 'mS/cm', 0, 200, [W('WARNING', 'HI_ALM', 120)], () => s.out.kappa, 1, 20);
-  const cond = kit.pid('AIC-46112', 'Scrubber conductivity → blowdown to buffer tank (FCV-46112)', U.S, 'mS/cm', 0, 200, () => ok(aK), [], { kp: 3, ti: 600, direct: true }, { sp: 80, out: 0, mode: 'AUTO' });
-  const aL = kit.ai('LT-46113', 'Scrubber sump level (LT-46113)', U.S, 'm', 0, c.scrubber.sump.levelMax, [W('WARNING', 'LO_ALM', 0.8), W('WARNING', 'HI_ALM', 2.0)], () => s.out.level, 2, 3);
-  const level = kit.pid('LIC-46113', 'Scrubber sump level → softened water make-up (FCV-46113)', U.S, 'm', 0, c.scrubber.sump.levelMax, () => ok(aL), [], { kp: 4, ti: 600, direct: false }, { sp: c.scrubber.sump.levelNom, out: 20, mode: 'AUTO' });
-  kit.ai('TI-46115', 'Scrubber liquor temperature (TT-46115)', U.S, 'degC', 0, 120, [W('WARNING', 'HI_ALM', 80)], () => s.out.tLiquor, 1, 10);
-  kit.ai('PDI-46114', 'Scrubber differential pressure (PDT-46114)', U.S, 'mbar', 0, 30, [W('WARNING', 'HI_ALM', 15)], () => s.out.dpColumn / 100, 1, 2);
-  kit.ai('TI-46116', 'Scrubber gas outlet temperature (TT-46116)', U.S, 'degC', 0, 150, [], () => s.out.tOut, 1, 3);
-  kit.ai('FI-46117', 'NaOH consumption 100 % (OTS)', U.S, 'kg/h', 0, 200, [], () => s.out.naohKgH, 1, 10);
-
-  // ── CEMS ──
-  const cems: [string, string, string, number, number][] = [
-    ['AI-46201', 'HCl', 'mg/Nm3', 50, c.limits.HCl], ['AI-46202', 'SOx', 'mg/Nm3', 200, c.limits.SOx], ['AI-46203', 'dust', 'mg/Nm3', 30, c.limits.dust],
-    ['AI-46204', 'HF', 'mg/Nm3', 5, c.limits.HF], ['AI-46205', 'Hg', 'mg/Nm3', 0.1, 0.05], ['AI-46206', 'PCDD', 'ng/Nm3', 1, 0.1],
-  ];
-  for (const [tag, key, eu, hi, lim] of cems) {
-    kit.ai(tag, `Stack ${key} (CEMS, dry 7% O2)`, U.CEMS, eu, 0, hi, [W('WARNING', 'HI_ALM', lim)], () => emission(fgt.at.stack, key as never, o2), key === 'Hg' || key === 'PCDD' ? 3 : 1, 30)
-      .limits.gate = flowing;
-  }
-  kit.ai('TI-46209', 'Stack temperature (TT-46209)', U.CEMS, 'degC', 0, 200, [], () => fgt.at.stack.t, 1, 5);
-  kit.ai('FI-46210', 'Stack flow (wet, Nm3/h)', U.CEMS, 'Nm3/h', 0, 80000, [], () => (fgt.at.stack.n.reduce((a: number, x: number) => a + x, 0)) * 22.414 * 3600, 0, 5);
+  // ── GGH / quench / scrubber (PD-0012) ──
+  const scrub = buildScrubberUnit(plant, fgt, flowing);
+  const { quenchPumps, scrubberPumps } = scrub;
 
   // ── SIS ──
-  let tQhh = 0, tBhh = 0;
-  const votesQ = (): number => tq.filter((a) => a.pv > FGT_SIS.quenchTHH).length;
+  let tBhh = 0;
   const trip = (): string | null => {
-    if (tQhh >= 10) return 'FGT: quench outlet > 95 °C (FRP, 2oo3)';
+    const q = scrub.trip();
+    if (q) return q;
     if (tBhh >= 5) return 'FGT: EV cooler outlet TIAS-09008 > 260 °C (2oo3)';
     return null;
   };
@@ -475,15 +443,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
       inlet: run(m10003), recircFeed: run(m10002), recircBlower: run(m10005), transferFeed: run(m10001), transferBlower: run(m10004),
       loading: run(m10006) && run(m10007) && xv10001.position > 0.9 && run(m10008),
     });
-    // quench / scrubber
-    const nq = quenchPumps.filter(run).length, ns = scrubberPumps.filter(run).length;
-    s.inputs.quenchFlow = nq > 0 ? 16 : 0;
-    s.inputs.scrubberFlow = ns > 0 ? 56 : 0;
-    // noodwater: handmatig, bij hoge quenchtemperatuur, of meteen als er geen quenchpomp meer loopt terwijl er heet gas komt
-    const noPump = nq === 0 && fgt.at.baghouse.t > 100 && flowing();
-    s.inputs.emergency = xvQem.position > 0.5 || noPump || s.out.tQuenchOut > FGT_SIS.quenchEmergency ? 1 : 0;
-    s.inputs.naoh = ph.out / 100; s.inputs.bisulfite = orp.out / 100; s.inputs.blowdown = cond.out / 100; s.inputs.makeup = level.out / 100;
-    tQhh = votesQ() >= 2 ? tQhh + dt : 0;
+    scrub.pre(dt);
     tBhh = ts.filter((a) => a.pv > FGT_SIS.evTHH).length >= 2 ? tBhh + dt : 0;
   };
 
@@ -495,7 +455,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   };
 
   return {
-    recircLine, transferLine, loading, tic, limeFic: lime.fic, lime, bicFic: bic.p, soxAic, carbonFic: carbon.p, ph, orp, cond, level, header, qwPumps, cleaning, ash, hgf, oos, releaseBlock,
+    recircLine, transferLine, loading, tic, limeFic: lime.fic, lime, bicFic: bic.p, soxAic, carbonFic: carbon.p, header, qwPumps, cleaning, ash, hgf, oos, releaseBlock, scrub,
     isolated: (k: number) => xvOut[k].position < 0.05 && xvIn[k].position < 0.05 && gates[k].position < 0.05 && screws[k].position < 0.05,
     hgfStart: () => hgf.start(),
     initiateClean: () => cleaning.initiate(), compMode, setCompMode, airTank, quenchPumps, scrubberPumps,
@@ -506,6 +466,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
       g.init(195, 190);
       b.init(185, { ash: 0.25, Na2CO3: 0.05, NaCl: 0.1, Na2SO4: 0.1, CaOH2: 0.01 });
       s.init(64, { Na: 1.2, Cl: 1.0, S6: 0.08, S4: 0.004, F: 0.02 });
+      scrub.initHot();
       qw.M = c.quenchWater.tankArea * c.quenchWater.tankHeight * 0.55 * 1000;
       qw.T = 45;
       // feedforward vertrekpunt: waterbehoefte → TCV-opening bij ~7 barg persdruk en 4 barg luchtdruk
@@ -529,15 +490,12 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
         pi(header, qw.out.header, dt, 1.5, 15, true);
         pi(soxAic, emission(fgt.at.baghouse, 'SOx', o2), dt, 0.5, 240, true);
         bic.p.sp = (soxAic.out / 100) * 1200; bic.p.out = bic.p.ix = (100 * bic.p.sp) / 1200;
-        pi(ph, s.out.pH, dt, 2, 300, false);
-        pi(orp, s.out.orp, dt, 1, 600, true);
-        pi(cond, s.out.kappa, dt, 3, 600, true);
-        pi(level, s.out.level, dt, 4, 600, false);
+        scrub.initStep(dt);
         write(dt);
       }
       tic.ix = tic.out - ticFf();
       lineSteps = true;
-      tQhh = 0; tBhh = 0;
+      tBhh = 0;
     },
     initCold(tAmb: number) {
       g.init(tAmb, tAmb);
@@ -549,7 +507,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
       header.out = header.ix = 60;
       soxAic.out = soxAic.ix = 0;
       bic.p.sp = 0; bic.p.out = bic.p.ix = 0;
-      for (const p of [ph, orp, cond]) { p.out = p.ix = 0; }
+      scrub.initCold(tAmb);
       res.init(0.2, RESIDUE_COMP, 30000, tAmb);
       recircLine.setStopped(); transferLine.setStopped(); loading.stop();
       filterInService(); ash.setStopped(); hgf.setStopped(); cleaning.start = false;
@@ -567,8 +525,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
       bhf: ['PT-11008', 'PDIS-11007', 'PIAS-11009', 'TI-46042', 'AIA-46043', 'VI-11001', ...BHF_TAGS.outlet, ...BHF_TAGS.inlet,
         ...Array.from({ length: N }, (_, k) => [`PDI-${pdiNo(k)}`, `TS-${pdiNo(k)}`, `EH-${pdiNo(k)}`, `YS-${11001 + k}`]).flat(), 'PI-11001', 'PAL-11009', 'YS-11011', 'YS-11012'],
       ash: [...screws.map((d) => d.tag), 'M-11007', 'M-11008', 'M-11009', ...BHF_TAGS.screwSal, 'SAL-11004', 'SAL-11009', 'SAL-11005', ...BHF_TAGS.gate, ...Array.from({ length: N }, (_, k) => `LIAS-${pdiNo(k)}`)],
-      scrubber: ['P-46101A', 'P-46101B', 'P-46102A', 'P-46102B', 'TT-46100A', 'TT-46100B', 'TT-46100C', 'TIAS-46100', 'XV-46103', 'AI-46110', 'AIC-46110', 'AI-46111', 'AIC-46111', 'AI-46112', 'AIC-46112', 'LT-46113', 'LIC-46113', 'TI-46115', 'PDI-46114', 'TI-46116', 'FI-46117'],
-      cems: [...cems.map((x) => x[0]), 'TI-46209', 'FI-46210'],
+      scrubber: scrub.modules,
     },
   };
 }
