@@ -11,7 +11,7 @@
  */
 import { NS, airVec, cpFlow, hFlow } from '../thermo/thermo';
 import { DEFAULT_SORBENT, adsorb, react, stoichRatio, type ReactResult, type SorbentCfg } from './sorbent';
-import { am3, cloneStream, rhoGas, solveGasT, type FlueStream } from './stream';
+import { SOLIDS, am3, cloneStream, rhoGas, solveGasT, solidsTotal, zeroSolids, type FlueStream, type Solids } from './stream';
 
 export interface DryReactorCfg {
   name: string;
@@ -44,6 +44,9 @@ export interface DryReactorInputs {
   /** transportlucht [kg/s] per reagenslijn */
   airLime: number;
   airBicarb: number;
+  /** gerecirculeerd residu uit T-10001 via F-10001 [kg/s per stof] en zijn transportlucht [kg/s] */
+  recirc: Solids;
+  airRecirc: number;
   /** verwarmer transportlucht aan (anders omgevingstemperatuur) */
   heater: boolean;
   tAmb: number;
@@ -56,11 +59,13 @@ export interface DryReactorOut {
   vInner: number;
   dp: number;
   sr: { lime: number; soda: number };
+  /** gerecirculeerd residu [kg/s] */
+  recirc: number;
   react: ReactResult;
 }
 
 export class DryReactor {
-  readonly inputs: DryReactorInputs = { lime: 0, bicarb: 0, carbon: 0, airLime: 0, airBicarb: 0, heater: true, tAmb: 20 };
+  readonly inputs: DryReactorInputs = { lime: 0, bicarb: 0, carbon: 0, airLime: 0, airBicarb: 0, recirc: zeroSolids(), airRecirc: 0, heater: true, tAmb: 20 };
   readonly out: DryReactorOut;
   readonly volume: number;
   private readonly aInner: number;
@@ -73,7 +78,7 @@ export class DryReactor {
     this.aNeck = (Math.PI * cfg.dNeck ** 2) / 4;
     this.volume = this.aInner * cfg.hInner + aOuter * cfg.hOuter;
     this.sorbent = cfg.sorbent ?? DEFAULT_SORBENT;
-    this.out = { tOut: 20, residence: 0, vNeck: 0, vInner: 0, dp: 0, sr: { lime: 0, soda: 0 }, react: { removed: { HCl: 0, HF: 0, HBr: 0, SO2: 0, SO3: 0 }, eqLime: 0, eqSoda: 0, decomposed: 0 } };
+    this.out = { recirc: 0, tOut: 20, residence: 0, vNeck: 0, vInner: 0, dp: 0, sr: { lime: 0, soda: 0 }, react: { removed: { HCl: 0, HF: 0, HBr: 0, SO2: 0, SO3: 0 }, eqLime: 0, eqSoda: 0, decomposed: 0 } };
   }
 
   step(_dt: number, gin: FlueStream): FlueStream {
@@ -82,7 +87,7 @@ export class DryReactor {
     const g = cloneStream(gin);
     this.out.sr = stoichRatio(gin, Math.max(0, i.lime), Math.max(0, i.bicarb), c.purityLime, c.purityBicarb);
     // transportlucht
-    const airKg = Math.max(0, i.airLime) + Math.max(0, i.airBicarb);
+    const airKg = Math.max(0, i.airLime) + Math.max(0, i.airBicarb) + Math.max(0, i.airRecirc);
     if (airKg > 0) {
       const air = airVec(airKg / 28.96, 8);
       const tA = i.heater ? c.tTransport : i.tAmb;
@@ -96,6 +101,13 @@ export class DryReactor {
     g.s.NaHCO3 += bic * c.purityBicarb;
     g.s.ash += lime * (1 - c.purityLime) + bic * (1 - c.purityBicarb);
     g.s.AC += Math.max(0, i.carbon);
+    // recirculatie: residu (≈ 120 °C) mengt mee; onverbruikte kalk/soda reageert opnieuw in vlucht en op de koek
+    const rec = solidsTotal(i.recirc);
+    if (rec > 0) {
+      for (const s of SOLIDS) g.s[s] += Math.max(0, i.recirc[s]);
+      g.t -= (rec * 0.9 * Math.max(0, g.t - 120)) / Math.max(1e-6, cpFlow(g.n, g.t)); // kW
+    }
+    this.out.recirc = rec;
     // mantelverlies
     const q0 = am3(g);
     const tau = q0 > 0 ? this.volume / q0 : 0;

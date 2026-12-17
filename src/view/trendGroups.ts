@@ -85,6 +85,11 @@ export const TREND_GROUPS: TrendGroup[] = [
     pens: [ai('TIA-09001', 'T inlaat', 0, 500), pv('TICA-09006', 'T uitlaat', 100, 300), sp('TICA-09006', 'SP', 100, 300), out('TICA-09006', 'TCV %'), ai('FICA-09005', 'water lans 1 t/h', 0, 3), pv('PICAS-09014', 'persdruk barg', 0, 12), ai('LIAS-09001', 'niveau T-09002 %', 0, 100), ai('TIAS-09008', 'TIAS SIS', 0, 400)],
   },
   {
+    id: 'RESIDUE', title: 'Reactor & reststoffen', span: 3600,
+    note: 'PD-0010: recirculatie F-10002 (PIAS-10002, FI-10002) en transport naar de silo F-10001 (PIAS-10001, FI-10001), siloniveau en -gewicht, trechtertemperatuur en het stof na het filter. Een stijgende transportdruk wijst op een verstopping (AH → lijnfout).',
+    pens: [ai('PIAS-10002', 'p recirc mbarg', 0, 1500), ai('FI-10002', 'recirc t/h', 0, 3), ai('PIAS-10001', 'p silo mbarg', 0, 1500), ai('FI-10001', 'naar silo t/h', 0, 5), ai('LI-10004', 'silo %', 0, 100), ai('WT-10001', 'silo t', 0, 100), ai('TI-10001', 'T trechter', 0, 250), ai('AIA-46043', 'stof na filter', 0, 50)],
+  },
+  {
     id: 'FGT', title: 'Rookgasreiniging', span: 3600,
     note: 'EV-cooler T-09001: TICA-09006 → TCV-09001…09004 (lanswater), droge reactor (bicarbonaat in CAS op SOx na het filter), ΔP doekenfilter (zaagtand van de pulse-jet-reiniging), pH van de scrubber en de emissies aan de schouw (mg/Nm³ droog, 7 % O2).',
     pens: [pv('TICA-09006', 'T EV-cooler uit', 100, 300), out('TICA-09006', 'TCV lansen %'), ai('FI-46031', 'Bicarbonaat kg/h', 0, 1200), ai('AI-46032', 'SOx na filter', 0, 3000), ai('PDIA-46040', 'ΔP filter mbar', 0, 30), pv('AIC-46110', 'pH scrubber', 0, 14), ai('AI-46201', 'HCl schouw', 0, 20), ai('AI-46202', 'SOx schouw', 0, 100)],

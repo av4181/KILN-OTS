@@ -108,7 +108,7 @@ function makeLancesDisplay(scope: 'all' | 'rk' | 'scc'): DisplayDef {
   const ids = rows.map((r) => r.id);
   return {
     id: scope === 'all' ? 'LANCES' : scope === 'rk' ? 'RKLANCES' : 'SCCLANCES',
-    nav: scope === 'all' ? 'Lances' : scope === 'rk' ? 'RK lances' : 'SCC lances',
+    nav: scope === 'all' ? 'RK SCC Lances' : scope === 'rk' ? 'RK lances' : 'SCC lances',
     title: `${scope === 'all' ? 'RK & SCC' : scope === 'rk' ? 'ROTARY KILN' : 'SCC'} LIQUID LANCES FEEDING – ${ids.join(' / ')}`,
     revisions: ['P&ID B14.10980-ENG-PRO-PD-0003 rev.02'],
     level: scope === 'all' ? 2 : 3, parent: scope === 'all' ? 'HOME' : scope === 'rk' ? 'KILN' : 'SCC',

@@ -14,6 +14,7 @@ import type { DryReactorCfg } from './dryReactor';
 import type { GctCfg } from './gct';
 import type { ScrubberCfg } from './scrubber';
 import type { QuenchWaterCfg } from './quenchWater';
+import type { ResidueCfg } from './residue';
 
 export interface FgtInletCfg {
   /** referentie-O2 voor concentraties (SANO 7 % droog) */
@@ -38,6 +39,7 @@ export interface FgtCfg {
   scrubber: ScrubberCfg;
   /** watersysteem van de quench: T-09002, P-09001-A/B, TCV per lans, perslucht (Struga PD-0009) */
   quenchWater: QuenchWaterCfg;
+  residue: ResidueCfg;
   /** emissiegrenzen aan de schouw [mg/Nm³ droog bij o2Ref] (SANO tabel 10/11, nominaal/maximaal) */
   limits: { HCl: number; SOx: number; HF: number; HBr: number; dust: number };
 }
@@ -56,7 +58,7 @@ export const SANO_FGT: FgtCfg = {
   },
   // Dry_Reactor_Sizing: binnenkolom Ø1,6 × 17,5 m, buitenkolom Ø2,6 × 15,55 m, venturihals Ø1,1 m (≥ 2 s)
   reactor: {
-    name: 'R-46001 droge reactor', dInner: 1.6, hInner: 17.5, dOuter: 2.6, hOuter: 15.55, dNeck: 1.1,
+    name: 'R-10001 droge reactor', dInner: 1.6, hInner: 17.5, dOuter: 2.6, hOuter: 15.55, dNeck: 1.1,
     dpNom: 800, qNom: 24, rhoNom: 0.74, shellArea: 210, uShell: 0.5, purityLime: 0.93, purityBicarb: 0.98, tTransport: 90,
   },
   // Doekenfilter (DTS-0050 niet beschikbaar): ≤ 0,6 m/min nominaal, ≤ 0,8 m/min met één compartiment uit dienst,
@@ -64,7 +66,7 @@ export const SANO_FGT: FgtCfg = {
   baghouse: {
     name: 'F-46001 doekenfilter', compartments: 6, rows: 12, bagsPerRow: 13, bagD: 0.15, bagL: 6,
     k1: 6e4, k2: 1.5e5, dpFix: 200, qNom: 24, rhoNom: 0.74, pulseRemoval: 0.8, pulseAir: 0.12,
-    penetration: 1.5e-4, pulseSpike: 4, spikeTau: 60, pcddParticle: 0.5, pcddCake: 0.3, hg2Cake: 0.2,
+    penetration: 5e-5, pulseSpike: 4, spikeTau: 60, pcddParticle: 0.5, pcddCake: 0.3, hg2Cake: 0.2,
     shellArea: 180, uShell: 0.5, shellCap: 9000, hAin: 2, preheatPower: 60, hopperVolume: 15, bulkDensity: 600, dischargeRate: 0.2,
   },
   // DTS-0051 quench (Ø1,5 m, Δp 5 mbar, recirculatie > 50 m³/h = 10× de verdamping) en DTS-0052 scrubber
@@ -85,6 +87,12 @@ export const SANO_FGT: FgtCfg = {
   quenchWater: {
     tankArea: 4, tankHeight: 2.5, overflow: 2.3, pumpDp0: 10, pumpQmax: 4, kvLance: 0.25, kvSpill: 2.5,
     makeupFlow: 2, makeupT: 15, airSupply: 7, airNom: 4, airPerLance: 0.075, lances: 4,
+  },
+  // Struga PD-0010 (afmetingen niet op de P&ID: OTS-aannames). Recirculatie ~1,3 t/h, transport naar de silo ~3 t/h.
+  residue: {
+    hopperVolume: 12, bulkDensity: 600, lsHigh: 85, lsLow: 30, recircRate: 0.35, transferRate: 0.8, airRecirc: 0.1, airTransfer: 0.12,
+    pRecirc0: 250, pTransfer0: 350, kLoad: 300, siloVolume: 120, siloBulk: 650, siloHigh: 90, loadRate: 6, truck: 25000,
+    heaterSet: 120, uaHopper: 60, heaterPower: 6000,
   },
   limits: { HCl: 10, SOx: 50, HF: 1, HBr: 10, dust: 10 },
 };

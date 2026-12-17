@@ -1,7 +1,8 @@
 /**
  * De rookgasreinigingsketen als geheel: ketel → gaskoeltoren → droge reactor → doekenfilter → verzadigingsquench +
  * polishing scrubber → (ID-fan, schouw). De spui van de scrubber gaat via de buffertank terug naar de koeltoren
- * via T-09002 en de lansen (één tijdstap vertraging). Alleen fysica: setpunten, regelaars en sequenties komen in de controllerlaag.
+ * via T-09002 en de lansen (één tijdstap vertraging). Het filterstof gaat naar T-10001; F-10001 recirculeert een deel
+ * naar de reactor, F-10002 brengt de rest naar de silo T-10002 (PD-0010). Alleen fysica: setpunten, regelaars en sequenties komen in de controllerlaag.
  */
 import { I, type Vec } from '../thermo/thermo';
 import { Baghouse } from './baghouse';
@@ -10,6 +11,7 @@ import { GasCoolingTower } from './gct';
 import type { FgtCfg, FgtInletCfg } from './projects';
 import { WetScrubber } from './scrubber';
 import { QuenchWaterSystem } from './quenchWater';
+import { ResidueSystem } from './residue';
 import { MW_TRACE, P_ATM_FGT as P_ATM, emissions, emptyStream, fromEmission, type EmissionKey, type FlueStream } from './stream';
 
 /** rookgas uit de ketel (gasvector + t + p) aanvullen met sporen en stof volgens de inlaatconfiguratie */
@@ -35,6 +37,7 @@ export class FgtTrain {
   readonly baghouse: Baghouse;
   readonly scrubber: WetScrubber;
   readonly qw: QuenchWaterSystem;
+  readonly residue: ResidueSystem;
   /** stromen op de meetpunten (laatste stap) */
   readonly at: Record<FgtPoint, FlueStream>;
 
@@ -44,6 +47,7 @@ export class FgtTrain {
     this.baghouse = new Baghouse(cfg.baghouse);
     this.scrubber = new WetScrubber(cfg.scrubber);
     this.qw = new QuenchWaterSystem(cfg.quenchWater);
+    this.residue = new ResidueSystem(cfg.residue);
     const e = emptyStream();
     this.at = { inlet: e, gct: e, reactor: e, baghouse: e, stack: e };
   }
@@ -64,9 +68,14 @@ export class FgtTrain {
     this.gct.inputs.waterSalt = q.tds;
     this.gct.inputs.waterAcid = q.acid;
     this.gct.inputs.waterT = q.t;
+    // recirculatie uit T-10001 (vorige stap) naar de reactor
+    const r = this.residue.out;
+    this.reactor.inputs.recirc = r.recircSolids;
+    this.reactor.inputs.airRecirc = r.recirc > 0 || this.residue.inputs.recircBlower ? this.cfg.residue.airRecirc : 0;
     const g1 = this.gct.step(dt, inlet);
     const g2 = this.reactor.step(dt, g1);
     const g3 = this.baghouse.step(dt, g2);
+    this.residue.step(dt, this.baghouse.out.discharged, this.baghouse.out.tOut);
     const g4 = this.scrubber.step(dt, g3);
     this.qw.step(dt, this.scrubber.out.blowdown, this.scrubber.conc, this.scrubber.T);
     Object.assign(this.at, { inlet, gct: g1, reactor: g2, baghouse: g3, stack: g4 });

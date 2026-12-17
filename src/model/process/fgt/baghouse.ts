@@ -83,6 +83,8 @@ interface Row {
 }
 
 export interface BaghouseOut {
+  /** wat de draaisluizen afgeven (naar de BHF-transporteurs → T-10001) [kg/s per stof] */
+  discharged: Solids;
   dp: number;
   dpCake: number;
   /** filtratiesnelheid gemiddeld [m/min] (bruto, over de compartimenten in dienst) */
@@ -129,7 +131,7 @@ export class Baghouse {
     };
     this.out = {
       dp: 0, dpCake: 0, velocity: 0, qComp: new Array(N).fill(0), wComp: new Array(N).fill(0), tShell: [...this.tShell],
-      hopper: new Array(N).fill(0), hopperLevel: new Array(N).fill(0), dustIn: 0, dustOut: 0, efficiency: 1, pulseAirNm3h: 0, tOut: 20, inService: N,
+      hopper: new Array(N).fill(0), hopperLevel: new Array(N).fill(0), dustIn: 0, dustOut: 0, efficiency: 1, pulseAirNm3h: 0, tOut: 20, inService: N, discharged: zeroSolids(),
     };
   }
 
@@ -259,12 +261,13 @@ export class Baghouse {
     // trechters
     const hopper: number[] = [];
     const level: number[] = [];
+    const discharged = zeroSolids();
     for (let k = 0; k < N; k++) {
       const hs = this.hopperSolids[k];
       const m = solidsTotal(hs);
       if (i.discharge[k] && m > 0) {
         const f = Math.min(1, (c.dischargeRate * dt) / m);
-        for (const s of SOLIDS) hs[s] *= 1 - f;
+        for (const s of SOLIDS) { discharged[s] += (hs[s] * f) / dt; hs[s] *= 1 - f; }
       }
       const mm = solidsTotal(hs);
       hopper.push(mm);
@@ -274,7 +277,7 @@ export class Baghouse {
     const aOn = this.rowArea * c.rows * Math.max(1, nOn);
     Object.assign(this.out, {
       dp, dpCake, velocity: (Q / aOn) * 60, qComp, wComp: Array.from({ length: N }, (_, k) => this.rows[k].reduce((a, _r, r) => a + this.w(k, r), 0) / c.rows),
-      tShell: [...this.tShell], hopper, hopperLevel: level, dustIn, dustOut, efficiency: dustIn > 0 ? 1 - dustOut / dustIn : 1, tOut: out.t, inService: nOn,
+      tShell: [...this.tShell], hopper, hopperLevel: level, dustIn, dustOut, efficiency: dustIn > 0 ? 1 - dustOut / dustIn : 1, tOut: out.t, inService: nOn, discharged,
     });
     return out;
   }

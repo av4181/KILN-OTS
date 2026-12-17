@@ -181,6 +181,30 @@ Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa bij het SANO-debiet (zit 
 - **Waterbalans T-09002:** de scrubberspui (~1,5 kg/s) is groter dan het lanswater (~0,8–1,1 kg/s). Het vat staat
   daarom normaal op de overloop (92 %) en XV-09001 blijft dicht. Na de scrubber-P&ID (PD-0012) controleren. Tests: `tests/fgtWorld.test.ts`.
 
+## Reactor en reststoffen (Struga PD-0010, `residue.ts`, `controller/conveyLine.ts`)
+
+- **T-10001 baghouse bottom ash hopper:** ontvangt het filterstof via V-10003 (M-10003). De filtertrechters lossen alleen
+  als V-10003 draait. LSH-10001 stopt V-10003 en de BHF-transporteurs. Verder LSL-10002, verwarming E met TS-10001 en
+  PIA-10003 (lekluchtdruk van de draaischuiven).
+- **Routing:** de leidingen en interlocks op de P&ID tonen F-10001/V-10001 → silo en F-10002/V-10002 → reactor
+  (V-10102). LSH-10003 werkt op M-10004/M-10001 en LSL-10002 op M-10005. De titelstrook noemt F-10001 de
+  recirculatieblower; de OTS volgt de leidingen.
+- **Recirculatie** (~1,3 t/h): residu met onverbruikte kalk en soda gaat terug in de reactorhals. Daardoor zakt het
+  verse bicarbonaat (AIC-46032) en stijgt de stofbelasting van het filter.
+- **Lijnsequenties** (zoals in de referentie-DCS):
+  - START: blower → transportdruk > AL → draaischuif.
+  - STOP: draaischuif uit, 30 s leegblazen, blower uit.
+  - FORCE STOP: alles meteen uit.
+  - Lijnfout bij: blower uit, druk < SLL (5 s), druk > AH (20 s, verstopping: blower blijft blazen) of geen
+    toerentalmelding (SAL, 10 s). RESET kan pas als de oorzaak weg is.
+- **Transport naar de silo in batches:** start als LSL-10002 10 min vrij is en stopt op LSL. De recirculatie houdt
+  pas in als LSL langer dan 2 min actief is.
+- **Silo T-10002:** LI-10004, LSH-10003, WT-10001, filter met cleaning controller (MO-10001). Uitladen gebeurt via het
+  lokale paneel (M-10006/M-10007, XV-10001, balg M-10008) tot de vrachtwagen vol is (25 t, LSH-10008).
+- **Storingen (model):** `blockRecirc`, `blockTransfer`, `jam.{inlet, recircFeed, transferFeed}`. Ze staan nog niet
+  in het instructeurspaneel.
+- **Display** REACTOR (L2), trendgroep RESIDUE. Tests: `tests/residue.test.ts`.
+
 ## Volgende stappen
 
 1. HMI-schermen L2 voor de droge reactor, het filter, de scrubber en de schouw; daarna de FGT-blokken op het overzicht.
