@@ -110,3 +110,96 @@ Elke lijn heeft een eigen L4-sequentiedisplay (LS-L-02001 … LS-L-04002B). Daar
 - De hoofdsequentie van de hele lijn (FD 02.0 §3.2 stap 0–17), met OXI/RED, uitbrand- en afkoeltimers en de noodstroomsequentie.
 - Debiet MAX voor de brandstof en de verbrandingslucht als trip.
 - 1oo2 voor de lektestdruk.
+
+## 7. Rookgasreiniging: FD 02.5 / 02.6 / 02.9, de verduidelijkingen 02.20, de C&E-matrices en de sequentieschema's
+
+Bronnen:
+- FD 2181-439-CL-02.6 rev. 4/6 (HGF), 02.5 rev. 7 draft (ATS, ARE, ASD), 02.9 rev. 4/6 (LSD, LSF), 02.3 rev. 5
+  (FGR, SCA, WAC);
+- 02.20 rev. 0 "clarifications";
+- C&E 2181-439-CL-0X rev. 0 en CL-03.1 rev. 1 (met SIL);
+- "Sequence_BP_BC_project_20171021.vsdx" (stappenschema's van MAIN, RAM, KILN, FGR, HTB/BAE/SB, ATS, ARE, LSD, LSF,
+  HGF, HGF.AE, HGF.FC, KBU/SBU, SCR/SNCR).
+
+Blue Circle heeft een keramisch heetgasfilter met 10 compartimenten, droge kalkdosering zonder natte wasser en een
+tussentrechter voor het filterstof. De logica is vertaald naar de Struga-equivalenten.
+
+### 7.1 HGF → doekenfilter S-11001 (`controller/filterCleaning.ts`)
+
+| FD / C&E | In de OTS (Struga-tags) |
+|---|---|
+| HGF START / STOP / FORCED STOP, stappen 0–5, HGF-FLUEGAS.CLEAR | `HgfSequence`. STOP gaat pas door als de ID-fan stilstaat (C5). Knoppen op BHF (L2) en BHFCLEAN (L3) |
+| HGF.AE stappen 1–9 (M082 → M081 → M074/77 → M073/76 → trechterschroeven, stop met AE.TIMER1/2) | `AshEvacuation`: V-10003 (M-10003) → C-11009 → C-11007/C-11008 → C-11001…06; de schroef van een compartiment buiten dienst blijft stil |
+| HGF.FC stappen 1–6, TIME/DP-keuze, PBP.HGF.CLEAN, FC.TIMER1/2/3 | `FilterCleaning`. DP: start > SP1 = 20 mbar, reinigen tot < SP2 = 10 mbar (02.20: SP2 in stap 6). 120 s ΔP-controle per compartiment. TIME: één ronde per 60 min. Alarm bij max. reinigingstijd (TIMER3) |
+| Compartiment buiten dienst: operator, inlaatklep niet open, klepfout, schuif niet open, trechterniveau | OUT/ISO-knop, of automatisch bij schuif V-1155x dicht, LIAS SHH of een klepfout. Uitlaatklep dicht en schroef stil (02.20) |
+| Max. 1 compartiment buiten dienst (+1 in reiniging), uitlaatklep sluit alleen als ≥ N−2 andere open zijn | Weigering in `setCompMode`. HGF-stopvoorwaarde en alarm bij > 1 |
+| Weergave CLEANING / OUT OF SERVICE / ISOLATED (kleppen, schuif, schroef) | Lampjes per compartiment. ISOLATED vraagt ook de schuif dicht en de schroef stil |
+| Reinigingscontroller: S1…S10 vrijgave compartiment, S11 general release, S12 klaar | YS-11001…06 / YS-11011 / YS-11012 (stap 4) |
+| Thermostaatsturing trechterverwarming (02.20) | TS-1100n SL/SH → EH-1100n |
+| Lage persluchtdruk (PS-2660) | PAL-11009 → HOLD in stap 4 en startvoorwaarde HGF |
+
+### 7.2 ATS / ARE / ASD → reststoflijnen T-10001 (`controller/conveyLine.ts`)
+
+- **Gedeeltelijke verstopping** (FD "Alarms"):
+  - Transportdruk > H: de draaischuif staat 60 s stil.
+  - Is de druk dan terug, dan herstart ze na 20 s. Blijft ze hoog, dan volgt het alarm "partial obstruction".
+  - Bij HH volgt een forced stop: lijnfout, de blower blijft blazen.
+- **Drukalarmen** worden pas 30 s na de start van de blower actief.
+- **STOP:** leegblazen 300 s (ATS/ARE.TIMER3) voor de blower stopt.
+- **ARE:**
+  - Startvoorwaarde: de ID-fan draait.
+  - Toerental V-10002 (SIC-10002) = factor × toerental van de kalkdoseerschroef (145SIC-2550 = 145M084.SP1 × 145M122.1.RV).
+  - Zonder kalkdosering geen recirculatie.
+- **Niet overgenomen:**
+  - de transportluchtverwarmers en hun TIC (staan niet op PD-0010);
+  - de alternerende cycli filter-/ketelas (Struga heeft geen ketelas op die lijn);
+  - de ASD-vrijgave met automatische reset (het lokale paneel loopt al via LOAD TRUCK).
+
+### 7.3 LSD / LSF → kalkopslag en -dosering (`model/process/fgt/limeSystem.ts`, `controller/limeUnit.ts`, display LIME)
+
+- **Struga-P&ID:** PID 0016 ontbreekt nog, dus de tags zijn OTS-tags in sectie 16 (T-16001, M-16020/22/23/25A/B,
+  HV-16001/06/08/28A/B, PIAS-16029A/B, LS-16010, LT-16003, WT-16005, LSHH-16004).
+- **LSD-stappen per lijn:**
+  - blower → ejectorklep + draaischuif → doseerschroef → trechtervulling → doseerregeling;
+  - stop met nadraaitijd.
+- **Interlocks:** een draaischuif loopt alleen als de blower loopt, een schroef alleen als de draaischuif draait.
+- **Automatische omschakeling A ↔ B** bij een lijnfout (blower/draaischuif/schroef, druk HH/LL, ID-fan, klepfout):
+  - alarm "LSD line X failed";
+  - als beide lijnen gefaald zijn: "No lime dosing";
+  - RESET door de operator.
+- **Trechtervulling:** bodemvibrator en beluchtingspulsen zolang LS-16010 geen product ziet. Na 180 s volgt het alarm
+  "lime blockage".
+- **Doseerregeling:**
+  - FY-16021 = SR × stoichiometrisch voor HCl en SO2, als 20-min-gemiddelde. In de FD komt dit uit de
+    afvalsamenstelling × de voeding; de OTS gebruikt de zuurlast aan de FGT-inlaat.
+  - Correctie: AIC-16030 (HCl na het filter; FD: CEMS) × bereik. Daarnaast regelt FIC-16021 het schroeftoerental.
+  - Een vaste FIC-sturing van de kalk is er niet meer.
+- **LSF:**
+  - START opent de knijpklep en geeft de silofilterreiniging vrij (groene lamp).
+  - De vulling stopt bij STOP, bij silo vol of na de maximale vultijd (oranje lamp, daarna rood).
+  - LSHH sluit de knijpklep. TRUCK ARRIVES is een instructeursknop.
+
+### 7.4 C&E-matrix CL-03.1 (rookgasreiniging)
+
+| Oorzaak (C&E) | Effect in de OTS |
+|---|---|
+| PDT-2642 HH (filter) → MAIN STOP | PDIS-11007 > 30 mbar blokkeert de afvalvoeding |
+| PT-2641 LL (filterinlaat) → MAIN forced stop | PT-11008 < −60 mbarg blokkeert de voeding (CRITICAL-alarm) |
+| HGF-Fluegas.CLEAR = 0 → MAIN forced stop | HGF niet in stap 4 met rookgas → voeding geblokkeerd |
+| TT-2621…30 HH (trechtertemperatuur) → reject feed released = 0 | TS-1100n > 260 °C → voeding geblokkeerd |
+| LS-2506 H (tussentrechter) → reject released = 0, M082 en filterschroeven interlocked | LSH-10001 → voeding geblokkeerd, V-10003 en C-11009 interlocked (bestond) |
+| LS-2508 / LT-2510 HH (assilo) → reject released = 0, ATS stop | LSH-10003 → voeding geblokkeerd, transport naar de silo vergrendeld |
+| LSD: draaischuif / blower stil → schroef / draaischuif interlocked | zie 7.3 |
+| LSF: LS-2904 / LT-2903 HH → knijpklep interlocked | LSHH-16004 → HV-16001 |
+
+De blokkering zit in `fgtu.releaseBlock()`. Ze verschijnt in `feedBlockReason`, als permissive op het luik XV-01011 en
+in de voedingscyclus (stap "wait for feeding permissive").
+
+### 7.5 Wat (nog) niet is overgenomen
+
+- **FD 02.3 FGR/SCA/WAC (rev. 5):**
+  - De Struga-SCC heeft geen FGR-injectiebanken naar de SCC.
+  - De SCA-regeling van Struga (O2 met hoge keuze) bestond al.
+  - De terugval van de O2-meting naar de CEMS-O2 + 1 %-punt is een mogelijke uitbreiding.
+- **MAIN-sequentie** (stap 0–17, Visio blz. 2/3) en de noodstroomsequentie: zie § 6.
+- **SIL-niveaus:** de C&E vermeldt SIL 2/3 voor de brander-BMS. Dat staat al in de BMS-toetsing (§ 5).

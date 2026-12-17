@@ -15,6 +15,7 @@ import type { GctCfg } from './gct';
 import type { ScrubberCfg } from './scrubber';
 import type { QuenchWaterCfg } from './quenchWater';
 import type { ResidueCfg } from './residue';
+import type { LimeCfg } from './limeSystem';
 
 export interface FgtInletCfg {
   /** referentie-O2 voor concentraties (SANO 7 % droog) */
@@ -40,6 +41,7 @@ export interface FgtCfg {
   /** watersysteem van de quench: T-09002, P-09001-A/B, TCV per lans, perslucht (Struga PD-0009) */
   quenchWater: QuenchWaterCfg;
   residue: ResidueCfg;
+  lime: LimeCfg;
   /** emissiegrenzen aan de schouw [mg/Nm³ droog bij o2Ref] (SANO tabel 10/11, nominaal/maximaal) */
   limits: { HCl: number; SOx: number; HF: number; HBr: number; dust: number };
 }
@@ -93,6 +95,12 @@ export const SANO_FGT: FgtCfg = {
     hopperVolume: 12, bulkDensity: 600, lsHigh: 85, lsLow: 30, recircRate: 0.35, transferRate: 0.8, airRecirc: 0.1, airTransfer: 0.12,
     pRecirc0: 250, pTransfer0: 350, kLoad: 300, siloVolume: 120, siloBulk: 650, siloHigh: 90, loadRate: 6, truck: 25000,
     heaterSet: 120, uaHopper: 60, heaterPower: 6000,
+  },
+  // FD 2181-439-CL-02.9 (LSD/LSF) op het Struga-doseersysteem (PID 0016 ontbreekt: OTS-aannames). Silo 60 m³ kalkhydraat
+  // (~500 kg/m³), doseertrechter 0,8 m³, schroef 0–300 kg/h, vrachtwagen 25 t lossen met ~20 t/h.
+  lime: {
+    siloCap: 30000, hopperCap: 400, vibRate: 0.4, vibRateDry: 0.1, screwMax: 300 / 3600, p0: 220, kLoad: 2000, pBlock: 600,
+    truck: 25000, truckRate: 5.5, lsl: 0.25,
   },
   limits: { HCl: 10, SOx: 50, HF: 1, HBr: 10, dust: 10 },
 };

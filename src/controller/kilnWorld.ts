@@ -325,7 +325,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   // ── ketel (PID 0008) en voedingswater (PID 0007) ──
   const bfwu = buildBfwUnit(plant, ws);
   bu = buildBoilerUnit(plant, k, ws);
-  fgtu = buildFgtUnit(plant, fgt);
+  fgtu = buildFgtUnit(plant, fgt, { idfRunning: () => k.fIdf.running });
   const tic = sccu.tics;
   const ticas = sccu.ticas;
   const kilnPHH = (): boolean => [piA, piB, piC].filter((a) => a.pv > 2).length >= 2;
@@ -372,6 +372,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   cond(hatch, 'FLAPS', 'Lower flaps not closed', () => hatch.sp === 0 && !f.lowerClosed);
   cond(hatch, 'PERM', 'Feeding permissive: kiln at temperature (SEQ-02001 RUN, TIA-02001 ≥ 850 °C)', () => hatch.sp === 0 && !io.out.wasteRelease);
   cond(hatch, 'PHH', 'Kiln pressure high (PICS-02001)', () => hatch.sp === 0 && io.pChamberHH);
+  cond(hatch, 'FGT', 'Reject feed not released by the flue gas treatment (C&E CL-03.1)', () => hatch.sp === 0 && !!fgtu.releaseBlock());
   const door = dc('XV-01013', 'Drum loading sliding door (ZSO-01013 / ZC-01014)', U.DRUM, 'VALVE', { ...CYL_CFG, transitTime: 6 }, 0);
   cond(door, 'HATCH', 'Kiln hatch not closed (ZC-01012)', () => door.sp === 0 && !f.hatchClosed);
   cond(door, 'RAM', 'Pusher not retracted (ZSO-01009)', () => door.sp === 0 && !f.ramRetracted);
@@ -582,6 +583,8 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     // SCC-steunbrander uit bedrijf: de 1100 °C (halogeenhoudend afval > 1 % Cl, IED art. 50) is niet meer gegarandeerd
     if (scc.seq.tripped) return `SEQ-04001 tripped (first-out: ${scc.seq.firstOut ?? '?'}) – SCC support burner needed for 1100 °C; restart B-04001`;
     if (hardOnly) return null; // tijdelijke blokkeringen: de cyclus wacht in stap 8
+    // C&E 2181-439-CL-03.1: oorzaken in de rookgasreiniging die "reject feed released" op 0 zetten
+    { const fb = fgtu.releaseBlock(); if (fb) return `Flue gas treatment: ${fb}`; }
     if (!io.out.wasteRelease) return `Kiln not at temperature (TICS-04002 ${tic.pv.toFixed(0)} °C, release ≥ ${KILN_SEQ_CFG.heat.sp - 50} °C)`;
     if (ticas.pv < 850) return `SCC below 850 °C (TICAS-04001 ${ticas.pv.toFixed(0)} °C) – start / raise the SCC burner B-04001`;
     if (io.pChamberHH) return 'Kiln pressure high (PICS-02001)';
@@ -615,7 +618,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
       { label: 'Open lower flaps', enter: cyl(lower, 1), done: () => f.lowerOpen, maxTime: 20 },
       { label: 'Drop batch into pusher section', done: after(() => chuteEm, 6), maxTime: 20 },
       { label: 'Close lower flaps', enter: cyl(lower, 0), done: () => f.lowerClosed, maxTime: 20 },
-      { label: 'Wait for feeding permissive (kiln at temperature)', done: () => io.out.wasteRelease && !io.pChamberHH, maxTime: 7200 },
+      { label: 'Wait for feeding permissive (kiln at temperature, flue gas treatment ok)', done: () => io.out.wasteRelease && !io.pChamberHH && !fgtu.releaseBlock(), maxTime: 7200 },
       { label: 'Open kiln hatch', enter: cyl(hatch, 1), done: () => f.hatchOpen, maxTime: 25 },
       { label: 'Pusher forward (ZC-01010)', enter: () => { f.ramToIntermediate = false; ram.casCommand(1); }, done: () => f.ramForward, maxTime: 45 },
       { label: 'Pusher back to intermediate position', enter: () => { f.ramToIntermediate = true; ram.casCommand(0); }, done: () => f.ram.pos <= f.cfg.ramIntermediate + 0.02, maxTime: 30 },
@@ -684,6 +687,8 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     { tag: 'R-10001', description: 'Dry reactor R-10001 (PID 0010) – reagent dosing lime, bicarbonate, activated carbon (PID 0016)', area: 'RK_AREA', modules: fgtu.units.reactor },
     { tag: 'T-10001', description: 'Baghouse bottom ash hopper T-10001 + recirculation F-10001 / transport F-10002 (PID 0010)', area: 'RK_AREA', modules: fgtu.units.residue },
     { tag: 'T-10002', description: 'Fly ash storage silo T-10002 (PID 0010)', area: 'RK_AREA', modules: fgtu.units.silo },
+    { tag: 'T-16001', description: 'Lime storage and dosing LSD – silo T-16001, dosing lines A/B (FD 02.9; PID 0016 provisional)', area: 'RK_AREA', modules: fgtu.lime.units.lsd },
+    { tag: 'LSF-16', description: 'Lime silo filling LSF (FD 02.9)', area: 'RK_AREA', modules: fgtu.lime.units.lsf },
     { tag: 'S-11001', description: 'Bag house filter S-11001 – flue gas side and cleaning (PID 0011a/b)', area: 'RK_AREA', modules: fgtu.units.bhf },
     { tag: 'C-11009', description: 'Bag filter ash removal – screw conveyors C-11001…C-11009 (PID 0011b)', area: 'RK_AREA', modules: fgtu.units.ash },
     { tag: 'C46002', description: 'Quench Q46001 + polishing scrubber C46002 + blowdown buffer (FGT)', area: 'RK_AREA', modules: fgtu.units.scrubber },
@@ -773,7 +778,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     const drumBusy = drumEm.state === 'Running' && drumEm.stepIndex >= 3;
     // batchsturing (WY-01001): de cyclus start pas als de chute het batchgewicht bevat (WIAS-01001 ≥ 95 % van de batch);
     // de doorzet is dus min(apron feeder, batch × cycli/h) – een grotere batch geeft echt een grotere lading
-    if (feedAuto.on && chuteEm.state !== 'Running' && !drumBusy && feedAuto.timer >= period && io.out.wasteRelease && pv('WIAS-01001') >= 0.95 * feedAuto.batchKg) {
+    if (feedAuto.on && chuteEm.state !== 'Running' && !drumBusy && feedAuto.timer >= period && io.out.wasteRelease && !fgtu.releaseBlock() && pv('WIAS-01001') >= 0.95 * feedAuto.batchKg) {
       if (chuteEm.run('CYCLE').ok) feedAuto.timer = 0;
     }
     plant.alarms.set(autoDef, !feedAuto.on && chuteEm.state === 'Failed', 'Feeding cycle failed – auto feeding stopped', null);

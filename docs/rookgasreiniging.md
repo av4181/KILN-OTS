@@ -221,8 +221,9 @@ Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa bij het SANO-debiet (zit 
   - XSOV: 12 per compartiment, één per rij.
   - Offline reinigen: poppet dicht → ZSC → 12 pulsen om de 4 s → 10 s nazakken → poppet open → volgend compartiment.
     Is er al een compartiment buiten dienst, dan wordt online gereinigd.
-  - Start bij ΔP > 15 mbar of na 60 min; stop na een compartiment als ΔP < 13 mbar. INITIATE CLEANING doet één
-    volledige ronde.
+  - Volgens FD 02.6 (HGF.FC, zie FD-analyse § 7.1): ΔP-modus start > 20 mbar en reinigt tot < 10 mbar, met 120 s
+    ΔP-controle per compartiment. De tijdsmodus doet één ronde per 60 min. CLEAN doet één volledige ronde.
+  - De HGF-hoofdsequentie (START/STOP/FORCED STOP) en de asafvoer (HGF.AE) volgen de FD-stappen.
   - YS-11001…06: compartiment n in reiniging. YS-11011: general release. YS-11012: cleaning finished.
 - **Asafvoer:**
   - Trechterschroeven C-11001…06 (M-11001…06, SAL) en schuiven V-11559…64 (handbediend) → C-11007 (comp. 1–3) /
@@ -239,6 +240,11 @@ Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa bij het SANO-debiet (zit 
   - G-11001…11003 zijn niet gemodelleerd.
 - **Displays:** BHF (L2, rookgaskant) en BHFCLEAN (L3, reiniging en asafvoer).
 - **Tests:** `tests/bagFilter.test.ts`. Instructeur: `fgtu.setAirLoss(true)` (persluchtuitval).
+
+## Kalkdosering (LSD/LSF)
+
+Zie FD-analyse § 7.3. De kalk voor R-10001 komt uit `fgt.lime` (silo T-16001, lijnen A/B). FIC-16021 volgt in CAS
+de theoretische behoefte plus de HCl-correctie. De recirculatie (SIC-10002) volgt het toerental van de doseerschroef.
 
 ## Volgende stappen
 

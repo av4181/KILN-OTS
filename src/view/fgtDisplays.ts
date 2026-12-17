@@ -220,7 +220,7 @@ export const reactorDisplay: DisplayDef = {
       line([1030, neckY, 412, neckY], 'conveyorl', true), ...handValve(500, neckY, 'V-10102'),
     );
     svg.append(connector(app, 476, 492, 80, 'BHF ►'), connector(app, 330, 866, 140, '◄ QUENCH', 'QUENCH'));
-    add(pidGem(app, 'FIC-46030', 30, 60)); add(aiGem(app, 'FI-46030', 190, 72));
+    add(pidGem(app, 'FIC-16021', 30, 60)); add(aiGem(app, 'FI-16021', 190, 72));
     add(pidGem(app, 'FIC-46031', 30, 135)); add(aiGem(app, 'FI-46031', 190, 147));
     add(pidGem(app, 'AIC-46032', 30, 210)); add(aiGem(app, 'AI-46032', 190, 222));
     add(pidGem(app, 'FIC-46033', 30, 285)); add(aiGem(app, 'FI-46033', 190, 297));
@@ -229,7 +229,8 @@ export const reactorDisplay: DisplayDef = {
     box(30, 440, 290, 'SR lime · NSR bicarb', () => `${fmt(r.out.sr.lime, 2)} · ${fmt(r.out.sr.soda, 2)}`);
     box(30, 475, 290, 'Recirculated residue', () => `${fmt(3.6 * r.out.recirc, 2)} t/h`);
     add(aiGem(app, 'TI-46034', 190, 520)); svg.append(sig([308, 538, 330, 538]));
-    svg.append(text(30, 700, 'Dosing tags are provisional (SANO style) until P&ID 0016.', 'glabel dim'));
+    svg.append(text(30, 700, 'Lime: LSD (FD 02.9) – OTS tags until P&ID 0016; bicarbonate/AC provisional (SANO style).', 'glabel dim'),
+      connector(app, 30, 720, 290, 'LIME STORAGE & DOSING (LSD) ►', 'LIME'));
 
     // ── T-10001 ──
     const HX0 = 700, HX1 = 900, HY0 = 210, HY1 = 300, HYA = 400;
@@ -293,7 +294,7 @@ export const reactorDisplay: DisplayDef = {
       ['RESET', 'Reset the line fault (only when the cause is gone)', () => l.reset()],
     ];
     panel(580, 'RECIRCULATION TO R-10001 (F-10002 / V-10002)', () => fu.recircLine.status, () => fu.recircLine.state === 'FAULT',
-      ['Residue to reactor', () => `${fmt(3.6 * res.out.recirc, 2)} t/h · ${fmt(res.out.pRecirc, 0)} mbarg`], lineBtns(fu.recircLine));
+      ['Residue · SIC-10002', () => `${fmt(3.6 * res.out.recirc, 2)} t/h · ${fmt(100 * res.inputs.recircSpeed, 0)} % · ${fmt(res.out.pRecirc, 0)} mbarg`], lineBtns(fu.recircLine));
     panel(915, 'TRANSPORT TO SILO (F-10001 / V-10001)', () => fu.transferLine.status, () => fu.transferLine.state === 'FAULT',
       ['Residue to silo', () => `${fmt(3.6 * res.out.transfer, 2)} t/h · ${fmt(res.out.pTransfer, 0)} mbarg`], lineBtns(fu.transferLine));
     panel(1250, 'TRUCK LOADING (local control panel)', () => fu.loading.state, () => fu.loading.state === 'TRUCK FULL',
@@ -391,22 +392,27 @@ export const bagFilterDisplay: DisplayDef = {
     add(aiGem(app, 'PDIS-11007', 30, 530)); svg.append(sig([148, 548, 340, 548]));
     add(aiGem(app, 'PIAS-11009', 1462, 440));
     add(aiGem(app, 'VI-11001', 30, 575)); add(aiGem(app, 'AIA-46043', 30, 615)); add(aiGem(app, 'TI-46042', 30, 655));
-    svg.append(text(30, 70, 'FILTER CLEANING SEQUENCE', 'glabel b'));
-    box(30, 78, 290, 'Status', () => fu.cleaning.stateText, () => fu.cleaning.state === 'HOLD');
-    cmdButtons(stage, 30, 116, 290, [
-      ['START', 'Release automatic cleaning (ΔP / max. interval)', () => { fu.cleaning.start(); }],
-      ['STOP', 'Stop automatic cleaning (the running compartment is finished)', () => { fu.cleaning.stop(); }],
-      ['INITIATE CLEANING', 'One complete cleaning round now', () => { fu.cleaning.initiate(); }],
+    // HGF-hoofdsequentie (FD 02.6 operator interface)
+    svg.append(text(30, 66, 'HOT GAS FILTER SEQUENCE (HGF)', 'glabel b'));
+    box(30, 72, 290, 'Step', () => `${fu.hgf.step} ${fu.hgf.stepName}`, () => fu.hgf.message !== '');
+    cmdButtons(stage, 30, 106, 290, [
+      ['START HGF', 'Start ash evacuation, open the outlet dampers, enable filter cleaning (FD 02.6 §2.1)', () => fu.hgfStart()],
+      ['STOP HGF', 'Stop filter cleaning – only once the ID fan is stopped (C5)', () => fu.hgf.stop()],
+      ['FORCED STOP HGF', 'All HGF sequences to step 0, stop all rotating equipment', () => { fu.hgf.forcedStop(); }],
     ]);
-    box(30, 150, 290, 'Selected comp. / next', () => `${fu.cleaning.comp >= 0 ? fu.cleaning.comp + 1 : '–'} / ${fu.cleaning.next + 1}`);
-    box(30, 185, 290, 'Since last cleaning', () => `${fmt(fu.cleaning.tSince / 60, 0)} min`);
-    svg.append(text(30, 250, 'ASH REMOVAL SEQUENCE', 'glabel b'));
-    box(30, 258, 290, 'Status', () => fu.ash.status, () => fu.ash.state === 'RUNNING' && fu.ash.status !== 'RUNNING');
-    cmdButtons(stage, 30, 296, 290, [
-      ['START', 'Start C-11009, then C-11007/C-11008, then the hopper screws', () => { fu.ash.start(); }],
-      ['STOP', 'Stop the hopper screws, run out the collecting screws', () => { fu.ash.stop(); }],
+    const clear = lampSvg(30, 136, 290, 'HGF-FLUEGAS.CLEAR');
+    svg.append(clear.g);
+    svg.append(text(30, 176, 'FILTER CLEANING (HGF.FC)', 'glabel b'));
+    box(30, 182, 290, 'Status', () => fu.cleaning.stateText, () => fu.cleaning.hold || fu.cleaning.timer3Alarm);
+    cmdButtons(stage, 30, 216, 290, [
+      ['ΔP BASED', 'Delta P based filter cleaning: start > SP1 (20 mbar), clean until < SP2 (10 mbar)', () => { fu.cleaning.mode = 'DP'; }],
+      ['TIME BASED', 'Time based filter cleaning: one round every FC.TIMER1 (60 min)', () => { fu.cleaning.mode = 'TIME'; }],
+      ['CLEAN', 'PBP.HGF.CLEAN – one complete cleaning round now', () => fu.initiateClean()],
     ]);
-    svg.append(connector(app, 30, 335, 290, 'CLEANING & ASH REMOVAL (L3) ►', 'BHFCLEAN'));
+    box(30, 246, 290, 'Mode · next comp. · since', () => `${fu.cleaning.mode} · ${fu.cleaning.next + 1} · ${fmt(fu.cleaning.tSince / 60, 0)} min`);
+    svg.append(text(30, 296, 'ASH EVACUATION (HGF.AE)', 'glabel b'));
+    box(30, 302, 290, 'Step', () => `${fu.ash.step} ${fu.ash.stepName}`, () => fu.ash.run && fu.ash.status.includes('not running'));
+    svg.append(connector(app, 30, 345, 290, 'CLEANING & ASH REMOVAL (L3) ►', 'BHFCLEAN'));
     box(30, 720, 290, 'v filt. · in service', () => `${fmt(b.out.velocity, 2)} m/min · ${b.out.inService}/6`, () => b.out.velocity > 0.8);
     box(30, 755, 290, 'Cleaning air', () => `${fmt(b.out.pulseAirNm3h, 0)} Nm³/h`);
     svg.append(connector(app, 30, 800, 140, '◄ REACTOR', 'REACTOR'), connector(app, 180, 800, 140, 'HOME', 'HOME'));
@@ -416,11 +422,12 @@ export const bagFilterDisplay: DisplayDef = {
     return {
       el: outer, gems,
       update: () => {
+        clear.set(fu.hgf.clear ? '#3cb043' : '#e04040');
         for (let k = 0; k < 6; k++) {
-          const m = fu.compMode[k];
+          // FD 02.6: CLEANING (in reiniging), OUT OF SERVICE (HGF.COMPX.OOSERVICE), ISOLATED (kleppen, schuif, schroef)
           lamps[k].c.set(fu.cleaning.isCleaning(k) ? '#3cb043' : null);
-          lamps[k].o.set(m === 'OUT' || (fu.cleaning.isCleaning(k) && fu.cleaning.closing) ? '#ffd23f' : null);
-          lamps[k].i.set(m === 'ISO' ? '#ff8c3a' : null);
+          lamps[k].o.set(fu.oos(k) ? '#ffd23f' : null);
+          lamps[k].i.set(fu.isolated(k) ? '#ff8c3a' : null);
           const on = b.compartmentsInService[k];
           bagCells[k].setAttribute('style', `fill:${on ? heat(b.out.tShell[k]) : '#c9cdd4'}`);
         }
@@ -490,7 +497,7 @@ export const bagCleaningDisplay: DisplayDef = {
 
     // lokaal paneel: YS-lampjes
     const ys: { tag: string; label: string; get: () => boolean }[] = [
-      ...Array.from({ length: 6 }, (_, k) => ({ tag: `YS-${11001 + k}`, label: `Compartment ${k + 1}`, get: () => fu.cleaning.isCleaning(k) })),
+      ...Array.from({ length: 6 }, (_, k) => ({ tag: `YS-${11001 + k}`, label: `Compartment ${k + 1}`, get: () => fu.cleaning.release(k) })),
       { tag: 'YS-11011', label: 'General release', get: () => fu.cleaning.generalRelease },
       { tag: 'YS-11012', label: 'Cleaning finished', get: () => fu.cleaning.finished },
     ];
@@ -500,26 +507,28 @@ export const bagCleaningDisplay: DisplayDef = {
       return l;
     });
     // sequenties
-    svg.append(text(1225, 310, 'FILTER CLEANING SEQUENCE', 'glabel b'));
-    box(1225, 318, 345, 'Status', () => fu.cleaning.stateText, () => fu.cleaning.state === 'HOLD');
-    box(1225, 404, 345, 'Step', () => fu.cleaning.stepText, () => fu.cleaning.message !== '');
+    svg.append(text(1225, 310, 'FILTER CLEANING (HGF.FC) – FD 2181-439-CL-02.6', 'glabel b'));
+    box(1225, 318, 345, 'Status', () => fu.cleaning.stateText, () => fu.cleaning.hold);
     cmdButtons(stage, 1225, 354, 345, [
-      ['START', 'Release automatic cleaning: ΔP > 15 mbar (PDIS-11007) or 60 min since the last cleaning', () => { fu.cleaning.start(); }],
-      ['STOP', 'Stop automatic cleaning (the running compartment is finished)', () => { fu.cleaning.stop(); }],
-      ['INITIATE CLEANING', 'One complete cleaning round now', () => { fu.cleaning.initiate(); }],
-      ['OFFLINE / ONLINE', 'Toggle offline cleaning (outlet poppet closed during the pulses)', () => { fu.cleaning.offline = !fu.cleaning.offline; }],
+      ['ΔP BASED', 'Delta P based filter cleaning (HGF.FC.DP): start > SP1, clean until < SP2', () => { fu.cleaning.mode = 'DP'; }],
+      ['TIME BASED', 'Time based filter cleaning (HGF.FC.TIME): one round every FC.TIMER1', () => { fu.cleaning.mode = 'TIME'; }],
+      ['CLEAN', 'PBP.HGF.CLEAN – one complete cleaning round', () => fu.initiateClean()],
+      ['ACK TIMER3', 'Acknowledge "maximum cleaning cycle time reached"', () => { fu.cleaning.ackTimer3(); }],
     ]);
+    box(1225, 404, 345, 'Step', () => fu.cleaning.stepText, () => fu.cleaning.message !== '');
     box(1225, 440, 345, 'Selected comp. for cleaning', () => (fu.cleaning.comp >= 0 ? String(fu.cleaning.comp + 1) : '–'));
     box(1225, 475, 345, 'Next comp. to be cleaned', () => String(fu.cleaning.next + 1));
-    box(1225, 510, 345, 'Time since last cleaning', () => `${fmt(fu.cleaning.tSince / 60, 0)} min`);
-    box(1225, 545, 345, 'Mode · ΔP start/stop', () => `${fu.cleaning.offline ? 'OFFLINE' : 'ONLINE'} · 15 / 13 mbar`);
+    box(1225, 510, 345, 'Time since last cleaning (FC.TIMER1)', () => `${fmt(fu.cleaning.tSince / 60, 0)} min`);
+    box(1225, 545, 345, 'Mode · SP1/SP2 · T2/T3', () => `${fu.cleaning.mode} · ${fu.cleaning.cfg.sp1}/${fu.cleaning.cfg.sp2} · ${fu.cleaning.cfg.timer2}/${fu.cleaning.cfg.timer3} s`, () => fu.cleaning.timer3Alarm);
     add(aiGem(app, 'PDIS-11007', 1225, 585));
     box(1225, 630, 345, 'Air tanks 1–3 / 4–6', () => `${fmt(fu.airTank[0], 1)} / ${fmt(fu.airTank[1], 1)} barg`, () => fu.airTank.some((x) => x < 3));
-    svg.append(text(1225, 700, 'ASH REMOVAL SEQUENCE', 'glabel b'));
-    box(1225, 708, 345, 'Status', () => fu.ash.status, () => fu.ash.state === 'RUNNING' && fu.ash.status !== 'RUNNING');
-    cmdButtons(stage, 1225, 746, 345, [
-      ['START', 'Start C-11009, then C-11007/C-11008, then the hopper screws', () => { fu.ash.start(); }],
-      ['STOP', 'Stop the hopper screws, run out the collecting screws', () => { fu.ash.stop(); }],
+    svg.append(text(1225, 700, 'ASH EVACUATION (HGF.AE)', 'glabel b'));
+    box(1225, 708, 345, 'Step', () => `${fu.ash.step} ${fu.ash.stepName}`, () => fu.ash.run && fu.ash.status.includes('not running'));
+    box(1225, 744, 345, 'HGF (main)', () => `${fu.hgf.step} ${fu.hgf.stepName}`, () => fu.hgf.message !== '');
+    cmdButtons(stage, 1225, 780, 345, [
+      ['START HGF', 'Start ash evacuation, open the outlet dampers, enable filter cleaning', () => fu.hgfStart()],
+      ['STOP HGF', 'Stop – only once the ID fan is stopped (C5)', () => fu.hgf.stop()],
+      ['FORCED STOP HGF', 'All HGF sequences to step 0', () => { fu.hgf.forcedStop(); }],
     ]);
     svg.append(connector(app, 1225, 840, 170, '◄ FLUE GAS SIDE', 'BHF'));
 
@@ -539,9 +548,112 @@ export const bagCleaningDisplay: DisplayDef = {
             rows[k][r].setAttribute('style', `fill:rgb(${g},${g - 8},${g - 25})`);
           }
           const m = fu.compMode[k];
-          state[k].textContent = fu.cleaning.isCleaning(k) ? 'CLEANING' : m === 'ISO' ? 'ISOLATED' : m === 'OUT' ? 'OUT OF SERV' : '';
+          state[k].textContent = fu.cleaning.isCleaning(k) ? 'CLEANING' : fu.isolated(k) ? 'ISOLATED' : fu.oos(k) ? 'OUT OF SERV' : '';
         }
         ys.forEach((y, j) => ysLamps[j].set(y.get() ? '#3cb043' : null));
+      },
+    };
+  },
+};
+
+// ======================================================================================= LIME (FD 02.9 LSD/LSF)
+export const limeDisplay: DisplayDef = {
+  id: 'LIME', nav: 'Lime', title: 'LIME STORAGE & DOSING (LSD) – LIME SILO FILLING (LSF)', revisions: ['FD 2181-439-CL-02.9 rev.4 – OTS tags (Struga P&ID 0016 pending)'], level: 2, parent: 'HOME',
+  units: ['T-16001', 'LSF-16'],
+  build(app) {
+    const { outer, stage, svg, gems, add, box } = stageOf();
+    const w = app.cat, L = w.fgt.lime, lu = w.fgtu.lime;
+    svg.append(
+      area(20, 40, 600, 850, 'T-16001 LIME SILO – T-16002 DOSING HOPPER'),
+      area(630, 40, 950, 540, 'DOSING LINES A / B → R-10001'),
+      area(630, 590, 950, 300, 'SEQUENCES LSD / LSF – DOSING CONTROL'),
+    );
+    // ── silo ──
+    const SX0 = 230, SX1 = 430, SY0 = 150, SY1 = 470;
+    const fill = s('rect', { x: SX0 + 2, y: SY1, width: SX1 - SX0 - 4, height: 0, style: 'fill:#e9e4d6' });
+    svg.append(
+      s('rect', { x: SX0, y: SY0, width: SX1 - SX0, height: SY1 - SY0, class: 'vessel' }), fill,
+      s('polygon', { points: `${SX0},${SY1} ${SX1},${SY1} 350,540 310,540`, class: 'vessel' }),
+      s('rect', { x: 280, y: 105, width: 100, height: 45, class: 'vessel' }), ...[0, 1, 2, 3, 4, 5].map((k) => s('line', { x1: 290 + k * 16, y1: 110, x2: 290 + k * 16, y2: 145, class: 'tube' })),
+      text(330, 98, 'silo filter (cleaning controller)', 'glabel dim', 'middle'), text(330, 320, 'T-16001', 'k-label', 'middle'),
+      line([20, 200, SX0, 200], 'conveyorl', true), text(25, 222, 'TRUCK – pneumatic unloading (LSF)', 'glabel dim'),
+      line([20, 515, 300, 515], 'air', true), text(25, 507, 'PLANT AIR', 'glabel dim'),
+      line([330, 540, 330, 610], 'conveyorl', true),
+      s('rect', { x: 280, y: 610, width: 100, height: 70, class: 'vessel' }), s('polygon', { points: '280,680 380,680 340,720 320,720', class: 'vessel' }),
+      text(330, 650, 'T-16002', 'glabel b', 'middle'),
+      line([330, 720, 330, 760, 600, 760, 600, 188, 790, 188], 'conveyorl'), line([600, 418, 790, 418], 'conveyorl'),
+    );
+    add(lineValveGem(app, 'HV-16001', 120, 200, false));
+    add(levelGem(app, 'LT-16003', SX1 + 8, SY0, SY1 - SY0, () => L.out.siloPct));
+    add(aiGem(app, 'LT-16003', 470, 160)); add(aiGem(app, 'WT-16005', 470, 200)); add(aiGem(app, 'LSHH-16004', 470, 240));
+    add(aiGem(app, 'MO-16021', 470, 100));
+    add(lineValveGem(app, 'HV-16006', 220, 515, false));
+    add(motorGem(app, 'M-16020', 400, 480));
+    add(lineValveGem(app, 'HV-16008', 330, 575, true));
+    add(aiGem(app, 'LS-16010', 400, 620));
+    box(40, 800, 560, 'Silo · hopper · truck', () => `${fmt(L.out.siloKg / 1000, 1)} t · ${fmt(L.out.hopperPct, 0)} % · truck ${fmt(L.out.truckKg / 1000, 1)} t${L.out.filling > 0 ? ' (unloading)' : ''}`);
+    // ── doseerlijnen ──
+    const lineSt: SVGElement[] = [];
+    for (const [k, id, yL] of [[0, 'A', 250], [1, 'B', 480]] as const) {
+      svg.append(
+        s('rect', { x: 790, y: yL - 70, width: 170, height: 16, class: 'vessel' }),
+        s('path', { d: Array.from({ length: 12 }, (_, j) => `M${792 + j * 14} ${yL - 56} L${798 + j * 14} ${yL - 68} L${805 + j * 14} ${yL - 56}`).join(' '), class: 'sig', fill: 'none' }),
+        text(795, yL - 76, `M-16022${id} dosing screw ${id}`, 'glabel dim'),
+        line([960, yL - 54, 960, yL], 'conveyorl'), s('circle', { cx: 960, cy: yL - 30, r: 12, class: 'vessel' }),
+        line([650, yL, 1570, yL], 'air', true), text(655, yL - 6, 'air', 'glabel dim'), text(1565, yL - 8, `LINE ${id} → R-10001 (V-10101)`, 'glabel b', 'end'),
+      );
+      add(lineMachineGem(app, `M-16025${id}`, 700, yL, 'fan', 'right', { label: 'below' }));
+      add(lineValveGem(app, `HV-16028${id}`, 820, yL, false));
+      add(motorGem(app, `M-16022${id}`, 640, yL - 170));
+      add(motorGem(app, `M-16023${id}`, 985, yL - 115));
+      add(aiGem(app, `PIAS-16029${id}`, 1090, yL - 45)); add(aiGem(app, `SAL-16023${id}`, 1090, yL + 12)); add(aiGem(app, `FI-16022${id}`, 1230, yL - 45));
+      const st = text(1240, yL + 40, '', 'glabel b');
+      lineSt.push(st); svg.append(st);
+      void k;
+    }
+    svg.append(connector(app, 1380, 545, 190, '◄ REACTOR', 'REACTOR'));
+    // ── sequenties ──
+    svg.append(text(645, 630, 'LIME DISTRIBUTION (LSD)', 'glabel b'));
+    box(645, 638, 430, 'Status', () => lu.status(), () => lu.lines.some((l) => l.failed));
+    cmdButtons(stage, 645, 674, 430, [
+      ['START LSD', 'Start the selected line (blower → rotary valve → dosing screw → hopper feeding → dosing control)', () => lu.start()],
+      ['STOP LSD', 'Stop dosing (screw stops, line is emptied, then blower off)', () => { lu.stop(); }],
+      ['FORCED STOP LSD', 'Everything off immediately', () => { lu.forcedStop(); }],
+      ['LINE A', 'Selector LINE A', () => lu.select('A')],
+      ['LINE B', 'Selector LINE B', () => lu.select('B')],
+      ['RESET', 'Reset "LSD line A/B failed" (required before the line can be used again)', () => { lu.resetFailures(); }],
+    ]);
+    const noLime = h('div', { class: 'ots-btn', style: 'position:absolute;left:960px;top:730px;background:#ff8c3a;font-weight:bold;display:none' }, 'NO LIME DOSING');
+    stage.append(noLime);
+    box(645, 758, 430, 'Lines', () => lu.lines.map((l) => `${l.id}: ${l.failed ? 'FAILED' : l.stepName()}`).join(' · '), () => lu.lines.some((l) => l.failed));
+    add(pidGem(app, 'FIC-16021', 645, 798)); add(pidGem(app, 'AIC-16030', 805, 798));
+    add(aiGem(app, 'FY-16021', 965, 800)); add(aiGem(app, 'AI-16030', 965, 842));
+    svg.append(text(1100, 630, 'LIME SILO FILLING (LSF)', 'glabel b'));
+    box(1100, 638, 465, 'Status', () => lu.lsf.status());
+    cmdButtons(stage, 1100, 674, 465, [
+      ['START LSF', 'Release silo filter cleaning, open pinch valve HV-16001', () => lu.lsf.start()],
+      ['STOP LSF', 'Stop filling', () => { lu.lsf.stop(); }],
+      ['TRUCK ARRIVES', 'Instructor: a lime truck is connected to the filling pipe', () => { lu.truckArrives(); }],
+    ]);
+    const lamps = (['red', 'orange', 'green'] as const).map((c, j) => {
+      const el = s('circle', { cx: 1120 + j * 34, cy: 726, r: 12, style: 'fill:#555;stroke:#333' });
+      svg.append(el);
+      return { c, el };
+    });
+    svg.append(text(1225, 731, 'local signal lamps (unloading point)', 'glabel dim'));
+    box(1100, 758, 465, 'Parameters SR · range · HCl SP', () => `${fmt(lu.par.sr, 2)} · ±${fmt(lu.par.range, 0)} kg/h · ${fmt(lu.par.hclSp, 0)} mg/Nm³`);
+
+    stage.prepend(svg);
+    stage.append(title(this.title, W));
+    const COL = { red: '#e04040', orange: '#ff9a2e', green: '#3cb043' };
+    return {
+      el: outer, gems,
+      update: () => {
+        const hgt = ((SY1 - SY0) * Math.min(100, L.out.siloPct)) / 100;
+        fill.setAttribute('y', String(SY1 - hgt)); fill.setAttribute('height', String(hgt));
+        lu.lines.forEach((l, k) => { lineSt[k].textContent = `LINE ${l.id}: ${l.failed ? `FAILED – ${l.failText}` : l.stepName()}${l.obstruction ? ' – partial obstruction' : ''}${lu.selection === l.id ? ' (selected)' : ''}`; });
+        noLime.style.display = lu.lines.every((l) => l.failed) ? 'block' : 'none';
+        for (const lp of lamps) lp.el.setAttribute('style', `fill:${lu.lsf.lamp === lp.c ? COL[lp.c] : '#555'};stroke:#333`);
       },
     };
   },

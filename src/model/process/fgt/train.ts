@@ -12,6 +12,7 @@ import type { FgtCfg, FgtInletCfg } from './projects';
 import { WetScrubber } from './scrubber';
 import { QuenchWaterSystem } from './quenchWater';
 import { ResidueSystem } from './residue';
+import { LimeSystem } from './limeSystem';
 import { MW_TRACE, P_ATM_FGT as P_ATM, emissions, emptyStream, fromEmission, type EmissionKey, type FlueStream } from './stream';
 
 /** rookgas uit de ketel (gasvector + t + p) aanvullen met sporen en stof volgens de inlaatconfiguratie */
@@ -38,6 +39,8 @@ export class FgtTrain {
   readonly scrubber: WetScrubber;
   readonly qw: QuenchWaterSystem;
   readonly residue: ResidueSystem;
+  /** kalkopslag en -dosering (LSD/LSF); de controller zet de geleverde kalk in de reactor */
+  readonly lime: LimeSystem;
   /** stromen op de meetpunten (laatste stap) */
   readonly at: Record<FgtPoint, FlueStream>;
 
@@ -48,6 +51,7 @@ export class FgtTrain {
     this.scrubber = new WetScrubber(cfg.scrubber);
     this.qw = new QuenchWaterSystem(cfg.quenchWater);
     this.residue = new ResidueSystem(cfg.residue);
+    this.lime = new LimeSystem(cfg.lime);
     const e = emptyStream();
     this.at = { inlet: e, gct: e, reactor: e, baghouse: e, stack: e };
   }
@@ -72,6 +76,7 @@ export class FgtTrain {
     const r = this.residue.out;
     this.reactor.inputs.recirc = r.recircSolids;
     this.reactor.inputs.airRecirc = r.recirc > 0 || this.residue.inputs.recircBlower ? this.cfg.residue.airRecirc : 0;
+    this.lime.step(dt);
     const g1 = this.gct.step(dt, inlet);
     const g2 = this.reactor.step(dt, g1);
     const g3 = this.baghouse.step(dt, g2);

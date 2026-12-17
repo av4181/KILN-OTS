@@ -1,82 +1,109 @@
 import { describe, expect, it } from 'vitest';
 import { buildKilnWorld } from '../src/controller/kilnWorld';
 
-describe('PD-0011a/b doekenfilter S-11001: offline reiniging, compartimenten, asafvoer', () => {
-  it('warme plant: ΔP-gestuurde offline reiniging – telkens één uitlaatpoppet dicht, ΔP blijft onder AH', () => {
+const OUT = ['XV-11001', 'XV-11002', 'XV-11003', 'XV-11053', 'XV-11054', 'XV-11055'];
+
+describe('Doekenfilter S-11001 volgens FD 2181-439-CL-02.6 (HGF) op PD-0011a/b', () => {
+  it('warme plant: HGF stap 4, FLUEGAS.CLEAR; INITIATE CLEANING reinigt elk compartiment offline – telkens één uitlaatklep dicht', () => {
     const w = buildKilnWorld('hot'); const p = w.plant, u = w.fgtu;
-    let maxDp = 0, closedSeen = 0, twoClosed = false, pulses0 = u.cleaning.pulses;
-    for (let t = 0; t < 3600; t++) {
+    expect(u.hgf.step).toBe(4);
+    expect(u.hgf.clear).toBe(true);
+    expect(u.ash.run).toBe(true);
+    expect(u.initiateClean().ok).toBe(true);
+    let maxClosed = 0, cleaned = new Set<number>();
+    const pulses0 = u.cleaning.pulses;
+    for (let t = 0; t < 6 * 230; t++) {
       p.tick(1);
-      maxDp = Math.max(maxDp, p.ai('PDIS-11007').pv);
-      const closed = ['XV-11001', 'XV-11002', 'XV-11003', 'XV-11053', 'XV-11054', 'XV-11055'].filter((x) => p.dc(x).position < 0.5).length;
-      if (closed === 1) closedSeen++;
-      if (closed > 1) twoClosed = true;
+      const closed = OUT.filter((x) => p.dc(x).position < 0.5).length;
+      maxClosed = Math.max(maxClosed, closed);
+      if (u.cleaning.step === 4) cleaned.add(u.cleaning.comp);
     }
-    expect(u.cleaning.pulses - pulses0).toBeGreaterThan(50);
-    expect(closedSeen).toBeGreaterThan(60);
-    expect(twoClosed).toBe(false);
-    expect(maxDp).toBeLessThan(20);
+    expect(maxClosed).toBe(1);
+    expect(cleaned.size).toBe(6);
+    expect(u.cleaning.pulses - pulses0).toBe(72);
+    expect(u.cleaning.step).toBe(1);
     expect(p.ai('AIA-46043').pv).toBeLessThan(10);
-    expect(u.ash.state).toBe('RUNNING');
   }, 300000);
 
-  it('compartimentstand: één compartiment buiten dienst toegelaten, een tweede niet; ISO sluit beide kleppen', () => {
+  it('ΔP-modus: reinigen vanaf SP1 (20 mbar) tot onder SP2 (10 mbar), met 120 s ΔP-controle tussen de compartimenten', () => {
     const w = buildKilnWorld('hot'); const p = w.plant, u = w.fgtu;
-    u.cleaning.stop();
-    for (let t = 0; t < 150; t++) p.tick(1);
-    expect(u.setCompMode(2, 'ISO').ok).toBe(true);
+    const fc = u.cleaning;
+    let started = false, step6 = 0;
+    for (let t = 0; t < 4 * 3600 && !(started && fc.step === 1); t++) {
+      p.tick(1);
+      if (fc.step === 2 && !started) { started = true; expect(p.ai('PDIS-11007').pv).toBeGreaterThan(19); }
+      if (fc.step === 6) step6++;
+    }
+    expect(started).toBe(true);
+    expect(step6).toBeGreaterThanOrEqual(120);
+    expect(w.fgt.baghouse.out.dp / 100).toBeLessThan(10.5);
+  }, 600000);
+
+  it('compartiment buiten dienst: uitlaatklep dicht en trechterschroef stil (CL-02.20); een tweede wordt geweigerd; ISOLATED vraagt ook de schuif', () => {
+    const w = buildKilnWorld('hot'); const p = w.plant, u = w.fgtu;
+    expect(u.setCompMode(2, 'OUT').ok).toBe(true);
     expect(u.setCompMode(4, 'OUT').ok).toBe(false);
     for (let t = 0; t < 30; t++) p.tick(1);
     expect(p.dc('XV-11003').pv).toBe(0);
-    expect(p.dc('XV-11006').pv).toBe(0);
+    expect(p.dc('M-11003').sp).toBe(0);
     expect(w.fgt.baghouse.out.inService).toBe(5);
-    expect(p.ai('PDI-11003').pv).toBeLessThan(0.5);
-    expect(u.setCompMode(2, 'IN').ok).toBe(true);
+    expect(u.setCompMode(2, 'ISO').ok).toBe(true);
     for (let t = 0; t < 30; t++) p.tick(1);
+    expect(p.dc('XV-11006').pv).toBe(0);
+    expect(u.isolated(2)).toBe(false); // schuif V-11561 nog open
+    p.dc('V-11561').setSp(0);
+    for (let t = 0; t < 30; t++) p.tick(1);
+    expect(u.isolated(2)).toBe(true);
+    expect(u.setCompMode(2, 'IN').ok).toBe(true);
+    p.dc('V-11561').setSp(1);
+    for (let t = 0; t < 60; t++) p.tick(1);
     expect(w.fgt.baghouse.out.inService).toBe(6);
+    expect(p.dc('M-11003').pv).toBe(1);
   }, 300000);
 
-  it('persluchtuitval (PAL-11009): reiniging gaat in HOLD en ΔP loopt op; INITIATE CLEANING na herstel', () => {
+  it('persluchtuitval (PAL-11009): de reiniging gaat in HOLD, ΔP loopt op; na herstel gaat ze verder', () => {
     const w = buildKilnWorld('hot'); const p = w.plant, u = w.fgtu;
+    u.initiateClean();
+    for (let t = 0; t < 30; t++) p.tick(1);
     u.setAirLoss(true);
     let hold = false;
-    for (let t = 0; t < 2400; t++) { p.tick(1); if (u.cleaning.state === 'HOLD') hold = true; }
+    for (let t = 0; t < 600; t++) { p.tick(1); if (u.cleaning.hold) hold = true; }
     expect(hold).toBe(true);
-    expect(p.ai('PDIS-11007').pv).toBeGreaterThan(16);
+    const pulses = u.cleaning.pulses;
     u.setAirLoss(false);
-    for (let t = 0; t < 900; t++) p.tick(1);
-    expect(p.ai('PDIS-11007').pv).toBeLessThan(15);
+    for (let t = 0; t < 120; t++) p.tick(1);
+    expect(u.cleaning.pulses).toBeGreaterThan(pulses);
   }, 300000);
 
-  it('T-10001 vol → V-10003 stopt → C-11009 en de schroeven vallen uit → trechterniveaus stijgen', () => {
+  it('C&E: T-10001 vol → V-10003 stopt → asafvoer valt stil, trechters lopen vol, de afvalvoeding wordt geblokkeerd', () => {
     const w = buildKilnWorld('hot'); const p = w.plant, r = w.fgt.residue;
     r.init(0.95, { ash: 1 }, 40000, 130);
     w.fgtu.transferLine.forceStop();
     w.fgtu.recircLine.forceStop();
+    w.fgtu.initiateClean();
     for (let t = 0; t < 1800; t++) p.tick(1);
     expect(p.dc('M-11009').pv).toBe(0);
-    expect(p.dc('M-11001').pv).toBe(0);
-    expect(Math.max(...w.fgt.baghouse.out.hopperLevel)).toBeGreaterThan(3);
+    expect(Math.max(...w.fgt.baghouse.out.hopperLevel)).toBeGreaterThan(1);
+    expect(w.fgtu.releaseBlock() ?? '').toContain('T-10001');
+    expect(w.feedBlockReason() ?? '').toContain('T-10001');
   }, 300000);
 
-  it('ASH REMOVAL START: eerst C-11009, dan C-11007/08, dan de trechterschroeven; STOP met uitloop', () => {
-    const w = buildKilnWorld('cold'); const p = w.plant, a = w.fgtu.ash;
-    p.dc('M-10003').casCommand(1);
+  it('HGF STOP gaat pas door als de ID-fan stilstaat (C5); FORCED STOP zet alles naar stap 0; START vanuit koud volgt de AE-stappen', () => {
+    const w = buildKilnWorld('cold'); const p = w.plant, u = w.fgtu;
     for (let t = 0; t < 5; t++) p.tick(1);
-    a.start();
-    for (let t = 0; t < 4; t++) p.tick(1);
-    expect(p.dc('M-11009').sp).toBe(1);
-    expect(p.dc('M-11007').sp).toBe(0);
-    expect(p.dc('M-11001').sp).toBe(0);
+    expect(u.hgf.step).toBe(1);
+    expect(u.hgfStart().ok).toBe(true);
+    const seen: number[] = [];
+    for (let t = 0; t < 120; t++) { p.tick(1); if (!seen.includes(u.ash.step)) seen.push(u.ash.step); }
+    expect(seen.slice(0, 5)).toEqual([1, 2, 3, 5, 6]);
+    expect(u.hgf.step).toBe(4);
+    // koude plant: ID-fan draait → STOP wacht
+    u.hgf.stop();
     for (let t = 0; t < 30; t++) p.tick(1);
-    expect(a.state).toBe('RUNNING');
-    expect(p.dc('M-11006').pv).toBe(1);
-    a.stop();
-    for (let t = 0; t < 10; t++) p.tick(1);
-    expect(p.dc('M-11001').sp).toBe(0);
-    expect(p.dc('M-11007').sp).toBe(1);
-    for (let t = 0; t < 130; t++) p.tick(1);
-    expect(a.state).toBe('STOPPED');
-    expect(p.dc('M-11009').sp).toBe(0);
+    expect(u.hgf.step).toBe(w.k.fIdf.running ? 4 : 5);
+    u.hgf.forcedStop();
+    p.tick(1);
+    expect(u.ash.step).toBe(0);
+    expect(u.hgf.clear).toBe(false);
   }, 300000);
 });

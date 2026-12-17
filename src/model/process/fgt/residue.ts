@@ -39,6 +39,8 @@ export interface ResidueInputs {
   inlet: boolean; recircFeed: boolean; recircBlower: boolean; transferFeed: boolean; transferBlower: boolean;
   /** uitladen: bodemontlader, XV-10001 open en balg neer */
   loading: boolean;
+  /** toerental draaischuif V-10002 (VSD, SIC-10002) 0…1 */
+  recircSpeed: number;
   /** storingen (instructeur): verstopte leiding, vastgelopen draaischuif */
   blockRecirc: boolean; blockTransfer: boolean; jam: { recircFeed: boolean; transferFeed: boolean; inlet: boolean };
   tAmb: number;
@@ -58,7 +60,7 @@ export interface ResidueOut {
 
 export class ResidueSystem {
   readonly inputs: ResidueInputs = {
-    inlet: false, recircFeed: false, recircBlower: false, transferFeed: false, transferBlower: false, loading: false,
+    inlet: false, recircFeed: false, recircBlower: false, transferFeed: false, transferBlower: false, loading: false, recircSpeed: 1,
     blockRecirc: false, blockTransfer: false, jam: { recircFeed: false, transferFeed: false, inlet: false }, tAmb: 20,
   };
   readonly out: ResidueOut;
@@ -106,7 +108,7 @@ export class ResidueSystem {
     // uitstroom: draaischuif levert wat er is; zonder transportlucht of met een prop loopt de leiding vol
     const avail = solidsTotal(this.hopper);
     const fill = Math.min(1, avail / Math.max(1, 0.05 * this.capacity)); // schoepen vullen niet meer als de trechter bijna leeg is
-    const flowR = turning.recircFeed ? c.recircRate * fill : 0;
+    const flowR = turning.recircFeed ? c.recircRate * fill * Math.max(0, Math.min(1, i.recircSpeed)) : 0;
     const flowT = turning.transferFeed ? c.transferRate * fill : 0;
     const okR = i.recircBlower && !i.blockRecirc, okT = i.transferBlower && !i.blockTransfer;
     // prop: materiaal zonder lucht (of tegen een verstopping) – druk stijgt met de propmassa
