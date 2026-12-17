@@ -63,7 +63,7 @@ html, body, #app {
 .inst-chk { display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
 
 /* Floating Windows & Faceplates */
-.wm { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
+.wm { position: fixed; inset: 0; pointer-events: none; z-index: 60; }
 .win {
   position: absolute; pointer-events: auto; background: #e2e8f0;
   border: 1.5px solid #475569; border-radius: 4px;
@@ -157,9 +157,7 @@ th { background: #cbd5e1; position: sticky; top: 0; }
 .scn-btns { display: flex; gap: 8px; }
 
 /* ---- Opstartgids (uitleg links en rechts van het scherm) ---- */
-.workspace.guided .graphic-host { left: 316px; right: 316px; }
-.workspace.guided .watch-area { right: 328px; }
-.workspace.guided .inst-drawer { left: 328px; }
+.screen-body.guided .graphic-host { left: 316px; right: 316px; }
 .gd { position: absolute; top: 0; bottom: 0; width: 312px; overflow-y: auto; background: #eef2f6; z-index: 6; padding: 8px 10px 14px; font-size: 12.5px; line-height: 1.42; color: #1e293b; user-select: text; }
 .gd-left { left: 0; border-right: 2px solid #334155; }
 .gd-right { right: 0; border-left: 2px solid #334155; }
@@ -206,3 +204,27 @@ th { background: #cbd5e1; position: sticky; top: 0; }
 .sq-panel.gc td, .sq-panel.gc th { padding: 2px 8px; }
 
 .gd-cond { font-size: 12.5px; color: #8a1f1f; padding: 1px 0; } .gd-cond.ok { color: #14702d; }
+
+/* ---- Meerdere schermen (dual / quad) ---- */
+.screens { position: absolute; inset: 0; display: grid; gap: 0; }
+.screens.layout-1 { grid-template: 1fr / 1fr; }
+.screens.layout-2 { grid-template: 1fr / 1fr 1fr; }
+.screens.layout-4 { grid-template: 1fr 1fr / 1fr 1fr; }
+.screen { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.screens.layout-2 .screen, .screens.layout-4 .screen { border: 1px solid #8592a6; }
+.screen.active { box-shadow: inset 0 0 0 2px #2b6cb0; }
+.screen-body { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.screen-no { flex: none; align-self: center; min-width: 18px; height: 18px; border-radius: 9px; background: #5e6f93; color: #fff; font-size: 11px; font-weight: 700; text-align: center; line-height: 18px; margin-right: 4px; }
+.screen.active .screen-no { background: #2b6cb0; }
+.ots-seg { display: inline-flex; }
+.ots-seg .seg { border-radius: 0; margin-left: -1px; min-width: 30px; }
+.ots-seg .seg:first-child { border-radius: 2px 0 0 2px; }
+.ots-seg .seg:last-child { border-radius: 0 2px 2px 0; }
+#app .ots-bar .ots-seg .seg.on { background: #2b6cb0; color: #fff; }
+
+/* gemaximaliseerd venster vult zijn scherm; trends groeien mee */
+.win.max { display: flex; flex-direction: column; border-radius: 0; }
+.win.max .win-body { flex: 1; max-height: none; min-height: 0; display: flex; flex-direction: column; }
+.win.max .win-body > * { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.win.max .trend-box { flex: 1; min-height: 120px; display: flex; flex-direction: column; }
+.win.max .trend-canvas { flex: 1; height: auto !important; min-height: 120px; }

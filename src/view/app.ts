@@ -42,25 +42,24 @@ export class App {
   private wm = new WindowManager();
   private banner!: AlarmBanner;
   private horn = new Horn();
-  private gems: Gem[] = [];
   private watchTags = new Set<string>(['TIA-02001', 'TICS-04002', 'PICS-02001', 'FICAS-02001']);
 
   private clockEl!: HTMLElement;
   private watchBody!: HTMLElement;
   private instructorDrawer!: HTMLElement;
   private instructorBtn?: HTMLElement;
-  private graphic: DisplayInstance | null = null;
-  private graphicHost!: HTMLElement;
+  /** schermen (1, 2 of 4): elk met eigen navigatie en display; vensters zweven over alle schermen */
+  private panes: Pane[] = [];
+  private active = 0;
+  layout: Layout = loadLayout();
+  private paneDisplays: string[] = ['HOME', 'HOME', 'HOME', 'HOME'];
   private workspaceEl!: HTMLElement;
   private watchBox!: HTMLElement;
   private userEl!: HTMLElement;
   private dtEl!: HTMLElement;
-  private tabsEl!: HTMLElement;
-  private tabEls = new Map<string, { el: HTMLElement; badge: HTMLElement }>();
   theme: 'silver' | 'night' = 'silver';
-  displayId = 'HOME';
-  private navHistory: string[] = [];
-  private navPos = 0;
+  /** display van het actieve scherm */
+  get displayId(): string { return this.panes[this.active]?.displayId ?? 'HOME'; }
 
   constructor(container: HTMLElement) {
     this.root = container;
@@ -163,10 +162,9 @@ export class App {
   }
 
   private renderShell(): void {
+    for (const p of this.panes) { this.paneDisplays[p.index] = p.displayId; p.graphic?.dispose?.(); }
     clear(this.root);
-    this.gems = [];
-    this.graphic?.dispose?.();
-    this.graphic = null;
+    this.panes = [];
     this.root.dataset.theme = this.theme;
 
     // ---- OTS-strook (simulatorfuncties; niet onderdeel van DeltaV Live) ----
@@ -199,6 +197,7 @@ export class App {
       h('button', { class: 'ots-btn', title: 'Kiln in bedrijf op 1000 °C, voeding in automaat (± 3 s laden)', onclick: () => this.loadScenario('hot') }, 'Hot plant'),
       h('button', { class: 'ots-btn', title: 'Afvalsamenstelling bekijken en wijzigen (bunkermengsel, vaten, bakken, brandstoffen)', onclick: () => this.openFuelEditor() }, 'Waste composition'),
       h('button', { class: 'ots-btn', onclick: () => this.openScenarioPanel() }, 'Scenarios'),
+      this.layoutSwitch(),
       this.instructorBtn, roleSel, speedSel, pauseBtn, this.clockEl);
 
     // ---- DeltaV Live-werkbalk (pictogrammen links, datum/tijd + gebruiker rechts) ----
@@ -213,7 +212,7 @@ export class App {
       tb('search', 'Search for a module / display', () => this.searchModule()),
       tb('heart', 'DeltaV Diagnostics', () => this.openDiagnostics()),
       tb('tools', 'Tools', (e) => this.toolsMenu(e)),
-      tb('refresh', 'Refresh the display', () => this.showDisplay(this.displayId, false)),
+      tb('refresh', 'Refresh the display (active screen)', () => this.showDisplay(this.displayId, false)),
       h('span', { class: 'lv-sep' }),
       tb('alarmlist', 'Alarm List', () => this.openAlarmList()),
       tb('unit', 'Unit alarms', () => this.openUnit(this.plant.units[0].tag)),
@@ -225,17 +224,6 @@ export class App {
       h('span', { class: 'lv-spacer' }),
       this.dtEl, this.userEl,
     );
-
-    // ---- Navigatiebalk: ← → ↑ ⌂ en display-set-tabs ----
-    const nb = (icon: string, title: string, onclick: () => void) => tb(icon, title, onclick, 'nav');
-    this.tabsEl = h('div', { class: 'lv-tabs' });
-    const navbar = h('div', { class: 'lv-nav' },
-      nb('back', 'Back (previously opened display)', () => this.navBack()),
-      nb('fwd', 'Forward', () => this.navForward()),
-      nb('up', 'Up one level in the display hierarchy', () => this.navUp()),
-      nb('home', 'Home display of the display set', () => this.showDisplay(DISPLAY_SET.home)),
-      this.tabsEl);
-    this.buildTabs();
 
     // ---- Werkgebied ----
     this.watchBody = h('div', { class: 'watch-body' });
@@ -258,36 +246,94 @@ export class App {
     );
     this.renderWatchArea();
     this.instructorDrawer = this.buildInstructorDrawer();
-    this.graphicHost = h('div', { class: 'graphic-host' });
     this.guide = this.scenario?.def.guide ? buildGuide(this) : null;
-    this.workspaceEl = h('main', { class: 'workspace' + (this.guide ? ' guided' : '') }, this.graphicHost, this.guide?.left, this.guide?.right, this.watchBox, this.instructorDrawer, this.wm.el);
+    const n = LAYOUT_PANES[this.layout];
+    const grid = h('div', { class: `screens layout-${this.layout}` });
+    for (let i = 0; i < n; i++) {
+      const pane = this.buildPane(i, tb);
+      if (i === 0 && this.guide) { pane.body.classList.add('guided'); pane.body.append(this.guide.left, this.guide.right); }
+      grid.append(pane.el);
+      this.panes.push(pane);
+    }
+    this.active = Math.min(this.active, n - 1);
+    this.workspaceEl = h('main', { class: 'workspace' }, grid, this.watchBox, this.instructorDrawer);
+    this.wm.areas = () => this.panes.map((p) => p.body.getBoundingClientRect());
 
     this.banner = new AlarmBanner(this);
-    this.root.append(otsBar, toolbar, navbar, this.workspaceEl, this.banner.el);
-    this.showDisplay(this.displayId, false);
+    this.root.append(otsBar, toolbar, this.workspaceEl, this.banner.el, this.wm.el);
+    for (const p of this.panes) this.showDisplayIn(p, this.paneDisplays[p.index] ?? 'HOME', false);
+    this.markActive();
+  }
+
+  // ---- Schermindeling (1 / 2 / 4 schermen) ----
+  private layoutSwitch(): HTMLElement {
+    const opts: [Layout, string, string][] = [
+      ['1', '▢', 'Eén scherm'],
+      ['2', '▢▢', 'Twee schermen naast elkaar – rek het browservenster uit over beide monitoren'],
+      ['4', '⊞', 'Vier schermen (2 × 2) – rek het browservenster uit over de vier monitoren'],
+    ];
+    return h('span', { class: 'ots-seg', title: 'Schermindeling' },
+      ...opts.map(([v, lbl, title]) => h('button', { class: 'ots-btn seg' + (this.layout === v ? ' on' : ''), title, onclick: () => this.setLayout(v) }, lbl)));
+  }
+
+  setLayout(v: Layout): void {
+    if (v === this.layout) return;
+    this.layout = v;
+    try { localStorage.setItem(LAYOUT_KEY, v); } catch { /* geen opslag */ }
+    this.renderShell();
+    this.refresh();
+    this.wm.fitAll();
+    if (v !== '1' && window.innerWidth <= window.screen.width) toast('Tip: rek het browservenster uit over je monitoren (of maximaliseer het over alle schermen); elk deel is één scherm. Vensters versleep je vrij over alle schermen.');
+  }
+
+  /** één scherm: eigen navigatiebalk (← → ↑ ⌂ + tabs), eigen display en geschiedenis */
+  private buildPane(index: number, tb: (icon: string, title: string, onclick: (e: MouseEvent) => void, cls?: string) => HTMLElement): Pane {
+    const tabsEl = h('div', { class: 'lv-tabs' });
+    const host = h('div', { class: 'graphic-host' });
+    const body = h('div', { class: 'screen-body' }, host);
+    const pane: Pane = { index, el: h('section', { class: 'screen' }), body, host, tabsEl, tabEls: new Map(), graphic: null, gems: [], displayId: 'HOME', hist: [], pos: 0 };
+    const nb = (icon: string, title: string, onclick: () => void) => tb(icon, title, () => { this.active = index; onclick(); }, 'nav');
+    const label = h('span', { class: 'screen-no', title: 'Scherm' }, String(index + 1));
+    const navbar = h('div', { class: 'lv-nav' },
+      LAYOUT_PANES[this.layout] > 1 ? label : null,
+      nb('back', 'Back (previously opened display)', () => this.navBack()),
+      nb('fwd', 'Forward', () => this.navForward()),
+      nb('up', 'Up one level in the display hierarchy', () => this.navUp()),
+      nb('home', 'Home display of the display set', () => this.showDisplay(DISPLAY_SET.home)),
+      tabsEl);
+    pane.el.append(navbar, body);
+    // het scherm waarin geklikt wordt, wordt actief: navigatie vanuit displays en faceplates gaat daarheen
+    pane.el.addEventListener('mousedown', () => { if (this.active !== index) { this.active = index; this.markActive(); } }, true);
+    this.buildTabs(pane);
+    return pane;
+  }
+
+  private markActive(): void {
+    for (const p of this.panes) p.el.classList.toggle('active', p.index === this.active && this.panes.length > 1);
   }
 
   // ---- Display-set tabs ----
-  private buildTabs(): void {
-    clear(this.tabsEl);
-    this.tabEls.clear();
+  private buildTabs(pane: Pane): void {
+    clear(pane.tabsEl);
+    pane.tabEls.clear();
+    const go = (id: string) => { this.active = pane.index; this.markActive(); this.showDisplay(id); };
     const homeDef = DISPLAYS.find((d) => d.id === DISPLAY_SET.home)!;
     for (const d of [homeDef, ...displayChildren(DISPLAY_SET.home)]) {
       const badge = h('span', { class: 'lv-badge hidden' });
-      const main = h('button', { class: 'lv-tabmain', onclick: () => this.showDisplay(d.id) }, badge, d.nav);
+      const main = h('button', { class: 'lv-tabmain', onclick: () => go(d.id) }, badge, d.nav);
       const kids = d === homeDef ? [] : displayChildren(d.id);
       const arrow = kids.length
         ? h('button', { class: 'lv-tabarrow', title: 'Displays below this one', onclick: (e: MouseEvent) => {
             const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-            showMenu(r.left, r.bottom, [{ label: `${d.nav} – ${d.title}`, onClick: () => this.showDisplay(d.id) }, ...kids.flatMap((k) => [
-              { label: `   ${k.nav} – ${k.title}`, onClick: () => this.showDisplay(k.id) },
-              ...displayChildren(k.id).map((g) => ({ label: `         ${g.nav} – ${g.title}`, onClick: () => this.showDisplay(g.id) })),
+            showMenu(r.left, r.bottom, [{ label: `${d.nav} – ${d.title}`, onClick: () => go(d.id) }, ...kids.flatMap((k) => [
+              { label: `   ${k.nav} – ${k.title}`, onClick: () => go(k.id) },
+              ...displayChildren(k.id).map((g) => ({ label: `         ${g.nav} – ${g.title}`, onClick: () => go(g.id) })),
             ])]);
           } }, '▾')
         : null;
       const el = h('div', { class: 'lv-tab' }, main, arrow);
-      this.tabsEl.append(el);
-      this.tabEls.set(d.id, { el, badge });
+      pane.tabsEl.append(el);
+      pane.tabEls.set(d.id, { el, badge });
     }
   }
 
@@ -317,22 +363,28 @@ export class App {
 
   // ---- Displays / navigatie ----
   showDisplay(id: string, record = true): void {
+    const p = this.panes[this.active] ?? this.panes[0];
+    if (p) this.showDisplayIn(p, id, record);
+  }
+
+  private showDisplayIn(p: Pane, id: string, record = true): void {
     const def = DISPLAYS.find((d) => d.id === id) ?? DISPLAYS[0];
-    if (record && def.id !== this.displayId) {
-      this.navHistory = this.navHistory.slice(0, this.navPos + 1);
-      this.navHistory.push(def.id);
-      this.navPos = this.navHistory.length - 1;
+    if (record && def.id !== p.displayId) {
+      p.hist = p.hist.slice(0, p.pos + 1);
+      p.hist.push(def.id);
+      p.pos = p.hist.length - 1;
     }
-    if (!this.navHistory.length) {
-      this.navHistory = [def.id];
-      this.navPos = 0;
+    if (!p.hist.length) {
+      p.hist = [def.id];
+      p.pos = 0;
     }
-    this.displayId = def.id;
-    this.graphic?.dispose?.();
-    clear(this.graphicHost);
-    this.graphic = def.build(this);
-    this.gems = this.graphic.gems;
-    this.graphicHost.append(this.graphic.el);
+    p.displayId = def.id;
+    this.paneDisplays[p.index] = def.id;
+    p.graphic?.dispose?.();
+    clear(p.host);
+    p.graphic = def.build(this);
+    p.gems = p.graphic.gems;
+    p.host.append(p.graphic.el);
     this.flags.add(`opened:display:${def.id}`);
     this.refresh();
   }
@@ -341,15 +393,17 @@ export class App {
     if (d?.parent) this.showDisplay(d.parent);
   }
   private navBack(): void {
-    if (this.navPos > 0) {
-      this.navPos--;
-      this.showDisplay(this.navHistory[this.navPos], false);
+    const p = this.panes[this.active];
+    if (p && p.pos > 0) {
+      p.pos--;
+      this.showDisplayIn(p, p.hist[p.pos], false);
     }
   }
   private navForward(): void {
-    if (this.navPos < this.navHistory.length - 1) {
-      this.navPos++;
-      this.showDisplay(this.navHistory[this.navPos], false);
+    const p = this.panes[this.active];
+    if (p && p.pos < p.hist.length - 1) {
+      p.pos++;
+      this.showDisplayIn(p, p.hist[p.pos], false);
     }
   }
 
@@ -501,27 +555,29 @@ export class App {
     this.clockEl.textContent = fmtTime(this.plant.clock.now());
     this.dtEl.textContent = new Date(this.plant.clock.now()).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
     this.userEl.textContent = `OPS\\${this.role}`;
-    const cur = DISPLAYS.find((d) => d.id === this.displayId);
-    const chain = new Set<string>();
-    for (let d = cur; d; d = DISPLAYS.find((x) => x.id === d?.parent)) chain.add(d.id);
-    for (const [id, t] of this.tabEls) {
-      const def = DISPLAYS.find((x) => x.id === id);
-      const mods = new Set<string>();
-      const collect = (did: string) => {
-        const d = DISPLAYS.find((x) => x.id === did);
-        for (const ut of [d?.unit, ...(d?.units ?? [])]) {
-          const u = ut ? this.plantOfUnit(ut)?.units.find((x) => x.tag === ut) : undefined;
-          u?.modules.forEach((m) => mods.add(m));
-        }
-        displayChildren(did).forEach((k) => collect(k.id));
-      };
-      collect(def?.id ?? id);
-      const r = this.alarms.rollup(mods);
-      t.badge.textContent = r.count ? String(r.count) : '';
-      t.badge.className = 'lv-badge' + (r.count && r.top ? ` p-${r.top.toLowerCase()}` : ' hidden');
-      t.el.classList.toggle('current', id === DISPLAY_SET.home ? this.displayId === id : chain.has(id));
+    for (const p of this.panes) {
+      const cur = DISPLAYS.find((d) => d.id === p.displayId);
+      const chain = new Set<string>();
+      for (let d = cur; d; d = DISPLAYS.find((x) => x.id === d?.parent)) chain.add(d.id);
+      for (const [id, t] of p.tabEls) {
+        const def = DISPLAYS.find((x) => x.id === id);
+        const mods = new Set<string>();
+        const collect = (did: string) => {
+          const d = DISPLAYS.find((x) => x.id === did);
+          for (const ut of [d?.unit, ...(d?.units ?? [])]) {
+            const u = ut ? this.plantOfUnit(ut)?.units.find((x) => x.tag === ut) : undefined;
+            u?.modules.forEach((m) => mods.add(m));
+          }
+          displayChildren(did).forEach((k) => collect(k.id));
+        };
+        collect(def?.id ?? id);
+        const r = this.alarms.rollup(mods);
+        t.badge.textContent = r.count ? String(r.count) : '';
+        t.badge.className = 'lv-badge' + (r.count && r.top ? ` p-${r.top.toLowerCase()}` : ' hidden');
+        t.el.classList.toggle('current', id === DISPLAY_SET.home ? p.displayId === id : chain.has(id));
+      }
+      p.graphic?.update();
     }
-    this.graphic?.update();
 
     // Watch Area waarden
     for (const tag of this.watchTags) {
@@ -537,7 +593,7 @@ export class App {
       } else if (m.kind === 'EM') el.textContent = this.plant.em(tag).state;
     }
 
-    for (const g of this.gems) g.refresh();
+    for (const p of this.panes) for (const g of p.gems) g.refresh();
     this.banner.refresh();
     this.wm.refresh();
 
@@ -548,4 +604,29 @@ export class App {
   unlockAudio(): void {
     this.horn.unlock();
   }
+}
+export type Layout = '1' | '2' | '4';
+const LAYOUT_PANES: Record<Layout, number> = { '1': 1, '2': 2, '4': 4 };
+const LAYOUT_KEY = 'ots.layout';
+function loadLayout(): Layout {
+  try {
+    const v = localStorage.getItem(LAYOUT_KEY);
+    return v === '2' || v === '4' ? v : '1';
+  } catch {
+    return '1';
+  }
+}
+
+interface Pane {
+  index: number;
+  el: HTMLElement;
+  body: HTMLElement;
+  host: HTMLElement;
+  tabsEl: HTMLElement;
+  tabEls: Map<string, { el: HTMLElement; badge: HTMLElement }>;
+  graphic: DisplayInstance | null;
+  gems: Gem[];
+  displayId: string;
+  hist: string[];
+  pos: number;
 }
