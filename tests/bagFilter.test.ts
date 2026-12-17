@@ -25,7 +25,7 @@ describe('Doekenfilter S-11001 volgens FD 2181-439-CL-02.6 (HGF) op PD-0011a/b',
     expect(p.ai('AIA-46043').pv).toBeLessThan(10);
   }, 300000);
 
-  it('ΔP-modus: reinigen vanaf SP1 (20 mbar) tot onder SP2 (10 mbar), met 120 s ΔP-controle tussen de compartimenten', () => {
+  it('ΔP-modus: reinigen vanaf SP1 (20 mbar) tot onder SP2 (12 mbar), met 120 s ΔP-controle tussen de compartimenten', () => {
     const w = buildKilnWorld('hot'); const p = w.plant, u = w.fgtu;
     const fc = u.cleaning;
     let started = false, step6 = 0;
@@ -36,7 +36,7 @@ describe('Doekenfilter S-11001 volgens FD 2181-439-CL-02.6 (HGF) op PD-0011a/b',
     }
     expect(started).toBe(true);
     expect(step6).toBeGreaterThanOrEqual(120);
-    expect(w.fgt.baghouse.out.dp / 100).toBeLessThan(10.5);
+    expect(w.fgt.baghouse.out.dp / 100).toBeLessThan(fc.cfg.sp2 + 0.5);
   }, 600000);
 
   it('compartiment buiten dienst: uitlaatklep dicht en trechterschroef stil (CL-02.20); een tweede wordt geweigerd; ISOLATED vraagt ook de schuif', () => {

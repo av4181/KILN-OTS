@@ -361,6 +361,9 @@ export const kilnDisplay: DisplayDef = {
     add(aiGem(app, 'TI-02001A', 40, 430)); add(aiGem(app, 'TI-02001B', 40, 468)); add(aiGem(app, 'TI-02001C', 40, 506));
     add(aiGem(app, 'TIA-02001', 175, 468));
     svg.append(sig([158, 447, 166, 447, 166, 485, 175, 485]), sig([158, 523, 166, 523, 166, 485]));
+    // TIC-02001: kiln front low-temperature override → TY-02001 high select met TICS-04002 (OTS, zie docs/hot-run.md)
+    add(pidGem(app, 'TIC-02001', 40, 290));
+    svg.append(sig([215, 468, 215, 354]));
     add(seqGem(app, 30, 560, 270));
     add(aiGem(app, 'FIA-05003', 30, 615));
     svg.append(connector(app, 190, 625, 110, 'BMS ►', 'BMS'));

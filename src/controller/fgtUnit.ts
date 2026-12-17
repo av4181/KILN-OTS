@@ -232,7 +232,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
       : b.out.hopperLevel[k] >= 85 ? `hopper level SHH (LIAS-${11001 + k})`
         : xvOut[k].failActive || xvIn[k].failActive ? 'damper position alarm' : null;
   const oos = (k: number): boolean => compMode[k] !== 'IN' || autoOos(k) !== null;
-  const cleaning = new FilterCleaning({ compartments: N, rows: c.baghouse.rows, sp1: 20, sp2: 10, timer1: 3600, timer2: 120, timer3: 300, spacing: 4, valveTimeout: 30 }, {
+  const cleaning = new FilterCleaning({ compartments: N, rows: c.baghouse.rows, sp1: 20, sp2: 12, timer1: 3600, timer2: 120, timer3: 300, spacing: 4, valveTimeout: 30 }, {
     dp: () => b.out.dp / 100,
     airOk: () => pal.pv >= AIR.low,
     inService: (k) => !oos(k),
@@ -353,6 +353,10 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
 
   let lslT = 0;
   let transferBatch = false;
+  /** transport naar de silo in batches (OTS): start als LSL-10002 10 min vrij is en de vorige batch ≥ interval geleden
+   *  startte; duurt max. `duration` s of tot LSL – zo houdt T-10001 een buffer voor de recirculatie */
+  const TRANSFER = { delay: 600, duration: 600, interval: 2700 };
+  let batchT = 1e9;
   let lslOnT = 0;
   const recircLine = new ConveyLine({
     name: 'Recirculation F-10002', pressure: () => pt02.pv, pAL: 150, pSLL: 80, pAH: 700, pAHH: 1200, turning: () => res.out.turning.recircFeed,
@@ -364,7 +368,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   const transferLine = new ConveyLine({
     name: 'Transport to silo F-10001', pressure: () => pt01.pv, pAL: 200, pSLL: 100, pAH: 900, pAHH: 1400, turning: () => res.out.turning.transferFeed,
     // de recirculatie heeft voorrang: transport in batches – start als LSL-10002 10 min vrij is, stopt op LSL
-    hold: () => (res.out.siloHigh ? 'silo full (LSH-10003)' : !transferBatch ? 'waiting for T-10001 inventory (LSL-10002)' : null),
+    hold: () => (res.out.siloHigh ? 'silo full (LSH-10003)' : !transferBatch ? 'batch: waiting (T-10001 buffer for recirculation)' : null),
   }, m10004, m10001);
   /** uitladen naar de vrachtwagen (lokaal bedieningspaneel) */
   const loading = {
@@ -461,7 +465,9 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
     // reststoffen
     lslT = res.out.lsLow ? 0 : lslT + dt;
     lslOnT = res.out.lsLow ? lslOnT + dt : 0;
-    if (res.out.lsLow) transferBatch = false; else if (lslT >= 600) transferBatch = true;
+    batchT += dt;
+    if (transferBatch && (res.out.lsLow || batchT >= TRANSFER.duration)) transferBatch = false;
+    else if (!transferBatch && lslT >= TRANSFER.delay && batchT >= TRANSFER.interval) { transferBatch = true; batchT = 0; }
     if (lineSteps) { recircLine.step(dt); transferLine.step(dt); }
     else for (const [l, d] of [[recircLine, m10002], [transferLine, m10001]] as const) if (d.target === 'CAS') d.casSp = l.cfg.hold?.() ? 0 : 1; // inloop zonder AI's
     if (loading.state === 'LOADING' && res.out.truckFull) { for (const d of [m10006, m10007, xv10001, m10008]) d.casCommand(0); loading.state = 'TRUCK FULL'; }
@@ -513,7 +519,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
       lime.initHot();
       // zonder plant-tick bewegen de apparaten niet: CAS-setpunt direct doorzetten
       const sync = (): void => { for (const d of [m10003, m10001, m10002, m10004, m10005, ...xvIn, ...xvOut, ...screws, m11007, m11008, m11009, ...lime.devices]) if (d.target === 'CAS') { d.sp = d.casSp; d.position = d.sp; } };
-      lslT = 0; transferBatch = false;
+      lslT = 0; transferBatch = false; batchT = 0;
       lineSteps = false;
       for (let k = 0; k < 900; k++) {
         const dt = 2;

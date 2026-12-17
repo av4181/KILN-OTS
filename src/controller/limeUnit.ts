@@ -84,7 +84,7 @@ export function buildLimeUnit(plant: Plant, fgt: FgtTrain, env: { idfRunning(): 
   const sw = (v: boolean): number => (v ? 1 : 0);
   const run = (d: DiscreteDevice): boolean => d.position > 0.9 && !d.blockOn;
   const ok = (a: AnalogInput): { pv: number; status: 'GOOD' | 'BAD' } => ({ pv: a.pv, status: a.status === 'GOOD' ? 'GOOD' : 'BAD' });
-  const par = { sr: 1.0, range: 60, hclSp: 50 };
+  const par = { sr: 2.0, range: 80, hclSp: 50 };
   const P = { H: 650, HH: 1000, L: 150, LL: 80 };
 
   // ── silo en trechter ──

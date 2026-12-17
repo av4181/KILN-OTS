@@ -189,6 +189,11 @@ export interface KilnWorld {
   notes: Record<string, number | boolean>;
 }
 
+/** kilnfront (TIA-02001): override-setpunt TIC-02001 en voedingsblokkering met hysterese [°C] */
+/** soft-start van de automatische voeding na een stilstand (s; min = startfractie van de cadans) */
+export const FEED_RAMP = { idle: 900, min: 0.25, ramp: 1200 };
+export const KILN_FRONT = { high: 1050, override: 760, block: 680, release: 730 };
+
 export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   const plant = new Plant('Struga Rotary Kiln', 7, 'RK_AREA', 'CTLR-RK1');
   plant.addNode({ name: 'CTLR-RK1', type: 'Controller', primaryOk: true, secondaryOk: true });
@@ -453,9 +458,20 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   const almRotLost = kilnAlmDef('ROT_LOST', 'CRITICAL');
   let rotLostT = 0;
   const sicApron = kit.pid('SIC-01001', 'Apron feeder C-01002 speed (VSD M-01001)', U.APRON, '%', 0, 100, () => ({ pv: 100 * (f.apronRun ? f.apronSpeed : 0), status: 'GOOD' }), [], { kp: 1, ti: 5, direct: false }, { sp: 50, out: 50, mode: 'MAN' });
-  /** TICS-04002 split: brandstofvraag (TCV-05001) en extra lucht */
-  const burnerDemand = (): number => Math.max(0, (tic.out - 50) / 50) * 100;
-  const extraAir = (): number => (Math.max(0, 50 - tic.out) / 50) * AIR_EXTRA_MAX;
+  /*
+   * TIC-02001 (OTS-tag): ondergrens kilnfront. TICS-04002 regelt op de kiln-uitlaat; na een voedingsstop blijft die nog
+   * lang warm, terwijl het front (waar het afval moet ontsteken) snel afkoelt door de extra primaire lucht en de brander op
+   * laagvuur. De override neemt via een maximumselectie (TY-02001) over: eerst minder extra lucht, daarna de brander.
+   */
+  const ticF = kit.pid('TIC-02001', 'Kiln front temperature low override (PV TIA-02001) → TY-02001 high select', U.KILN, 'degC', 0, 1600, aiPv(tia), [], { kp: 3, ti: 240, direct: false }, { sp: KILN_FRONT.override, out: 0, mode: 'AUTO' });
+  /** TY-02001: maximumselectie TICS-04002 / TIC-02001 (alleen met de brander in RUN) */
+  // TIC-02002: front-hoogbegrenzing (OTS) – lage selectie: bij TIA-02001 > SP gaat TY-02001 omlaag (minder brander,
+  // daarna extra primaire lucht) vóór TIA-02001 HH de kiln tript
+  const ticH = kit.pid('TIC-02002', 'Kiln front temperature high override (PV TIA-02001) → TY-02001 low select', U.KILN, 'degC', 0, 1600, aiPv(tia), [], { kp: 10, ti: 60, direct: false }, { sp: KILN_FRONT.high, out: 100, mode: 'AUTO' });
+  const tyOut = (): number => (seq.released && seq.step === 95 ? Math.min(ticH.out, Math.max(tic.out, ticF.out)) : tic.out);
+  /** TICS-04002 split (via TY-02001): brandstofvraag (TCV-05001) en extra lucht */
+  const burnerDemand = (): number => Math.max(0, (tyOut() - 50) / 50) * 100;
+  const extraAir = (): number => (Math.max(0, 50 - tyOut()) / 50) * AIR_EXTRA_MAX;
   /** voedingsvoorwaartskoppeling: stoichiometrische lucht van het afval (20-min gemiddelde voeding × samenstelling) en van de
    *  kiln-lansen × λ (de steunbrander heeft een eigen ventilator F-05001) */
   const wasteAir = (): number => {
@@ -573,6 +589,8 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   const lances = [l02001, l02002, l02003a, l02003b, l04001, l04002a, l04002b];
 
   /** waarom het kiln-luik niet open mag: noodstop, BMS-trip, BMS niet in RUN of kiln/SCC niet op temperatuur */
+  let kilnFrontCold = false;
+  let feedRampT = 1e9;
   const feedBlockReason = (hardOnly = false): string | null => {
     const pressed = (['S1-02001', 'S2-02001', 'S3-02001'] as const).filter((_, i) => esd.s[i]);
     if (pressed.length) return `Emergency stop ${pressed.join(', ')} pressed – release it on the KILN display`;
@@ -586,6 +604,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     // C&E 2181-439-CL-03.1: oorzaken in de rookgasreiniging die "reject feed released" op 0 zetten
     { const fb = fgtu.releaseBlock(); if (fb) return `Flue gas treatment: ${fb}`; }
     if (!io.out.wasteRelease) return `Kiln not at temperature (TICS-04002 ${tic.pv.toFixed(0)} °C, release ≥ ${KILN_SEQ_CFG.heat.sp - 50} °C)`;
+    if (kilnFrontCold) return `Kiln front too cold for ignition (TIA-02001 ${tia.pv.toFixed(0)} °C < ${KILN_FRONT.block} °C, release ≥ ${KILN_FRONT.release} °C) – waste would accumulate and flash; TIC-02001 is heating up`;
     if (ticas.pv < 850) return `SCC below 850 °C (TICAS-04001 ${ticas.pv.toFixed(0)} °C) – start / raise the SCC burner B-04001`;
     if (io.pChamberHH) return 'Kiln pressure high (PICS-02001)';
     // FD 2181-439-CL-02.0 §3.6 "reject feed released" (Struga-equivalenten)
@@ -618,7 +637,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
       { label: 'Open lower flaps', enter: cyl(lower, 1), done: () => f.lowerOpen, maxTime: 20 },
       { label: 'Drop batch into pusher section', done: after(() => chuteEm, 6), maxTime: 20 },
       { label: 'Close lower flaps', enter: cyl(lower, 0), done: () => f.lowerClosed, maxTime: 20 },
-      { label: 'Wait for feeding permissive (kiln at temperature, flue gas treatment ok)', done: () => io.out.wasteRelease && !io.pChamberHH && !fgtu.releaseBlock(), maxTime: 7200 },
+      { label: 'Wait for feeding permissive (kiln at temperature, flue gas treatment ok)', done: () => io.out.wasteRelease && !io.pChamberHH && !fgtu.releaseBlock() && !kilnFrontCold, maxTime: 7200 },
       { label: 'Open kiln hatch', enter: cyl(hatch, 1), done: () => f.hatchOpen, maxTime: 25 },
       { label: 'Pusher forward (ZC-01010)', enter: () => { f.ramToIntermediate = false; ram.casCommand(1); }, done: () => f.ramForward, maxTime: 45 },
       { label: 'Pusher back to intermediate position', enter: () => { f.ramToIntermediate = true; ram.casCommand(0); }, done: () => f.ram.pos <= f.cfg.ramIntermediate + 0.02, maxTime: 30 },
@@ -666,7 +685,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     { tag: U.BIN1, description: 'Waste bin elevator C-01003', area: 'RK_AREA', modules: ['C-01003', 'XV-01023', 'XY-01025', 'WIA-01003', 'EM-01003'] },
     { tag: U.BIN2, description: 'Waste bin elevator C-01004', area: 'RK_AREA', modules: ['C-01004', 'XV-01032', 'XY-01034', 'WIA-01004', 'EM-01004'] },
     { tag: U.HYD, description: 'Hydraulic package P-01001-A/B', area: 'RK_AREA', modules: ['M-01001-A', 'M-01001-B', 'PIA-01001', 'TIAS-01003'] },
-    { tag: U.KILN, description: 'Rotary kiln H-02001', area: 'RK_AREA', modules: ['PI-02001A', 'PI-02001B', 'PI-02001C', 'PICS-02001', 'TI-02001A', 'TI-02001B', 'TI-02001C', 'TIA-02001', 'PIC-02006', 'SAL-02001', 'GA-02001', 'M-02003', 'M-02004', 'SIC-02003', 'EM-02001', 'XA-02001', 'TICS-04002', 'AIC-08004', 'AIAS-08004'] },
+    { tag: U.KILN, description: 'Rotary kiln H-02001', area: 'RK_AREA', modules: ['PI-02001A', 'PI-02001B', 'PI-02001C', 'PICS-02001', 'TI-02001A', 'TI-02001B', 'TI-02001C', 'TIA-02001', 'PIC-02006', 'SAL-02001', 'GA-02001', 'M-02003', 'M-02004', 'SIC-02003', 'EM-02001', 'XA-02001', 'TICS-04002', 'TIC-02001', 'TIC-02002', 'AIC-08004', 'AIAS-08004'] },
     { tag: U.PAF, description: 'RK primary combustion air fan F-02001', area: 'RK_AREA', modules: ['M-02001', 'SIC-02002', 'FICAS-02001', 'PIAS-02003', 'PICAS-02004', 'PIA-02005', 'VIA-02002', 'TIAS-02003'] },
     { tag: U.SEAL, description: 'RK sealing cooling air blower F-02002', area: 'RK_AREA', modules: ['M-02002', 'SIC-02001', 'PIA-02002', 'VIA-02001', 'TIAS-02002'] },
     { tag: 'B-02001', description: 'RK support burner B-02001 + LFO skid 1 (PID 0005)', area: 'RK_AREA', modules: rk.modules },
@@ -737,6 +756,8 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
       plant.alarms.set(modeDef(l), firing && l.target !== normal, `${l.tag} in ${l.target} (normal ${normal})`, null);
     }
     tic.outLo = seq.step >= 80 && seq.step < 95 ? 50 : 0;
+    if (!(seq.released && seq.step === 95)) { ticF.out = 0; ticF.ix = 0; ticH.out = 100; ticH.ix = 100; }
+    kilnFrontCold = kilnFrontCold ? tia.pv < KILN_FRONT.release : tia.pv < KILN_FRONT.block;
     tic.outHi = seq.released ? 100 : 50;
     // kiln: toerentalprogramma met helling (FD 02.2 §2.2.1) en de alarmen "not running while hot" / "running while cold"
     const target = kilnProgram();
@@ -774,11 +795,15 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
       hatch.casCommand(0);
     }
     feedAuto.timer += dt;
-    const period = 3600 / Math.max(1, feedAuto.perHour);
+    // OTS soft-start (hot-run bevinding): na ≥ 15 min zonder batch volgt FY-02001 (20-min gemiddelde afvallucht) de
+    // voeding niet meteen → herstart op 25 % van de cadans en in 20 min oplopen tot 100 %
+    if (feedAuto.timer >= FEED_RAMP.idle) feedRampT = 0; else feedRampT += dt;
+    const rampF = FEED_RAMP.min + (1 - FEED_RAMP.min) * Math.min(1, feedRampT / FEED_RAMP.ramp);
+    const period = 3600 / Math.max(1, feedAuto.perHour * rampF);
     const drumBusy = drumEm.state === 'Running' && drumEm.stepIndex >= 3;
     // batchsturing (WY-01001): de cyclus start pas als de chute het batchgewicht bevat (WIAS-01001 ≥ 95 % van de batch);
     // de doorzet is dus min(apron feeder, batch × cycli/h) – een grotere batch geeft echt een grotere lading
-    if (feedAuto.on && chuteEm.state !== 'Running' && !drumBusy && feedAuto.timer >= period && io.out.wasteRelease && !fgtu.releaseBlock() && pv('WIAS-01001') >= 0.95 * feedAuto.batchKg) {
+    if (feedAuto.on && chuteEm.state !== 'Running' && !drumBusy && feedAuto.timer >= period && io.out.wasteRelease && !fgtu.releaseBlock() && !kilnFrontCold && pv('WIAS-01001') >= 0.95 * feedAuto.batchKg) {
       if (chuteEm.run('CYCLE').ok) feedAuto.timer = 0;
     }
     plant.alarms.set(autoDef, !feedAuto.on && chuteEm.state === 'Failed', 'Feeding cycle failed – auto feeding stopped', null);
@@ -999,7 +1024,7 @@ export function initHotKiln(w: KilnWorld, settleS = 1200): void {
   plant.pid('FICAS-02001').ix = 50;
   plant.pid('SIC-02002').ix = 50;
   w.feedAuto.on = true;
-  w.feedAuto.timer = 1e6;
+  w.feedAuto.timer = 3600 / w.feedAuto.perHour; // meteen een batch, zonder soft-start (FEED_RAMP.idle)
   const seqs = [w.rk.seq, w.scc.seq];
   for (const s of seqs) s.frozen = true;
   for (let i = 0; i < settleS; i++) {

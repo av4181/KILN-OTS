@@ -67,7 +67,7 @@ export const SANO_FGT: FgtCfg = {
   // zakken ≤ 6 m, ≤ 14 zakken per ventiel, PTFE/PTFE-membraan, Δp ≤ 2000 Pa → 6 × 12 rijen × 13 zakken Ø150 × 6 m = 2647 m².
   baghouse: {
     name: 'S-11001 bag house filter', compartments: 6, rows: 12, bagsPerRow: 13, bagD: 0.15, bagL: 6,
-    k1: 6e4, k2: 1.5e5, dpFix: 200, qNom: 24, rhoNom: 0.74, pulseRemoval: 0.8, pulseAir: 0.12,
+    k1: 6e4, k2: 1.5e5, dpFix: 200, qNom: 24, rhoNom: 0.74, pulseRemoval: 0.65, pulseAir: 0.12,
     penetration: 5e-5, pulseSpike: 4, spikeTau: 60, pcddParticle: 0.5, pcddCake: 0.3, hg2Cake: 0.2,
     shellArea: 180, uShell: 0.5, shellCap: 9000, hAin: 2, preheatPower: 60, hopperVolume: 15, bulkDensity: 600, dischargeRate: 0.2,
   },

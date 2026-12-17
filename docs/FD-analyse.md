@@ -130,7 +130,7 @@ tussentrechter voor het filterstof. De logica is vertaald naar de Struga-equival
 |---|---|
 | HGF START / STOP / FORCED STOP, stappen 0–5, HGF-FLUEGAS.CLEAR | `HgfSequence`. STOP gaat pas door als de ID-fan stilstaat (C5). Knoppen op BHF (L2) en BHFCLEAN (L3) |
 | HGF.AE stappen 1–9 (M082 → M081 → M074/77 → M073/76 → trechterschroeven, stop met AE.TIMER1/2) | `AshEvacuation`: V-10003 (M-10003) → C-11009 → C-11007/C-11008 → C-11001…06; de schroef van een compartiment buiten dienst blijft stil |
-| HGF.FC stappen 1–6, TIME/DP-keuze, PBP.HGF.CLEAN, FC.TIMER1/2/3 | `FilterCleaning`. DP: start > SP1 = 20 mbar, reinigen tot < SP2 = 10 mbar (02.20: SP2 in stap 6). 120 s ΔP-controle per compartiment. TIME: één ronde per 60 min. Alarm bij max. reinigingstijd (TIMER3) |
+| HGF.FC stappen 1–6, TIME/DP-keuze, PBP.HGF.CLEAN, FC.TIMER1/2/3 | `FilterCleaning`. DP: start > SP1 = 20 mbar, reinigen tot < SP2 (02.20: SP2 in stap 6; FD-waarde 10 mbar, OTS-default 12 mbar omdat een puls realistisch 65 % van de koek verwijdert, zie hot-run.md). 120 s ΔP-controle per compartiment. TIME: één ronde per 60 min. Alarm bij max. reinigingstijd (TIMER3) |
 | Compartiment buiten dienst: operator, inlaatklep niet open, klepfout, schuif niet open, trechterniveau | OUT/ISO-knop, of automatisch bij schuif V-1155x dicht, LIAS SHH of een klepfout. Uitlaatklep dicht en schroef stil (02.20) |
 | Max. 1 compartiment buiten dienst (+1 in reiniging), uitlaatklep sluit alleen als ≥ N−2 andere open zijn | Weigering in `setCompMode`. HGF-stopvoorwaarde en alarm bij > 1 |
 | Weergave CLEANING / OUT OF SERVICE / ISOLATED (kleppen, schuif, schroef) | Lampjes per compartiment. ISOLATED vraagt ook de schuif dicht en de schroef stil |
