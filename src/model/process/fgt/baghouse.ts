@@ -92,6 +92,8 @@ export interface BaghouseOut {
   /** debiet per compartiment [m³/s], koekbelasting gemiddeld [kg/m²], manteltemperatuur [°C] */
   qComp: number[];
   wComp: number[];
+  /** drukverschil over de zakkenplaat per compartiment [Pa] (0 als het compartiment dicht staat) */
+  dpComp: number[];
   tShell: number[];
   /** trechter: massa [kg] en niveau [%] */
   hopper: number[];
@@ -130,7 +132,7 @@ export class Baghouse {
       blinding: new Array(N).fill(0), preheat: new Array(N).fill(false), tAmb: 20,
     };
     this.out = {
-      dp: 0, dpCake: 0, velocity: 0, qComp: new Array(N).fill(0), wComp: new Array(N).fill(0), tShell: [...this.tShell],
+      dp: 0, dpCake: 0, velocity: 0, qComp: new Array(N).fill(0), wComp: new Array(N).fill(0), dpComp: new Array(N).fill(0), tShell: [...this.tShell],
       hopper: new Array(N).fill(0), hopperLevel: new Array(N).fill(0), dustIn: 0, dustOut: 0, efficiency: 1, pulseAirNm3h: 0, tOut: 20, inService: N, discharged: zeroSolids(),
     };
   }
@@ -147,11 +149,16 @@ export class Baghouse {
     }
   }
 
-  /** puls op rij r van compartiment c (magneetventiel) */
-  pulse(c: number, r: number): void {
+  /**
+   * puls op rij r van compartiment c (magneetventiel XSOV). `strength` = pulsdruk t.o.v. nominaal (lage tankdruk →
+   * zwakkere puls). Offline (compartiment dicht, geen flow door de zakken) valt de koek beter af en wordt hij niet
+   * meteen terug tegen het doek geblazen.
+   */
+  pulse(c: number, r: number, strength = 1): void {
     const row = this.rows[c]?.[r];
     if (!row) return;
-    const f = this.cfg.pulseRemoval;
+    const offline = !this.compartmentsInService[c];
+    const f = Math.min(0.97, this.cfg.pulseRemoval * Math.max(0, Math.min(1.1, strength)) * (offline ? 1.15 : 1));
     for (const k of SOLIDS) {
       const m = row.cake[k] * f;
       row.cake[k] -= m;
@@ -159,6 +166,11 @@ export class Baghouse {
     }
     row.tSince = 0;
     this.airAcc += this.cfg.pulseAir;
+  }
+
+  /** tijd sinds de laatste puls van een rij [s] */
+  rowAge(c: number, r: number): number {
+    return this.rows[c]?.[r]?.tSince ?? 1e6;
   }
 
   /** koekbelasting [kg/m²] van een rij */
@@ -276,7 +288,7 @@ export class Baghouse {
     const dustOut = solidsTotal(out.s);
     const aOn = this.rowArea * c.rows * Math.max(1, nOn);
     Object.assign(this.out, {
-      dp, dpCake, velocity: (Q / aOn) * 60, qComp, wComp: Array.from({ length: N }, (_, k) => this.rows[k].reduce((a, _r, r) => a + this.w(k, r), 0) / c.rows),
+      dp, dpCake, velocity: (Q / aOn) * 60, qComp, dpComp: on.map((x) => (x ? dpCake : 0)), wComp: Array.from({ length: N }, (_, k) => this.rows[k].reduce((a, _r, r) => a + this.w(k, r), 0) / c.rows),
       tShell: [...this.tShell], hopper, hopperLevel: level, dustIn, dustOut, efficiency: dustIn > 0 ? 1 - dustOut / dustIn : 1, tOut: out.t, inService: nOn, discharged,
     });
     return out;

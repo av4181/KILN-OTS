@@ -92,7 +92,7 @@ export const TREND_GROUPS: TrendGroup[] = [
   {
     id: 'FGT', title: 'Rookgasreiniging', span: 3600,
     note: 'EV-cooler T-09001: TICA-09006 → TCV-09001…09004 (lanswater), droge reactor (bicarbonaat in CAS op SOx na het filter), ΔP doekenfilter (zaagtand van de pulse-jet-reiniging), pH van de scrubber en de emissies aan de schouw (mg/Nm³ droog, 7 % O2).',
-    pens: [pv('TICA-09006', 'T EV-cooler uit', 100, 300), out('TICA-09006', 'TCV lansen %'), ai('FI-46031', 'Bicarbonaat kg/h', 0, 1200), ai('AI-46032', 'SOx na filter', 0, 3000), ai('PDIA-46040', 'ΔP filter mbar', 0, 30), pv('AIC-46110', 'pH scrubber', 0, 14), ai('AI-46201', 'HCl schouw', 0, 20), ai('AI-46202', 'SOx schouw', 0, 100)],
+    pens: [pv('TICA-09006', 'T EV-cooler uit', 100, 300), out('TICA-09006', 'TCV lansen %'), ai('FI-46031', 'Bicarbonaat kg/h', 0, 1200), ai('AI-46032', 'SOx na filter', 0, 3000), ai('PDIS-11007', 'ΔP filter mbar', 0, 30), pv('AIC-46110', 'pH scrubber', 0, 14), ai('AI-46201', 'HCl schouw', 0, 20), ai('AI-46202', 'SOx schouw', 0, 100)],
   },
 ];
 

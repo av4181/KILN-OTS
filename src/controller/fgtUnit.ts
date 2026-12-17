@@ -16,9 +16,12 @@
  * Droge reactor R-46001
  *   FIC-46030 kalkhydraat [kg/h], FIC-46031 bicarbonaat [kg/h] in CAS van AIC-46032 (SOx na het doekenfilter),
  *   FIC-46033 actieve kool [kg/h]
- * Doekenfilter F-46001
- *   PDIA-46040 ΔP → reinigingssequencer (pulse-jet, start/stop), XV-46051…56 compartimenten (in- en uitlaatklep),
- *   M-46071…76 draaisluizen, AIA-46043 stof na het filter
+ * Bag house filter S-11001 (PD-0011a/b)
+ *   PT-11008 inlaat, PDIS-11007 ΔP (→ local control panel filter cleaning), PIAS-11009 uitlaat (H/L)
+ *   per compartiment: uitlaatpoppet XV-11001/2/3/53/54/55 en inlaatklep XV-11004/5/6/56/57/58 (FO), PDI-1100n,
+ *   trechterverwarming TS-1100n (SH/SL) → EH-1100n, niveau LIAS-1100n (H/SHH)
+ *   reiniging: PI-11001/PAL-11009 perslucht, PCV-11001/11002 → tanks, XSOV (12 per compartiment), YS-11001…06/11/12
+ *   asafvoer: C-11001…06 (M-11001…06, SAL), C-11007/C-11008 → C-11009 → T-10001 (PID 0010)
  * Quench Q46001 / scrubber C46002
  *   P-46101A/B quenchpompen, P-46102A/B scrubberpompen, TICAS-46100 quenchuitlaat (2oo3) – XV-46103 noodwater
  *                (automatisch bij > 85 °C of zodra geen quenchpomp meer loopt)
@@ -33,14 +36,24 @@ import type { Plant } from '../model/control/plant';
 import type { Pid } from '../model/control/pid';
 import type { DiscreteDevice } from '../model/control/discrete';
 import type { AnalogInput } from '../model/control/ai';
-import { PulseSequencer } from '../model/control/pulseSequencer';
 import { emission, type FgtTrain, type FlueStream, kgGas, quenchWater } from '../model/process/fgt/index';
 import { MOTOR_CFG, VALVE_CFG, W, dcsKit, med3 } from './dcsKit';
 import { ConveyLine } from './conveyLine';
+import { AshRemoval, FilterCleaning } from './filterCleaning';
 
 export const FGT_SIS = { quenchTHH: 95, evTHH: 260, evTAH: 230, quenchEmergency: 85 };
 /** setpunten EV-cooler-watersysteem */
 export const QW_SP = { header: 7, levelOpen: 40, levelClose: 70, levelSLL: 10, levelSHH: 95, headerSLL: 3 };
+
+export type CompMode = 'IN' | 'OUT' | 'ISO';
+/** Struga-tags per compartiment 1…6 (PD-0011a/b) */
+export const BHF_TAGS = {
+  outlet: ['XV-11001', 'XV-11002', 'XV-11003', 'XV-11053', 'XV-11054', 'XV-11055'],
+  inlet: ['XV-11004', 'XV-11005', 'XV-11006', 'XV-11056', 'XV-11057', 'XV-11058'],
+  screwSal: ['SAL-11001', 'SAL-11002', 'SAL-11003', 'SAL-11006', 'SAL-11007', 'SAL-11008'],
+  gate: ['V-11559', 'V-11560', 'V-11561', 'V-11562', 'V-11563', 'V-11564'],
+  xsov: [11007, 11029, 11041, 11059, 11071, 11083],
+};
 
 export interface FgtUnit {
   tic: Pid;
@@ -54,7 +67,15 @@ export interface FgtUnit {
   level: Pid;
   header: Pid;
   qwPumps: [DiscreteDevice, DiscreteDevice];
-  seq: PulseSequencer;
+  /** PD-0011a/b: reiniging, asafvoer, compartimentstand (IN dienst / OUT of service / ISOlated) */
+  cleaning: FilterCleaning;
+  ash: AshRemoval;
+  compMode: CompMode[];
+  setCompMode(k: number, m: CompMode): { ok: boolean; reason?: string };
+  /** druk in de luchttanks na PCV-11001 / PCV-11002 [barg] (OTS) */
+  airTank: number[];
+  /** instructeur: persluchtuitval op L1904 */
+  setAirLoss(v: boolean): void;
   quenchPumps: [DiscreteDevice, DiscreteDevice];
   scrubberPumps: [DiscreteDevice, DiscreteDevice];
   trip(): string | null;
@@ -63,7 +84,7 @@ export interface FgtUnit {
   initHot(gas: { n: ArrayLike<number>; t: number; p?: number }): void;
   /** begintoestand koud: alles op omgevingstemperatuur, pompen en regelingen klaar */
   initCold(tAmb: number): void;
-  units: { gct: string[]; qw: string[]; reactor: string[]; residue: string[]; silo: string[]; bhf: string[]; scrubber: string[]; cems: string[] };
+  units: { gct: string[]; qw: string[]; reactor: string[]; residue: string[]; silo: string[]; bhf: string[]; ash: string[]; scrubber: string[]; cems: string[] };
   /** PD-0010: recirculatie (F-10001/V-10001), transport naar de silo (F-10002/V-10002), uitladen */
   recircLine: ConveyLine;
   transferLine: ConveyLine;
@@ -75,7 +96,7 @@ const RESIDUE_COMP = { ash: 0.45, CaOH2: 0.06, CaCl2: 0.05, NaCl: 0.2, Na2SO4: 0
 
 export function buildFgtUnit(plant: Plant, fgt: FgtTrain): FgtUnit {
   const kit = dcsKit(plant);
-  const U = { GCT: 'T-09001', QW: 'T-09002', R: 'R-10001', RES: 'T-10001', SILO: 'T-10002', F: 'F-46001', S: 'C46002', CEMS: 'CEMS-46' };
+  const U = { GCT: 'T-09001', QW: 'T-09002', R: 'R-10001', RES: 'T-10001', SILO: 'T-10002', F: 'S-11001', ASH: 'C-11009', S: 'C46002', CEMS: 'CEMS-46' };
   const ok = (a: AnalogInput): { pv: number; status: 'GOOD' | 'BAD' } => ({ pv: a.pv, status: a.status === 'GOOD' ? 'GOOD' : 'BAD' });
   const c = fgt.cfg;
   const g = fgt.gct, r = fgt.reactor, b = fgt.baghouse, s = fgt.scrubber, qw = fgt.qw, res = fgt.residue;
@@ -161,18 +182,69 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain): FgtUnit {
 
   // ── doekenfilter ──
   const N = c.baghouse.compartments;
-  const pdi = kit.ai('PDIA-46040', 'Bag filter differential pressure (PDT-46040)', U.F, 'mbar', 0, 40, [W('WARNING', 'HI_ALM', 20), W('CRITICAL', 'HI_HI_ALM', 25)], () => b.out.dp / 100, 1, 2);
-  const tBhf = kit.ai('TIAS-46041', 'Bag filter inlet temperature (TT-46041)', U.F, 'degC', 0, 350, [W('WARNING', 'HI_ALM', 220), W('CRITICAL', 'HI_HI_ALM', 240), W('WARNING', 'LO_ALM', 150)], () => r.out.tOut, 1, 3);
-  tBhf.limits.gate = flowing;
-  kit.ai('TI-46042', 'Bag filter outlet temperature (TT-46042)', U.F, 'degC', 0, 350, [], () => b.out.tOut, 1, 3);
-  kit.ai('AIA-46043', 'Dust after bag filter (triboelectric, mg/Nm3 7% O2)', U.F, 'mg/Nm3', 0, 50, [W('WARNING', 'HI_ALM', 10), W('CRITICAL', 'HI_HI_ALM', 20)], () => emission(fgt.at.baghouse, 'dust', o2), 1, 10);
-  kit.ai('FI-46044', 'Filtration velocity (OTS)', U.F, 'm/min', 0, 1.5, [W('WARNING', 'HI_ALM', 0.8)], () => b.out.velocity, 2, 10);
-  const comp = Array.from({ length: N }, (_, k) => kit.dc(`XV-4605${k + 1}`, `Bag filter compartment ${k + 1} inlet/outlet dampers`, U.F, 'VALVE', VALVE_CFG, 1));
-  const rot = Array.from({ length: N }, (_, k) => kit.dc(`M-4607${k + 1}`, `Hopper ${k + 1} rotary valve`, U.F, 'MOTOR', MOTOR_CFG, 1));
-  Array.from({ length: N }, (_, k) => kit.ai(`LIA-4606${k + 1}`, `Hopper ${k + 1} level`, U.F, '%', 0, 100, [W('WARNING', 'HI_ALM', 70)], () => b.out.hopperLevel[k], 0, 10));
-  Array.from({ length: N }, (_, k) => kit.ai(`TI-4608${k + 1}`, `Compartment ${k + 1} casing temperature`, U.F, 'degC', 0, 300, [W('WARNING', 'LO_ALM', 140)], () => b.out.tShell[k], 0, 30)
-    .limits.gate = flowing);
-  const seq = new PulseSequencer({ compartments: N, rows: c.baghouse.rows, dpStart: 1500, dpStop: 1300, spacing: 10, interval: 1800 }, (k, rr) => b.pulse(k, rr), () => pdi.pv * 100, (k) => b.compartmentsInService[k]);
+  // flue gas side (PD-0011a)
+  kit.ai('PT-11008', 'Bag filter inlet pressure (PT-11008)', U.F, 'mbarg', -80, 10, [], () => (fgt.at.reactor.p - 1.01325) * 1000, 1, 2);
+  const pdis = kit.ai('PDIS-11007', 'Bag filter differential pressure (PDT-11007 → local control panel filter)', U.F, 'mbar', 0, 40, [W('WARNING', 'HI_ALM', 20), W('CRITICAL', 'HI_HI_ALM', 25)], () => b.out.dp / 100, 1, 2);
+  kit.ai('PIAS-11009', 'Bag filter outlet pressure (PT-11009)', U.F, 'mbarg', -100, 10, [W('WARNING', 'HI_ALM', -5), W('WARNING', 'LO_ALM', -70)], () => (fgt.at.baghouse.p - 1.01325) * 1000, 1, 2).limits.gate = flowing;
+  kit.ai('TI-46042', 'Bag filter outlet temperature (provisional, PID 0012)', U.F, 'degC', 0, 350, [], () => b.out.tOut, 1, 3);
+  kit.ai('AIA-46043', 'Dust after bag filter (provisional, PID 0012; mg/Nm3 7% O2)', U.F, 'mg/Nm3', 0, 50, [W('WARNING', 'HI_ALM', 10), W('CRITICAL', 'HI_HI_ALM', 20)], () => emission(fgt.at.baghouse, 'dust', o2), 1, 10);
+  kit.ai('VI-11001', 'Filtration velocity (OTS)', U.F, 'm/min', 0, 1.5, [W('WARNING', 'HI_ALM', 0.8)], () => b.out.velocity, 2, 10);
+  const xvOut = BHF_TAGS.outlet.map((t, k) => kit.dc(t, `Compartment ${k + 1} outlet poppet valve (FO, ZSO/ZSC)`, U.F, 'VALVE', VALVE_CFG, 1));
+  const xvIn = BHF_TAGS.inlet.map((t, k) => kit.dc(t, `Compartment ${k + 1} inlet damper (FO, ZSO/ZSC)`, U.F, 'VALVE', VALVE_CFG, 1));
+  const pdiNo = (k: number): string => String(11001 + k);
+  Array.from({ length: N }, (_, k) => kit.ai(`PDI-${pdiNo(k)}`, `Compartment ${k + 1} differential pressure (PDI-${pdiNo(k)})`, U.F, 'mbar', 0, 40, [], () => b.out.dpComp[k] / 100, 1, 2));
+  // trechterverwarming: thermostaat TS (SL 130 / SH 150 °C) schakelt EH
+  const ehOn = new Array<boolean>(N).fill(false);
+  Array.from({ length: N }, (_, k) => kit.ai(`TS-${pdiNo(k)}`, `Compartment ${k + 1} hopper temperature (TS-${pdiNo(k)} SH/SL)`, U.F, 'degC', 0, 300, [W('WARNING', 'HI_ALM', 250), W('WARNING', 'LO_ALM', 120)], () => b.out.tShell[k], 0, 30));
+  Array.from({ length: N }, (_, k) => kit.ai(`EH-${pdiNo(k)}`, `Compartment ${k + 1} hopper heater EH-${pdiNo(k)} (1 = on)`, U.F, '-', 0, 1, [], () => (ehOn[k] ? 1 : 0), 0, 1));
+  // cleaning (PD-0011b): perslucht, tanks per groep (comp. 1–3 PCV-11001, comp. 4–6 PCV-11002), XSOV per rij
+  const AIR = { supply: 6.5, pcv: 4, low: 4.5, pulseDrop: 0.3, tau: 5 };
+  let airLoss = false;
+  const airTank = [AIR.pcv, AIR.pcv];
+  const pi01 = kit.ai('PI-11001', 'Compressed air to filter cleaning (PI-11001)', U.F, 'barg', 0, 10, [], () => (airLoss ? 0.5 : AIR.supply), 1, 2);
+  const pal = kit.ai('PAL-11009', 'Filter cleaning air pressure (PT-11009 on L1904)', U.F, 'barg', 0, 10, [W('WARNING', 'LO_ALM', AIR.low)], () => (airLoss ? 0.5 : AIR.supply), 1, 2);
+  void pi01;
+  const compMode: CompMode[] = new Array(N).fill('IN');
+  const cleaning = new FilterCleaning({ compartments: N, rows: c.baghouse.rows, dpStart: 15, dpStop: 13, maxInterval: 3600, spacing: 4, valveTimeout: 30, settle: 10 }, {
+    dp: () => b.out.dp / 100,
+    airOk: () => pal.pv >= AIR.low,
+    inService: (k) => compMode[k] === 'IN',
+    canOffline: () => compMode.every((m) => m === 'IN'),
+    outletClosed: (k) => xvOut[k].position < 0.05,
+    outletOpen: (k) => xvOut[k].position > 0.95,
+    pulse: (k, r) => { const gI = k < 3 ? 0 : 1; b.pulse(k, r, Math.max(0, (airTank[gI] - 1) / (AIR.pcv - 1))); airTank[gI] = Math.max(0, airTank[gI] - AIR.pulseDrop); },
+  });
+  const ysCleaning = Array.from({ length: N }, (_, k) => kit.ai(`YS-${11001 + k}`, `Local control panel: compartment ${k + 1} cleaning`, U.F, '-', 0, 1, [], () => (cleaning.isCleaning(k) ? 1 : 0), 0, 1));
+  kit.ai('YS-11011', 'Local control panel: general release', U.F, '-', 0, 1, [], () => (cleaning.generalRelease ? 1 : 0), 0, 1);
+  kit.ai('YS-11012', 'Local control panel: cleaning finished', U.F, '-', 0, 1, [], () => (cleaning.finished ? 1 : 0), 0, 1);
+  void ysCleaning;
+  const setCompMode = (k: number, m: CompMode): { ok: boolean; reason?: string } => {
+    if (m !== 'IN' && flowing() && compMode.some((x, j) => j !== k && x !== 'IN')) return { ok: false, reason: 'Max. one compartment out of service while flue gas flows (filtration velocity)' };
+    if (m !== 'IN' && cleaning.isCleaning(k)) return { ok: false, reason: `Compartment ${k + 1} is being cleaned – wait until the cleaning has moved on` };
+    compMode[k] = m;
+    return { ok: true };
+  };
+  // ash removal (PD-0011b): trechterschroeven C-11001…06, verzamelschroeven C-11007 (comp. 1–3), C-11008 (4–6), C-11009 → T-10001
+  const screws = Array.from({ length: N }, (_, k) => kit.dc(`M-${11001 + k}`, `C-${11001 + k} hopper ${k + 1} screw conveyor`, U.ASH, 'MOTOR', MOTOR_CFG, 0));
+  const m11007 = kit.dc('M-11007', 'C-11007 collecting screw conveyor (comp. 1–3)', U.ASH, 'MOTOR', MOTOR_CFG, 0);
+  const m11008 = kit.dc('M-11008', 'C-11008 collecting screw conveyor (comp. 4–6)', U.ASH, 'MOTOR', MOTOR_CFG, 0);
+  const m11009 = kit.dc('M-11009', 'C-11009 screw conveyor to ash hopper T-10001', U.ASH, 'MOTOR', MOTOR_CFG, 0);
+  const gates = BHF_TAGS.gate.map((t, k) => kit.dc(t, `Hopper ${k + 1} slide gate (ZSO-${11059 + k}, manual)`, U.ASH, 'VALVE', VALVE_CFG, 1));
+  const ashRun = (d: DiscreteDevice): boolean => d.position > 0.9 && !d.blockOn;
+  kit.cond(m11009, 'T10001', 'T-10001 inlet V-10003 (M-10003) not running', () => !ashRun(m10003));
+  for (const d of [m11007, m11008]) kit.cond(d, 'C11009', 'C-11009 (M-11009) not running', () => !ashRun(m11009));
+  screws.forEach((d, k) => kit.cond(d, 'COLL', `Collecting screw ${k < 3 ? 'C-11007 (M-11007)' : 'C-11008 (M-11008)'} not running`, () => !ashRun(k < 3 ? m11007 : m11008)));
+  screws.forEach((d, k) => kit.ai(BHF_TAGS.screwSal[k], `C-${11001 + k} speed monitor (SS)`, U.ASH, '-', 0, 1, [W('WARNING', 'LO_ALM', 0.5)], () => (ashRun(d) ? 1 : 0), 0, 1).limits.gate = () => d.sp === 1);
+  kit.ai('SAL-11004', 'C-11007 speed monitor (SS-11004)', U.ASH, '-', 0, 1, [W('WARNING', 'LO_ALM', 0.5)], () => (ashRun(m11007) ? 1 : 0), 0, 1).limits.gate = () => m11007.sp === 1;
+  kit.ai('SAL-11009', 'C-11008 speed monitor (SS-11009)', U.ASH, '-', 0, 1, [W('WARNING', 'LO_ALM', 0.5)], () => (ashRun(m11008) ? 1 : 0), 0, 1).limits.gate = () => m11008.sp === 1;
+  kit.ai('SAL-11005', 'C-11009 speed monitor (SS-11005)', U.ASH, '-', 0, 1, [W('WARNING', 'LO_ALM', 0.5)], () => (ashRun(m11009) ? 1 : 0), 0, 1).limits.gate = () => m11009.sp === 1;
+  Array.from({ length: N }, (_, k) => kit.ai(`LIAS-${pdiNo(k)}`, `Compartment ${k + 1} hopper level (LT-${pdiNo(k)})`, U.ASH, '%', 0, 100, [W('WARNING', 'HI_ALM', 60), W('CRITICAL', 'HI_HI_ALM', 85)], () => b.out.hopperLevel[k], 0, 10));
+  const ash = new AshRemoval(m11009, [m11007, m11008], screws);
+  const filterInService = (): void => {
+    compMode.fill('IN');
+    for (const d of [...xvIn, ...xvOut]) { d.casCommand(1); d.sp = 1; d.position = 1; }
+    airTank.fill(AIR.pcv); airLoss = false;
+  };
 
   // ── reststoffen (PD-0010): T-10001, F-10001 recirculatie, F-10002 transport, silo T-10002 ──
   const rc = c.residue;
@@ -305,7 +377,19 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain): FgtUnit {
     r.inputs.airLime = 0.12; r.inputs.airBicarb = 0.15;
     // filter
     // filter: de trechters lossen alleen als V-10003 (en dus de BHF-transporteurs) draait
-    for (let k = 0; k < N; k++) { const on = comp[k].position > 0.5; b.inputs.inlet[k] = on; b.inputs.outlet[k] = on; b.inputs.discharge[k] = run(rot[k]) && run(m10003); }
+    // filter: compartimentstand → kleppen (CAS); de reiniging sluit de uitlaatklep tijdens het offline reinigen
+    for (let k = 0; k < N; k++) {
+      if (xvIn[k].target === 'CAS') xvIn[k].casSp = compMode[k] === 'ISO' ? 0 : 1;
+      if (xvOut[k].target === 'CAS') xvOut[k].casSp = compMode[k] !== 'IN' || (cleaning.isCleaning(k) && cleaning.closing) ? 0 : 1;
+      b.inputs.inlet[k] = xvIn[k].position > 0.5;
+      b.inputs.outlet[k] = xvOut[k].position > 0.5;
+      b.inputs.discharge[k] = run(screws[k]) && gates[k].position > 0.5 && run(k < 3 ? m11007 : m11008) && run(m11009) && run(m10003);
+      if (b.out.tShell[k] < 130) ehOn[k] = true; else if (b.out.tShell[k] > 150) ehOn[k] = false;
+      b.inputs.preheat[k] = ehOn[k];
+    }
+    for (let gI = 0; gI < 2; gI++) airTank[gI] += ((airLoss ? 0 : AIR.pcv) - airTank[gI]) * Math.min(1, dt / AIR.tau);
+    cleaning.step(dt);
+    ash.step(dt);
     // reststoffen
     if (m10003.target === 'CAS') m10003.casSp = res.out.lsHigh ? 0 : 1;
     lslT = res.out.lsLow ? 0 : lslT + dt;
@@ -318,7 +402,6 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain): FgtUnit {
       inlet: run(m10003), recircFeed: run(m10002), recircBlower: run(m10005), transferFeed: run(m10001), transferBlower: run(m10004),
       loading: run(m10006) && run(m10007) && xv10001.position > 0.9 && run(m10008),
     });
-    seq.step(dt);
     // quench / scrubber
     const nq = quenchPumps.filter(run).length, ns = scrubberPumps.filter(run).length;
     s.inputs.quenchFlow = nq > 0 ? 16 : 0;
@@ -339,7 +422,8 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain): FgtUnit {
   };
 
   return {
-    recircLine, transferLine, loading, tic, limeFic: lime.p, bicFic: bic.p, soxAic, carbonFic: carbon.p, ph, orp, cond, level, header, qwPumps, seq, quenchPumps, scrubberPumps,
+    recircLine, transferLine, loading, tic, limeFic: lime.p, bicFic: bic.p, soxAic, carbonFic: carbon.p, ph, orp, cond, level, header, qwPumps, cleaning, ash, compMode, setCompMode, airTank, quenchPumps, scrubberPumps,
+    setAirLoss: (v: boolean) => { airLoss = v; },
     trip,
     pre: (dt: number) => write(dt),
     initHot(gas) {
@@ -356,8 +440,9 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain): FgtUnit {
       res.init(0.75, RESIDUE_COMP, 45000, 130);
       m10003.casCommand(1); m10003.sp = 1; m10003.position = 1;
       recircLine.setRunning(); transferLine.setRunning(); loading.stop();
+      filterInService(); ash.setRunning(); cleaning.auto = true; cleaning.state = 'WAITING'; cleaning.tSince = 1200;
       // zonder plant-tick bewegen de apparaten niet: CAS-setpunt direct doorzetten
-      const sync = (): void => { for (const d of [m10003, m10001, m10002, m10004, m10005]) if (d.target === 'CAS') { d.sp = d.casSp; d.position = d.sp; } };
+      const sync = (): void => { for (const d of [m10003, m10001, m10002, m10004, m10005, ...xvIn, ...xvOut, ...screws, m11007, m11008, m11009]) if (d.target === 'CAS') { d.sp = d.casSp; d.position = d.sp; } };
       lslT = 60;
       lineSteps = false;
       for (let k = 0; k < 900; k++) {
@@ -392,6 +477,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain): FgtUnit {
       res.init(0.2, RESIDUE_COMP, 30000, tAmb);
       m10003.casCommand(1); m10003.sp = 1; m10003.position = 1;
       recircLine.setStopped(); transferLine.setStopped(); loading.stop();
+      filterInService(); ash.setStopped(); cleaning.auto = false; cleaning.state = 'IDLE'; cleaning.tSince = 0;
       write(1);
     },
     units: {
@@ -402,7 +488,9 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain): FgtUnit {
       residue: ['M-10003', 'SALL-10001', 'PIA-10003', 'LSH-10001', 'LSL-10002', 'TS-10001', 'TI-10001', 'M-10004', 'M-10001', 'PIAS-10001', 'SAL-10003', 'FI-10001', 'M-10005', 'M-10002', 'PIAS-10002', 'SAL-10004', 'FI-10002'],
       silo: ['LI-10004', 'LSH-10003', 'WT-10001', 'PI-10001', 'MO-10001', 'M-10006', 'M-10007', 'XV-10001', 'M-10008', 'LSH-10008', 'WI-10002'],
       reactor: ['FIC-46030', 'FI-46030', 'FIC-46031', 'FI-46031', 'FIC-46033', 'FI-46033', 'AI-46032', 'AIC-46032', 'TI-46034', 'AI-46035', 'AI-46036'],
-      bhf: ['PDIA-46040', 'TIAS-46041', 'TI-46042', 'AIA-46043', 'FI-46044', ...comp.map((d) => d.tag), ...rot.map((d) => d.tag), ...Array.from({ length: N }, (_, k) => `LIA-4606${k + 1}`), ...Array.from({ length: N }, (_, k) => `TI-4608${k + 1}`)],
+      bhf: ['PT-11008', 'PDIS-11007', 'PIAS-11009', 'TI-46042', 'AIA-46043', 'VI-11001', ...BHF_TAGS.outlet, ...BHF_TAGS.inlet,
+        ...Array.from({ length: N }, (_, k) => [`PDI-${pdiNo(k)}`, `TS-${pdiNo(k)}`, `EH-${pdiNo(k)}`, `YS-${11001 + k}`]).flat(), 'PI-11001', 'PAL-11009', 'YS-11011', 'YS-11012'],
+      ash: [...screws.map((d) => d.tag), 'M-11007', 'M-11008', 'M-11009', ...BHF_TAGS.screwSal, 'SAL-11004', 'SAL-11009', 'SAL-11005', ...BHF_TAGS.gate, ...Array.from({ length: N }, (_, k) => `LIAS-${pdiNo(k)}`)],
       scrubber: ['P-46101A', 'P-46101B', 'P-46102A', 'P-46102B', 'TT-46100A', 'TT-46100B', 'TT-46100C', 'TIAS-46100', 'XV-46103', 'AI-46110', 'AIC-46110', 'AI-46111', 'AIC-46111', 'AI-46112', 'AIC-46112', 'LT-46113', 'LIC-46113', 'TI-46115', 'PDI-46114', 'TI-46116', 'FI-46117'],
       cems: [...cems.map((x) => x[0]), 'TI-46209', 'FI-46210'],
     },

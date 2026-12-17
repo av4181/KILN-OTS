@@ -164,7 +164,7 @@ Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa bij het SANO-debiet (zit 
   | EV cooler T-09001 | TICA-09006 (feedforward op inlaatgas) → TCV-09001…09004 (FO); per lans FICA/PIA/FIA/PI; PCV-09002 lucht (4 barg); M-09001 draaischuif, LAH-09002 |
   | T-09002 + P-09001-A/B | LIAS-09001: XV-09001 industriewater (OSBL) aan < 40 %, dicht > 70 %; PICAS-09014 → spillback PCV-09001 (7 barg); SLL stopt de pompen, lage persdruk start de reservepomp |
   | Droge reactor | FIC-46030 kalk, FIC-46031 bicarbonaat in CAS van AIC-46032 (SOx na het filter), FIC-46033 kool |
-  | Doekenfilter | PDIA-46040 + reinigingssequencer, compartimentkleppen XV-46051…56, draaisluizen M-46071…76 |
+  | Doekenfilter S-11001 | PD-0011a/b: PDIS-11007, compartimentkleppen, offline reiniging, asafvoer C-11001…09 (zie onder) |
   | Quench/scrubber | pompen P-46101A/B en P-46102A/B; AIC-46110 pH, AIC-46111 redox, AIC-46112 geleidbaarheid, LIC-46113 niveau |
   | Spui | scrubberspui → T-09002 (lanswater van de EV cooler), overloop → IPW |
   | Schouw | CEMS AI-46201…06 |
@@ -204,6 +204,41 @@ Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa bij het SANO-debiet (zit 
 - **Storingen (model):** `blockRecirc`, `blockTransfer`, `jam.{inlet, recircFeed, transferFeed}`. Ze staan nog niet
   in het instructeurspaneel.
 - **Display** REACTOR (L2), trendgroep RESIDUE. Tests: `tests/residue.test.ts`.
+
+## Doekenfilter S-11001 (Struga PD-0011a/b, `controller/filterCleaning.ts`)
+
+- **Rookgaskant (0011a):**
+  - PT-11008 (inlaat), PDIS-11007 (ΔP → lokaal paneel filterreiniging), PIAS-11009 (uitlaat, H/L).
+  - Per compartiment: uitlaatpoppet XV-11001/2/3/53/54/55 en inlaatklep XV-11004/5/6/56/57/58 (FO, ZSO/ZSC),
+    PDI-1100n, trechterverwarming EH-1100n via TS-1100n (SL 130 / SH 150 °C).
+  - TI-46042 en AIA-46043 blijven voorlopig staan tot PID 0012.
+- **Compartimentstand (operator):** IN / OUT (uitlaat dicht) / ISO (beide dicht, onderhoud). Met rookgas mag maar
+  één compartiment buiten dienst (filtratiesnelheid).
+- **Reiniging (0011b):**
+  - Perslucht L1904 met PI-11001 en PAL-11009 (< 4,5 barg → HOLD).
+  - PCV-11001 (comp. 1–3) en PCV-11002 (4–6) voeden de tanks (4 barg). Elke puls zakt de tankdruk; een lage
+    tankdruk geeft een zwakkere puls.
+  - XSOV: 12 per compartiment, één per rij.
+  - Offline reinigen: poppet dicht → ZSC → 12 pulsen om de 4 s → 10 s nazakken → poppet open → volgend compartiment.
+    Is er al een compartiment buiten dienst, dan wordt online gereinigd.
+  - Start bij ΔP > 15 mbar of na 60 min; stop na een compartiment als ΔP < 13 mbar. INITIATE CLEANING doet één
+    volledige ronde.
+  - YS-11001…06: compartiment n in reiniging. YS-11011: general release. YS-11012: cleaning finished.
+- **Asafvoer:**
+  - Trechterschroeven C-11001…06 (M-11001…06, SAL) en schuiven V-11559…64 (handbediend) → C-11007 (comp. 1–3) /
+    C-11008 (4–6) → C-11009 → T-10001.
+  - START: eerst C-11009, dan C-11007/C-11008, dan de trechterschroeven. STOP in omgekeerde volgorde, met 60 s
+    uitloop per trap.
+  - Interlocks: een schroef loopt enkel als de volgende loopt; C-11009 enkel als V-10003 (T-10001) loopt. Zo zet
+    "T-10001 vol" de asafvoer stil en vullen de filtertrechters (LIAS-1100n H/SHH).
+- **Aannames:**
+  - Op PD-0011b staat bij comp. 1 "XSOV 11007~11028" (22 stuks), terwijl er "(12x)" bij staat; de OTS gebruikt 12 per
+    compartiment.
+  - PT-11009 komt zowel op 0011a (uitlaatdruk) als op 0011b (persluchtdruk) voor; de OTS noemt de tweede PAL-11009.
+  - SHH van LIAS-1100n is enkel een alarm (de P&ID toont geen actie).
+  - G-11001…11003 zijn niet gemodelleerd.
+- **Displays:** BHF (L2, rookgaskant) en BHFCLEAN (L3, reiniging en asafvoer).
+- **Tests:** `tests/bagFilter.test.ts`. Instructeur: `fgtu.setAirLoss(true)` (persluchtuitval).
 
 ## Volgende stappen
 

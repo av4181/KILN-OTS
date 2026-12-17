@@ -317,3 +317,232 @@ export const reactorDisplay: DisplayDef = {
     };
   },
 };
+
+// ======================================================================================= BAG FILTER (P&ID 0011a / 0011b)
+const COMP_X = [345, 745, 1145];
+/** statuslampje (svg) met tekst; set(kleur | null) */
+function lampSvg(x: number, y: number, w: number, label: string): { g: SVGElement; set(fill: string | null): void } {
+  const r = s('rect', { x, y, width: w, height: 18, rx: 2, style: 'fill:#9aa3b2;stroke:#4b5563' });
+  const t = text(x + w / 2, y + 13, label, 'glabel b', 'middle');
+  return { g: s('g', {}, r, t), set: (f) => r.setAttribute('style', `fill:${f ?? '#9aa3b2'};stroke:#4b5563`) };
+}
+
+function cmdButtons(stage: HTMLElement, x: number, y: number, width: number, buttons: [string, string, () => { ok: boolean; reason?: string } | void][]): void {
+  stage.append(h('div', { class: 'fa-cmds', style: `left:${x}px;top:${y}px;flex-wrap:wrap;width:${width}px` },
+    ...buttons.map(([lbl, tip, fn]) => h('button', { class: 'ots-btn', title: tip, onclick: () => { const r = fn(); if (r && !r.ok) toast(r.reason ?? 'rejected', 'error'); } }, lbl))));
+}
+
+export const bagFilterDisplay: DisplayDef = {
+  id: 'BHF', nav: 'Bag filter', title: 'BAG HOUSE FILTER S-11001 – FLUE GAS SIDE', revisions: ['P&ID B14.10980-ENG-PRO-PD-0011a rev.02'], level: 2, parent: 'HOME',
+  units: ['S-11001', 'C-11009'],
+  build(app) {
+    const { outer, stage, svg, gems, add, box } = stageOf();
+    const w = app.cat, b = w.fgt.baghouse, fu = w.fgtu;
+    const OUT = ['XV-11001', 'XV-11002', 'XV-11003', 'XV-11053', 'XV-11054', 'XV-11055'];
+    const IN = ['XV-11004', 'XV-11005', 'XV-11006', 'XV-11056', 'XV-11057', 'XV-11058'];
+    svg.append(area(20, 40, 310, 850, 'SEQUENCES'), area(335, 40, 1245, 850, 'S-11001 COMPARTMENTS 1…6 – RAW / CLEAN GAS'));
+    // centrale kanalen: schuine scheiding rauw (onder) / schoon (boven) zoals in de referentie-DCS
+    const yb = (x: number): number => 430 + ((x - 340) * 70) / 1140;
+    svg.append(
+      s('polygon', { points: `340,380 1480,380 1480,${yb(1480)} 340,${yb(340)}`, class: 'k-cell', style: 'fill:#cfe3f3' }),
+      s('polygon', { points: `340,${yb(340)} 1480,${yb(1480)} 1480,520 340,520`, class: 'k-cell', style: 'fill:#d8d2c4' }),
+      s('rect', { x: 340, y: 380, width: 1140, height: 140, class: 'k-shell', style: 'fill:none' }),
+      text(360, 400, 'CLEAN GAS', 'glabel dim'), text(360, 510, 'RAW GAS', 'glabel dim'),
+      line([20, 490, 340, 490], 'flue', true), text(25, 482, 'FROM REACTOR (PID 0010)', 'glabel b'),
+      line([1480, 420, 1590, 420], 'flue', true), text(1576, 412, 'TO GGH1 (PID 0012)', 'glabel b', 'end'),
+    );
+    const lamps: { c: ReturnType<typeof lampSvg>; o: ReturnType<typeof lampSvg>; i: ReturnType<typeof lampSvg> }[] = [];
+    const bagCells: SVGElement[] = [];
+    for (let k = 0; k < 6; k++) {
+      const top = k < 3, x0 = COMP_X[k % 3];
+      const y0 = top ? 70 : 600, y1 = y0 + 160;
+      const cell = s('rect', { x: x0 + 125, y: y0 + 15, width: 95, height: 115, class: 'k-cell' });
+      bagCells.push(cell);
+      svg.append(
+        s('rect', { x: x0, y: y0, width: 230, height: 160, class: 'vessel' }), cell,
+        ...Array.from({ length: 7 }, (_, j) => s('line', { x1: x0 + 133 + j * 13, y1: y0 + 20, x2: x0 + 133 + j * 13, y2: y0 + 125, class: 'tube' })),
+        s('polygon', { points: `${x0},${y1} ${x0 + 230},${y1} ${x0 + 135},${y1 + 60} ${x0 + 95},${y1 + 60}`, class: 'vessel' }),
+        text(x0 + 172, y0 + 150, `COMP. ${k + 1}`, 'glabel b', 'middle'),
+      );
+      // uitlaat (poppet, boven) naar het schone kanaal, inlaat (onder) uit het rauwe kanaal
+      const yClean = yb(x0 + 330) - 12, yRaw = 512;
+      if (top) {
+        svg.append(line([x0 + 230, y0 + 15, x0 + 330, y0 + 15, x0 + 330, 392], 'flue', true), line([x0 + 280, yRaw, x0 + 280, y1 - 15, x0 + 230, y1 - 15], 'flue', true));
+      } else {
+        svg.append(line([x0 + 230, y0 + 15, x0 + 330, y0 + 15, x0 + 330, yClean], 'flue', true), line([x0 + 280, 512, x0 + 280, y1 - 15, x0 + 230, y1 - 15], 'flue', true));
+      }
+      add(lineValveGem(app, OUT[k], x0 + 330, top ? y0 + 70 : 565, true));
+      add(lineValveGem(app, IN[k], x0 + 280, top ? y1 + 30 : y0 + 75, true));
+      const L = { c: lampSvg(x0 + 8, y0 + 10, 110, 'CLEANING'), o: lampSvg(x0 + 8, y0 + 32, 110, 'OUT OF SERV'), i: lampSvg(x0 + 8, y0 + 54, 110, 'ISOLATED') };
+      lamps.push(L);
+      svg.append(L.c.g, L.o.g, L.i.g);
+      cmdButtons(stage, x0 + 8, y0 + 84, 118, [
+        ['IN', `Compartment ${k + 1} in service (both dampers open)`, () => fu.setCompMode(k, 'IN')],
+        ['OUT', `Compartment ${k + 1} out of service (outlet poppet closed)`, () => fu.setCompMode(k, 'OUT')],
+        ['ISO', `Compartment ${k + 1} isolated (inlet and outlet closed – maintenance, note 2: lock closed)`, () => fu.setCompMode(k, 'ISO')],
+      ]);
+      const n = String(11001 + k);
+      const gy = top ? y1 + 66 : 527;
+      add(aiGem(app, `PDI-${n}`, x0, gy)); add(aiGem(app, `TS-${n}`, x0 + 122, gy));
+      add(aiGem(app, `LIAS-${n}`, x0, gy + 36)); add(aiGem(app, `EH-${n}`, x0 + 122, gy + 36));
+    }
+    // linkerkolom: metingen en sequenties
+    add(aiGem(app, 'PT-11008', 190, 445));
+    add(aiGem(app, 'PDIS-11007', 30, 530)); svg.append(sig([148, 548, 340, 548]));
+    add(aiGem(app, 'PIAS-11009', 1462, 440));
+    add(aiGem(app, 'VI-11001', 30, 575)); add(aiGem(app, 'AIA-46043', 30, 615)); add(aiGem(app, 'TI-46042', 30, 655));
+    svg.append(text(30, 70, 'FILTER CLEANING SEQUENCE', 'glabel b'));
+    box(30, 78, 290, 'Status', () => fu.cleaning.stateText, () => fu.cleaning.state === 'HOLD');
+    cmdButtons(stage, 30, 116, 290, [
+      ['START', 'Release automatic cleaning (ΔP / max. interval)', () => { fu.cleaning.start(); }],
+      ['STOP', 'Stop automatic cleaning (the running compartment is finished)', () => { fu.cleaning.stop(); }],
+      ['INITIATE CLEANING', 'One complete cleaning round now', () => { fu.cleaning.initiate(); }],
+    ]);
+    box(30, 150, 290, 'Selected comp. / next', () => `${fu.cleaning.comp >= 0 ? fu.cleaning.comp + 1 : '–'} / ${fu.cleaning.next + 1}`);
+    box(30, 185, 290, 'Since last cleaning', () => `${fmt(fu.cleaning.tSince / 60, 0)} min`);
+    svg.append(text(30, 250, 'ASH REMOVAL SEQUENCE', 'glabel b'));
+    box(30, 258, 290, 'Status', () => fu.ash.status, () => fu.ash.state === 'RUNNING' && fu.ash.status !== 'RUNNING');
+    cmdButtons(stage, 30, 296, 290, [
+      ['START', 'Start C-11009, then C-11007/C-11008, then the hopper screws', () => { fu.ash.start(); }],
+      ['STOP', 'Stop the hopper screws, run out the collecting screws', () => { fu.ash.stop(); }],
+    ]);
+    svg.append(connector(app, 30, 335, 290, 'CLEANING & ASH REMOVAL (L3) ►', 'BHFCLEAN'));
+    box(30, 720, 290, 'v filt. · in service', () => `${fmt(b.out.velocity, 2)} m/min · ${b.out.inService}/6`, () => b.out.velocity > 0.8);
+    box(30, 755, 290, 'Cleaning air', () => `${fmt(b.out.pulseAirNm3h, 0)} Nm³/h`);
+    svg.append(connector(app, 30, 800, 140, '◄ REACTOR', 'REACTOR'), connector(app, 180, 800, 140, 'HOME', 'HOME'));
+
+    stage.prepend(svg);
+    stage.append(title(this.title, W));
+    return {
+      el: outer, gems,
+      update: () => {
+        for (let k = 0; k < 6; k++) {
+          const m = fu.compMode[k];
+          lamps[k].c.set(fu.cleaning.isCleaning(k) ? '#3cb043' : null);
+          lamps[k].o.set(m === 'OUT' || (fu.cleaning.isCleaning(k) && fu.cleaning.closing) ? '#ffd23f' : null);
+          lamps[k].i.set(m === 'ISO' ? '#ff8c3a' : null);
+          const on = b.compartmentsInService[k];
+          bagCells[k].setAttribute('style', `fill:${on ? heat(b.out.tShell[k]) : '#c9cdd4'}`);
+        }
+      },
+    };
+  },
+};
+
+export const bagCleaningDisplay: DisplayDef = {
+  id: 'BHFCLEAN', nav: 'Filter cleaning', title: 'BAG HOUSE FILTER S-11001 – CLEANING & ASH REMOVAL', revisions: ['P&ID B14.10980-ENG-PRO-PD-0011b rev.02'], level: 3, parent: 'BHF',
+  units: ['S-11001', 'C-11009'],
+  build(app) {
+    const { outer, stage, svg, gems, add, box } = stageOf();
+    const w = app.cat, b = w.fgt.baghouse, fu = w.fgtu;
+    const R = w.fgt.cfg.baghouse.rows;
+    const X = [60, 245, 430, 640, 825, 1010];
+    svg.append(area(20, 40, 1180, 850, 'FILTER CLEANING (XSOV pulse valves) – HOPPERS – ASH REMOVAL'), area(1210, 40, 370, 850, 'LOCAL CONTROL PANEL FILTER CLEANING – SEQUENCES'));
+    // perslucht
+    svg.append(line([20, 60, 1190, 60], 'air'), text(560, 54, 'COMPRESSED AIR (PID 0019) – L1904', 'glabel dim'));
+    add(aiGem(app, 'PI-11001', 300, 68)); add(aiGem(app, 'PAL-11009', 430, 68));
+    const tankTxt: SVGElement[] = [];
+    for (const [g, x] of [[0, 45], [1, 625]] as const) {
+      const tt = text(x + 18, 128, '', 'glabel b');
+      tankTxt[g] = tt;
+      svg.append(line([x, 60, x, 157, x + 15, 157], 'air'), ...handValve(x, 90, ''),
+        s('path', { d: `M${x - 9} 113 L${x + 9} 113 L${x} 122 Z M${x - 9} 131 L${x + 9} 131 L${x} 122 Z`, class: 'vbody' }), text(x + 18, 115, g ? 'PCV-11002' : 'PCV-11001', 'glabel dim'), tt);
+    }
+    // compartimenten met tanks, XSOV-lampjes, zakrijen; trechters, schroeven, schuiven
+    const xsov: SVGElement[][] = [], rows: SVGElement[][] = [], state: SVGElement[] = [];
+    for (let k = 0; k < 6; k++) {
+      const x0 = X[k], first = [11007, 11029, 11041, 11059, 11071, 11083][k];
+      svg.append(s('rect', { x: x0, y: 145, width: 160, height: 24, rx: 12, class: 'vessel' }), text(x0 + 80, 162, `T · XSOV-${first}…${String(first + R - 1).slice(-2)}`, 'glabel', 'middle'));
+      xsov[k] = []; rows[k] = [];
+      for (let r = 0; r < R; r++) {
+        const xr = x0 + 6 + r * (148 / R);
+        const v = s('rect', { x: xr, y: 174, width: 9, height: 10, style: 'fill:#c9cdd4;stroke:#4b5563' });
+        const bag = s('rect', { x: xr + 1, y: 225, width: 7, height: 128, style: 'fill:#d8d2c4' });
+        xsov[k].push(v); rows[k].push(bag);
+        svg.append(v, bag);
+      }
+      const st = text(x0 + 80, 218, '', 'glabel b', 'middle');
+      state.push(st);
+      svg.append(s('rect', { x: x0, y: 195, width: 160, height: 165, class: 'vessel', style: 'fill:none' }), st, text(x0 + 4, 208, `COMP. ${k + 1}`, 'glabel dim'),
+        s('polygon', { points: `${x0},360 ${x0 + 160},360 ${x0 + 95},410 ${x0 + 65},410`, class: 'vessel' }),
+        line([x0 + 80, 410, x0 + 80, 440], 'conveyorl'),
+        s('rect', { x: x0 + 20, y: 440, width: 130, height: 16, class: 'vessel' }),
+        s('path', { d: Array.from({ length: 10 }, (_, j) => `M${x0 + 22 + j * 13} 454 L${x0 + 28 + j * 13} 442 L${x0 + 35 + j * 13} 454`).join(' '), class: 'sig', fill: 'none' }),
+        text(x0 + 20, 470, `C-${11001 + k}`, 'glabel dim'),
+        line([x0 + 140, 456, x0 + 140, 640], 'conveyorl', true));
+      add(levelGem(app, `LIAS-${11001 + k}`, x0 + 128, 362, 46, () => b.out.hopperLevel[k]));
+      add(motorGem(app, `M-${11001 + k}`, x0, 475));
+      add(lineValveGem(app, ['V-11559', 'V-11560', 'V-11561', 'V-11562', 'V-11563', 'V-11564'][k], x0 + 140, 620, true));
+      add(aiGem(app, ['SAL-11001', 'SAL-11002', 'SAL-11003', 'SAL-11006', 'SAL-11007', 'SAL-11008'][k], x0, 565));
+    }
+    // verzamelschroeven
+    const screw = (x0: number, x1: number, y: number, tag: string): SVGElement[] => [
+      s('rect', { x: x0, y, width: x1 - x0, height: 16, class: 'vessel' }),
+      s('path', { d: Array.from({ length: Math.floor((x1 - x0 - 4) / 13) }, (_, j) => `M${x0 + 2 + j * 13} ${y + 14} L${x0 + 8 + j * 13} ${y + 2} L${x0 + 15 + j * 13} ${y + 14}`).join(' '), class: 'sig', fill: 'none' }),
+      text(x0 + 4, y + 30, tag, 'glabel b'),
+    ];
+    svg.append(...screw(40, 600, 640, 'C-11007'), ...screw(620, 1190, 640, 'C-11008'), ...screw(40, 1190, 780, 'C-11009'),
+      line([50, 656, 50, 780], 'conveyorl', true), line([630, 656, 630, 780], 'conveyorl', true), line([600, 796, 600, 862], 'conveyorl', true));
+    add(motorGem(app, 'M-11007', 500, 662)); add(aiGem(app, 'SAL-11004', 380, 680));
+    add(motorGem(app, 'M-11008', 1080, 662)); add(aiGem(app, 'SAL-11009', 960, 680));
+    add(motorGem(app, 'M-11009', 1090, 800)); add(aiGem(app, 'SAL-11005', 970, 820));
+    svg.append(connector(app, 400, 864, 190, 'ASH HOPPER T-10001 ►', 'REACTOR'));
+
+    // lokaal paneel: YS-lampjes
+    const ys: { tag: string; label: string; get: () => boolean }[] = [
+      ...Array.from({ length: 6 }, (_, k) => ({ tag: `YS-${11001 + k}`, label: `Compartment ${k + 1}`, get: () => fu.cleaning.isCleaning(k) })),
+      { tag: 'YS-11011', label: 'General release', get: () => fu.cleaning.generalRelease },
+      { tag: 'YS-11012', label: 'Cleaning finished', get: () => fu.cleaning.finished },
+    ];
+    const ysLamps = ys.map((y, j) => {
+      const l = lampSvg(1500, 70 + j * 26, 60, '');
+      svg.append(text(1225, 83 + j * 26, `${y.tag}  ${y.label}`, 'glabel'), l.g);
+      return l;
+    });
+    // sequenties
+    svg.append(text(1225, 310, 'FILTER CLEANING SEQUENCE', 'glabel b'));
+    box(1225, 318, 345, 'Status', () => fu.cleaning.stateText, () => fu.cleaning.state === 'HOLD');
+    box(1225, 404, 345, 'Step', () => fu.cleaning.stepText, () => fu.cleaning.message !== '');
+    cmdButtons(stage, 1225, 354, 345, [
+      ['START', 'Release automatic cleaning: ΔP > 15 mbar (PDIS-11007) or 60 min since the last cleaning', () => { fu.cleaning.start(); }],
+      ['STOP', 'Stop automatic cleaning (the running compartment is finished)', () => { fu.cleaning.stop(); }],
+      ['INITIATE CLEANING', 'One complete cleaning round now', () => { fu.cleaning.initiate(); }],
+      ['OFFLINE / ONLINE', 'Toggle offline cleaning (outlet poppet closed during the pulses)', () => { fu.cleaning.offline = !fu.cleaning.offline; }],
+    ]);
+    box(1225, 440, 345, 'Selected comp. for cleaning', () => (fu.cleaning.comp >= 0 ? String(fu.cleaning.comp + 1) : '–'));
+    box(1225, 475, 345, 'Next comp. to be cleaned', () => String(fu.cleaning.next + 1));
+    box(1225, 510, 345, 'Time since last cleaning', () => `${fmt(fu.cleaning.tSince / 60, 0)} min`);
+    box(1225, 545, 345, 'Mode · ΔP start/stop', () => `${fu.cleaning.offline ? 'OFFLINE' : 'ONLINE'} · 15 / 13 mbar`);
+    add(aiGem(app, 'PDIS-11007', 1225, 585));
+    box(1225, 630, 345, 'Air tanks 1–3 / 4–6', () => `${fmt(fu.airTank[0], 1)} / ${fmt(fu.airTank[1], 1)} barg`, () => fu.airTank.some((x) => x < 3));
+    svg.append(text(1225, 700, 'ASH REMOVAL SEQUENCE', 'glabel b'));
+    box(1225, 708, 345, 'Status', () => fu.ash.status, () => fu.ash.state === 'RUNNING' && fu.ash.status !== 'RUNNING');
+    cmdButtons(stage, 1225, 746, 345, [
+      ['START', 'Start C-11009, then C-11007/C-11008, then the hopper screws', () => { fu.ash.start(); }],
+      ['STOP', 'Stop the hopper screws, run out the collecting screws', () => { fu.ash.stop(); }],
+    ]);
+    svg.append(connector(app, 1225, 840, 170, '◄ FLUE GAS SIDE', 'BHF'));
+
+    stage.prepend(svg);
+    stage.append(title(this.title, W));
+    return {
+      el: outer, gems,
+      update: () => {
+        tankTxt[0].textContent = `${fmt(fu.airTank[0], 1)} barg`;
+        tankTxt[1].textContent = `${fmt(fu.airTank[1], 1)} barg`;
+        for (let k = 0; k < 6; k++) {
+          for (let r = 0; r < R; r++) {
+            const age = b.rowAge(k, r);
+            xsov[k][r].setAttribute('style', `fill:${age < 4 ? '#ff8c3a' : '#c9cdd4'};stroke:#4b5563`);
+            const wv = Math.min(1, b.w(k, r) / 1.2);
+            const g = Math.round(225 - 120 * wv);
+            rows[k][r].setAttribute('style', `fill:rgb(${g},${g - 8},${g - 25})`);
+          }
+          const m = fu.compMode[k];
+          state[k].textContent = fu.cleaning.isCleaning(k) ? 'CLEANING' : m === 'ISO' ? 'ISOLATED' : m === 'OUT' ? 'OUT OF SERV' : '';
+        }
+        ys.forEach((y, j) => ysLamps[j].set(y.get() ? '#3cb043' : null));
+      },
+    };
+  },
+};
