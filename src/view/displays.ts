@@ -7,6 +7,7 @@ import { homeDisplay } from './homeDisplay';
 import { LANCE_SEQ_DISPLAYS } from './lanceSeqDisplay';
 import { analysisDisplay } from './analysisDisplay';
 import { bfwDisplay, boilerDisplay } from './boilerDisplays';
+import { quenchDisplay } from './fgtDisplays';
 import { h, makeStage } from './dom';
 import { title } from './draw';
 import { TrendChart } from './trend';
@@ -64,7 +65,7 @@ const trendDisplay: DisplayDef = {
  *   TRENDS hangt nergens onder (bereikbaar via het home-display en de trendknop).
  */
 export const DISPLAYS: DisplayDef[] = [
-  homeDisplay, feedDisplay, kilnDisplay, sccDisplay, boilerDisplay, lancesDisplay,
+  homeDisplay, feedDisplay, kilnDisplay, sccDisplay, boilerDisplay, quenchDisplay, lancesDisplay,
   rkLancesDisplay, rkBurnerDisplay, bmsDisplay,
   sccLancesDisplay, sccBurnerDisplay, bmsSccDisplay,
   bfwDisplay,

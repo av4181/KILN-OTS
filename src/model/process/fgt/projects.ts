@@ -2,6 +2,8 @@
  * Projectconfiguratie rookgasreiniging. Referentie: SANO Complex Waste Treatment Facility (SUEZ, 2021):
  *   SANOCW-46-SPC-0063 Technical Specifications for FGT Package, DTS-0051 Quench, DTS-0052 Polishing Scrubber,
  *   Dry_Reactor_Sizing (venturireactor), Baghouse_Filter_Sizing (Fivemasa-referenties).
+ * Struga: de quench is de EV-cooler T-09001 met 4 spray guns (B14.10980-ENG-PRO-PD-0009 rev.02); het lanswater komt
+ * uit T-09002 (scrubberspui + industriewater van OSBL) via P-09001-A/B. Er is geen aparte noodwatertank.
  * Ons rookgasdebiet (~34 000 Nm³/h warme plant) ligt binnen het SANO-werkgebied (27 000 … 50 000 Nm³/h), dus de
  * SANO-afmetingen worden ongewijzigd gebruikt. Waar een datasheet ontbreekt (GCT 0048, reactor 0049, filter 0050),
  * zijn de afmetingen afgeleid uit de eisen van de specificatie (zie per apparaat).
@@ -10,7 +12,8 @@
 import type { BaghouseCfg } from './baghouse';
 import type { DryReactorCfg } from './dryReactor';
 import type { GctCfg } from './gct';
-import type { BufferCfg, ScrubberCfg } from './scrubber';
+import type { ScrubberCfg } from './scrubber';
+import type { QuenchWaterCfg } from './quenchWater';
 
 export interface FgtInletCfg {
   /** referentie-O2 voor concentraties (SANO 7 % droog) */
@@ -33,7 +36,8 @@ export interface FgtCfg {
   reactor: DryReactorCfg;
   baghouse: BaghouseCfg;
   scrubber: ScrubberCfg;
-  buffer: BufferCfg;
+  /** watersysteem van de quench: T-09002, P-09001-A/B, TCV per lans, perslucht (Struga PD-0009) */
+  quenchWater: QuenchWaterCfg;
   /** emissiegrenzen aan de schouw [mg/Nm³ droog bij o2Ref] (SANO tabel 10/11, nominaal/maximaal) */
   limits: { HCl: number; SOx: number; HF: number; HBr: number; dust: number };
 }
@@ -45,10 +49,10 @@ export const SANO_FGT: FgtCfg = {
   // 45 337 → 49 875 Nm³/h, 300 → 195 °C) → Ø 4,1 m, 27 m effectieve hoogte. ≥ 4 lansen + 2 reserve, D32 < 50 µm,
   // sporenverwarming onderaan (≥ 3 m), Δp ≤ 300 Pa nominaal.
   gct: {
-    name: 'Q-46000 gaskoeltoren', d: 4.1, h: 27, cells: 12, lances: 4, spareLances: 2, lanceWaterMax: 0.6,
+    name: 'T-09001 EV cooler (quench column)', d: 4.1, h: 27, cells: 12, lances: 4, spareLances: 0, lanceWaterMax: 0.8,
     alrRef: 0.35, d32Ref: 45, d32Exp: 0.6, d32Max: 400, rrSpread: 2.5, coolingAir: 0.03,
     hInside: 8, uInsulation: 0.5, wallCap: 35, tracingCells: 2, tracingPower: 300, tracingSet: 165,
-    dpNom: 300, qNom: 25, rhoNom: 0.68, emergencyMax: 2.5, emergencyD32: 300,
+    dpNom: 300, qNom: 25, rhoNom: 0.68, emergencyMax: 0, emergencyD32: 300,
   },
   // Dry_Reactor_Sizing: binnenkolom Ø1,6 × 17,5 m, buitenkolom Ø2,6 × 15,55 m, venturihals Ø1,1 m (≥ 2 s)
   reactor: {
@@ -77,6 +81,10 @@ export const SANO_FGT: FgtCfg = {
     dosing: { naohMax: 0.1, naohWt: 0.25, bisulfiteMax: 0.01, bisulfiteWt: 0.38, makeupMax: 3, makeupT: 20, blowdownMax: 1.5, demisterWash: 1 },
     kOx: 3e-4, co2Exchange: 200, uaLoss: 0.5,
   },
-  buffer: { volume: 10, makeupMax: 1, recycleMax: 1.5 },
+  // Struga PD-0009 (afmetingen niet op de P&ID: OTS-aannames). Persdruk ~7 barg (PICAS-09014), lucht 4 barg (PCV-09002).
+  quenchWater: {
+    tankArea: 4, tankHeight: 2.5, overflow: 2.3, pumpDp0: 10, pumpQmax: 4, kvLance: 0.25, kvSpill: 2.5,
+    makeupFlow: 2, makeupT: 15, airSupply: 7, airNom: 4, airPerLance: 0.075, lances: 4,
+  },
   limits: { HCl: 10, SOx: 50, HF: 1, HBr: 10, dust: 10 },
 };

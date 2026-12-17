@@ -1,14 +1,15 @@
 /**
  * De rookgasreinigingsketen als geheel: ketel → gaskoeltoren → droge reactor → doekenfilter → verzadigingsquench +
  * polishing scrubber → (ID-fan, schouw). De spui van de scrubber gaat via de buffertank terug naar de koeltoren
- * (één tijdstap vertraging). Alleen fysica: setpunten, regelaars en sequenties komen in de controllerlaag.
+ * via T-09002 en de lansen (één tijdstap vertraging). Alleen fysica: setpunten, regelaars en sequenties komen in de controllerlaag.
  */
 import { I, type Vec } from '../thermo/thermo';
 import { Baghouse } from './baghouse';
 import { DryReactor } from './dryReactor';
 import { GasCoolingTower } from './gct';
 import type { FgtCfg, FgtInletCfg } from './projects';
-import { BufferTank, WetScrubber } from './scrubber';
+import { WetScrubber } from './scrubber';
+import { QuenchWaterSystem } from './quenchWater';
 import { MW_TRACE, P_ATM_FGT as P_ATM, emissions, emptyStream, fromEmission, type EmissionKey, type FlueStream } from './stream';
 
 /** rookgas uit de ketel (gasvector + t + p) aanvullen met sporen en stof volgens de inlaatconfiguratie */
@@ -33,7 +34,7 @@ export class FgtTrain {
   readonly reactor: DryReactor;
   readonly baghouse: Baghouse;
   readonly scrubber: WetScrubber;
-  readonly buffer: BufferTank;
+  readonly qw: QuenchWaterSystem;
   /** stromen op de meetpunten (laatste stap) */
   readonly at: Record<FgtPoint, FlueStream>;
 
@@ -42,7 +43,7 @@ export class FgtTrain {
     this.reactor = new DryReactor(cfg.reactor);
     this.baghouse = new Baghouse(cfg.baghouse);
     this.scrubber = new WetScrubber(cfg.scrubber);
-    this.buffer = new BufferTank(cfg.buffer);
+    this.qw = new QuenchWaterSystem(cfg.quenchWater);
     const e = emptyStream();
     this.at = { inlet: e, gct: e, reactor: e, baghouse: e, stack: e };
   }
@@ -53,16 +54,21 @@ export class FgtTrain {
   }
 
   step(dt: number, inlet: FlueStream): FlueStream {
-    // spui uit de buffertank naar de koeltoren
-    const b = this.buffer.out;
-    this.gct.inputs.recycle = b.recycle;
-    this.gct.inputs.recycleSalts = { salt: b.salts };
-    this.gct.inputs.recycleHCl = b.hcl;
+    // lanswater en verstuivingslucht uit het watersysteem (T-09002, pompen, TCV's, perslucht)
+    const q = this.qw.out;
+    for (let k = 0; k < this.cfg.gct.lances; k++) {
+      this.gct.inputs.lanceWater[k] = q.lance[k] ?? 0;
+      this.gct.inputs.lanceAir[k] = q.air[k] ?? 0;
+      this.gct.inputs.inService[k] = this.qw.inputs.inService[k] ?? true;
+    }
+    this.gct.inputs.waterSalt = q.tds;
+    this.gct.inputs.waterAcid = q.acid;
+    this.gct.inputs.waterT = q.t;
     const g1 = this.gct.step(dt, inlet);
     const g2 = this.reactor.step(dt, g1);
     const g3 = this.baghouse.step(dt, g2);
     const g4 = this.scrubber.step(dt, g3);
-    this.buffer.step(dt, this.scrubber.out.blowdown, this.scrubber.conc);
+    this.qw.step(dt, this.scrubber.out.blowdown, this.scrubber.conc, this.scrubber.T);
     Object.assign(this.at, { inlet, gct: g1, reactor: g2, baghouse: g3, stack: g4 });
     return g4;
   }

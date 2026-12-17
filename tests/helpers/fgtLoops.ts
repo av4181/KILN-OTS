@@ -15,8 +15,8 @@ export class PI {
 }
 
 export interface Loops {
-  tGct: PI; bic: PI; ph: PI; lvl: PI; cond: PI; orp: PI; buf: PI; seq: PulseSequencer;
-  sp: { carbon: number; tGct: number; sox: number; pH: number; level: number; kappa: number; orp: number; buffer: number; lime: number; recycle: number };
+  tGct: PI; bic: PI; ph: PI; lvl: PI; cond: PI; orp: PI; hdr: PI; seq: PulseSequencer;
+  sp: { carbon: number; tGct: number; sox: number; pH: number; level: number; kappa: number; orp: number; header: number; lime: number };
   step(dt: number): void;
 }
 
@@ -24,19 +24,22 @@ export function loops(t: FgtTrain): Loops {
   const c = t.cfg;
   const seq = new PulseSequencer({ compartments: c.baghouse.compartments, rows: c.baghouse.rows, dpStart: 1500, dpStop: 1300, spacing: 10, interval: 1800 }, (k, r) => t.baghouse.pulse(k, r), () => t.baghouse.out.dp, (k) => t.baghouse.compartmentsInService[k]);
   const L: Loops = {
-    tGct: new PI(0.004, 40, 0, c.gct.lanceWaterMax * c.gct.lances, true),
+    tGct: new PI(0.0015, 40, 0, 1, true),
     bic: new PI(0.00002, 300, 0, 0.35, true),
     ph: new PI(0.15, 300, 0, 1),
     lvl: new PI(2, 600, 0, 1),
     cond: new PI(0.05, 600, 0, 1, true),
     orp: new PI(0.002, 600, 0, 1, true),
-    buf: new PI(0.05, 300, 0, 1),
+    hdr: new PI(0.1, 20, 0, 1, true),
     seq,
-    sp: { carbon: 5 / 3600, tGct: 195, sox: 400, pH: 7, level: 1.5, kappa: 60, orp: 150, buffer: 50, lime: 60 / 3600, recycle: 0.5 },
+    sp: { carbon: 5 / 3600, tGct: 195, sox: 400, pH: 7, level: 1.5, kappa: 60, orp: 150, header: 7, lime: 60 / 3600 },
     step(dt: number) {
-      const w = L.tGct.step(dt, L.sp.tGct, t.gct.out.tOut);
-      const n = c.gct.lances;
-      for (let k = 0; k < n; k++) { t.gct.inputs.lanceWater[k] = w / n; t.gct.inputs.lanceAir[k] = (c.gct.alrRef * w) / n; }
+      const x = L.tGct.step(dt, L.sp.tGct, t.gct.out.tOut);
+      const q = t.qw;
+      q.inputs.tcv.fill(x);
+      q.inputs.spill = L.hdr.step(dt, L.sp.header, q.out.header);
+      if (q.out.levelPct < 40) q.inputs.makeup = true;
+      else if (q.out.levelPct > 70) q.inputs.makeup = false;
       t.reactor.inputs.lime = L.sp.lime;
       t.reactor.inputs.carbon = L.sp.carbon;
       t.reactor.inputs.bicarb = L.bic.step(dt, L.sp.sox, emission(t.at.baghouse, 'SOx', c.inlet.o2Ref));
@@ -47,8 +50,6 @@ export function loops(t: FgtTrain): Loops {
       s.inputs.makeup = L.lvl.step(dt, L.sp.level, s.out.level);
       s.inputs.blowdown = L.cond.step(dt, L.sp.kappa, s.out.kappa);
       s.inputs.bisulfite = L.orp.step(dt, L.sp.orp, s.out.orp);
-      t.buffer.inputs.recycle = L.sp.recycle / c.buffer.recycleMax;
-      t.buffer.inputs.makeup = L.buf.step(dt, L.sp.buffer, t.buffer.out.level);
       seq.step(dt);
     },
   };

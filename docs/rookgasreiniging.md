@@ -156,30 +156,34 @@ Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa bij het SANO-debiet (zit 
 - **ID-fan:** zuigt het natte, koude gas na de scrubber aan (~67 °C, dichter). De massa die de FGT toevoegt (~2 kg/s
   verdampt water en lucht) gaat als bron `FGT.GAIN` naar de ID-fan.
 - **FGR:** zuigt nu aan bij de ketelui­tlaat (`BOIL.OUT`), dus droog en heet gas, zoals vroeger.
-- **DCS-regelingen** (SANO-stijl tags, sectie 46):
+- **DCS-regelingen**. De quench volgt de Struga-P&ID PD-0009 rev.02. De andere delen hebben nog SANO-stijl tags
+  (sectie 46), tot hun P&ID's er zijn.
 
   | Deel | Regelingen en tags |
   |---|---|
-  | Gaskoeltoren | TICAS-46001 (2oo3) → lanswater |
+  | EV cooler T-09001 | TICA-09006 (feedforward op inlaatgas) → TCV-09001…09004 (FO); per lans FICA/PIA/FIA/PI; PCV-09002 lucht (4 barg); M-09001 draaischuif, LAH-09002 |
+  | T-09002 + P-09001-A/B | LIAS-09001: XV-09001 industriewater (OSBL) aan < 40 %, dicht > 70 %; PICAS-09014 → spillback PCV-09001 (7 barg); SLL stopt de pompen, lage persdruk start de reservepomp |
   | Droge reactor | FIC-46030 kalk, FIC-46031 bicarbonaat in CAS van AIC-46032 (SOx na het filter), FIC-46033 kool |
   | Doekenfilter | PDIA-46040 + reinigingssequencer, compartimentkleppen XV-46051…56, draaisluizen M-46071…76 |
   | Quench/scrubber | pompen P-46101A/B en P-46102A/B; AIC-46110 pH, AIC-46111 redox, AIC-46112 geleidbaarheid, LIC-46113 niveau |
-  | Spui | LIC-46120 buffertank, FIC-46121 recirculatie naar de koeltoren |
+  | Spui | scrubberspui → T-09002 (lanswater van de EV cooler), overloop → IPW |
   | Schouw | CEMS AI-46201…06 |
 
 - **Noodwater:**
-  - GCT (XV-46021): automatisch boven 250 °C of bij waterverlies boven 230 °C; blijft open tot < 210 °C met lanswater.
+  - EV cooler: geen noodwater op PD-0009; de bescherming is de SIS.
   - Quench (XV-46103): automatisch boven 85 °C of zodra geen quenchpomp meer loopt.
-- **SIS → noodschoorsteen** (via de SCC-vrijgave, zoals de ketelbeveiliging): quenchuitlaat > 95 °C (2oo3, 10 s) en
-  filterinlaat > 260 °C (30 s).
+- **SIS → noodschoorsteen** (via de SCC-vrijgave, zoals de ketelbeveiliging): TIAS-09008 uitlaat EV cooler
+  > 260 °C (2oo3 TIA-09005A/B/C, 5 s) en quenchuitlaat > 95 °C (2oo3, 10 s).
 - **Begintoestand:**
   - warm: de FGT loopt 30 min in op typisch ketelgas vóór de plant begint te tikken, en de PID's worden stootvrij gezet;
   - koud: alles op omgevingstemperatuur, pompen en regelingen in bedrijf.
-- **Trendgroep** FGT. Tests: `tests/fgtWorld.test.ts`.
+- **Trendgroepen** QUENCH en FGT. **Display** QUENCH (L2, `view/fgtDisplays.ts`), nog niet op het overzicht.
+- **Waterbalans T-09002:** de scrubberspui (~1,5 kg/s) is groter dan het lanswater (~0,8–1,1 kg/s). Het vat staat
+  daarom normaal op de overloop (92 %) en XV-09001 blijft dicht. Na de scrubber-P&ID (PD-0012) controleren. Tests: `tests/fgtWorld.test.ts`.
 
 ## Volgende stappen
 
-1. HMI-schermen (L2 per deel) en de figuur op het overzicht in plaats van de plaatshouder.
+1. HMI-schermen L2 voor de droge reactor, het filter, de scrubber en de schouw; daarna de FGT-blokken op het overzicht.
 2. Scenario's en storingen: natte bodem (verstuivingslucht), gescheurde zak, bicarbonaatuitval, verlies van de
    recirculatie, pH-meterfout, compartiment uit dienst.
 3. Koude opstart van de FGT: voorverwarmen van het filter (≥ 140 °C), voorcoating met kalk, en het filter pas op het

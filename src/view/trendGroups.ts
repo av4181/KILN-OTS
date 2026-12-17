@@ -80,9 +80,14 @@ export const TREND_GROUPS: TrendGroup[] = [
     pens: [pv('PICAS-08001B', 'P trommel barg', 0, 60), sp('PICAS-08001B', 'SP', 0, 60), out('PICAS-08001B', 'PICAS uit %'), ai('TI-08DRUM', 'T trommel', 0, 300), ai('TI-08001', 'T gas inlaat', 0, 1400), ai('TIAS-08011', 'T gas uitlaat', 0, 600), ai('FY-08001', 'Stoom t/h', 0, 25), ai('PIC-08008', 'P net barg', 0, 60)],
   },
   {
+    id: 'QUENCH', title: 'Quench T-09001', span: 1800,
+    note: 'EV-cooler: inlaattemperatuur TIA-09001, uitlaat TICA-09006 met de TCV-opening, totaal lanswater, persdruk PICAS-09014 (spillback PCV-09001), luchtdruk PIA-09004, niveau T-09002 en de SIS-meting TIAS-09008 (SHH 260 °C → noodschoorsteen).',
+    pens: [ai('TIA-09001', 'T inlaat', 0, 500), pv('TICA-09006', 'T uitlaat', 100, 300), sp('TICA-09006', 'SP', 100, 300), out('TICA-09006', 'TCV %'), ai('FICA-09005', 'water lans 1 t/h', 0, 3), pv('PICAS-09014', 'persdruk barg', 0, 12), ai('LIAS-09001', 'niveau T-09002 %', 0, 100), ai('TIAS-09008', 'TIAS SIS', 0, 400)],
+  },
+  {
     id: 'FGT', title: 'Rookgasreiniging', span: 3600,
-    note: 'Gaskoeltoren TICAS-46001 (lanswater), droge reactor (bicarbonaat in CAS op SOx na het filter), ΔP doekenfilter (zaagtand van de pulse-jet-reiniging), pH van de scrubber en de emissies aan de schouw (mg/Nm³ droog, 7 % O2).',
-    pens: [pv('TICAS-46001', 'T GCT-uitlaat', 100, 300), out('TICAS-46001', 'lanswater %'), ai('FI-46031', 'Bicarbonaat kg/h', 0, 1200), ai('AI-46032', 'SOx na filter', 0, 3000), ai('PDIA-46040', 'ΔP filter mbar', 0, 30), pv('AIC-46110', 'pH scrubber', 0, 14), ai('AI-46201', 'HCl schouw', 0, 20), ai('AI-46202', 'SOx schouw', 0, 100)],
+    note: 'EV-cooler T-09001: TICA-09006 → TCV-09001…09004 (lanswater), droge reactor (bicarbonaat in CAS op SOx na het filter), ΔP doekenfilter (zaagtand van de pulse-jet-reiniging), pH van de scrubber en de emissies aan de schouw (mg/Nm³ droog, 7 % O2).',
+    pens: [pv('TICA-09006', 'T EV-cooler uit', 100, 300), out('TICA-09006', 'TCV lansen %'), ai('FI-46031', 'Bicarbonaat kg/h', 0, 1200), ai('AI-46032', 'SOx na filter', 0, 3000), ai('PDIA-46040', 'ΔP filter mbar', 0, 30), pv('AIC-46110', 'pH scrubber', 0, 14), ai('AI-46201', 'HCl schouw', 0, 20), ai('AI-46202', 'SOx schouw', 0, 100)],
   },
 ];
 

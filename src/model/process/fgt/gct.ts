@@ -15,9 +15,10 @@
  *  - Wand per cel: staal + isolatie, warmtecapaciteit; bodemcellen met sporenverwarming (≥ 160 °C, SANO).
  *    Wandtemperatuur tegenover het bepalende zuurdauwpunt (H2SO4 uit SO3, HCl, water).
  *  - Drukval: Δp = Δp_nom·(ρ·Q²)/(ρ·Q²)_nom (in- en uitlaat inbegrepen; SANO ≤ 300 Pa nominaal).
- *  - Gerecirculeerde wasserspui (≤ 5 % opgeloste zouten) gaat mee door de lansen: het water verdampt, de zouten
- *    kristalliseren tot stof dat naar de reactor/het doekenfilter gaat.
- *  - Noodkoeling: aparte noodwatertank met drukverstuiving (grove druppels) – koelt altijd, ook zonder spanning.
+ *  - Het lanswater komt uit T-09002 (wasserspui + industriewater, zie quenchWater.ts): het water verdampt, de
+ *    opgeloste zouten kristalliseren tot stof dat naar de reactor/het doekenfilter gaat.
+ *  - Bodemkegel met draaischuif M-09001 en niveauschakelaar LS-09002 (natte bodem, uitgevallen stof).
+ *  - Noodkoeling (alleen SANO): aparte noodwatertank met drukverstuiving; in Struga niet aanwezig (emergencyMax 0).
  */
 import { dewPoints, type DewPoints } from '../thermo/dewPoint';
 import { CP_WATER_LIQ, H_FG_WATER, I, MW, NS, airVec, cpFlow, hFlow } from '../thermo/thermo';
@@ -74,11 +75,12 @@ export interface GctInputs {
   inService: boolean[];
   /** watertemperatuur [°C] */
   waterT: number;
-  /** gerecirculeerde wasserspui [kg/s], verdeeld over de lansen in dienst, met de zouten die erin opgelost zijn [kg/s] */
-  recycle: number;
-  recycleSalts: Partial<Solids>;
-  /** overmaat zuur in de spui [kmol/s]: komt in de toren vrij als HCl */
-  recycleHCl: number;
+  /** opgeloste zouten in het lanswater [kg/kg] (spui van de scrubber in T-09002): worden stof in de toren */
+  waterSalt: number;
+  /** overmaat zuur in het lanswater [kmol HCl/kg]: komt in de toren vrij als HCl */
+  waterAcid: number;
+  /** draaischuif M-09001 onder de kegel loopt */
+  discharge: boolean;
   /** noodwaterklep [0…1] */
   emergency: number;
   tracing: boolean;
@@ -102,6 +104,9 @@ export interface GctOut {
   velocity: number;
   residence: number;
   dp: number;
+  /** bodemkegel: inhoud [kg] (natte bodem + uitgevallen stof) en niveauschakelaar LS-09002 */
+  hopper: number;
+  hopperHigh: boolean;
   /** dauwpunten aan de uitlaat en kleinste wandmarge t.o.v. het bepalende dauwpunt [K] */
   dew: DewPoints;
   wallMargin: number;
@@ -121,12 +126,13 @@ export class GasCoolingTower {
   private readonly cellH: number;
   private readonly wallA: number;
   private outStream: FlueStream | null = null;
+  private hopperKg = 0;
 
   constructor(readonly cfg: GctCfg) {
     const n = cfg.lances;
     this.inputs = {
       lanceWater: new Array(n).fill(0), lanceAir: new Array(n).fill(0), inService: new Array(n).fill(true),
-      waterT: 20, recycle: 0, recycleSalts: {}, recycleHCl: 0, emergency: 0, tracing: true, tAmb: 20,
+      waterT: 20, waterSalt: 0, waterAcid: 0, discharge: true, emergency: 0, tracing: true, tAmb: 20,
     };
     this.area = (Math.PI * cfg.d * cfg.d) / 4;
     this.cellH = cfg.h / cfg.cells;
@@ -135,7 +141,7 @@ export class GasCoolingTower {
     this.tw = new Array(cfg.cells).fill(20);
     this.out = {
       tOut: 20, tCells: [...this.tg], tWall: [...this.tw], water: 0, evaporated: 0, wetBottom: 0, d32: new Array(n).fill(0),
-      evapHeight: 0, velocity: 0, residence: 0, dp: 0, dew: dewPoints([0, 1]), wallMargin: 0,
+      evapHeight: 0, velocity: 0, residence: 0, dp: 0, hopper: 0, hopperHigh: false, dew: dewPoints([0, 1]), wallMargin: 0,
     };
   }
 
@@ -184,11 +190,10 @@ export class GasCoolingTower {
     }
     // ── druppelklassen ────────────────────────────────────────────────────────────────────────────────────────
     const drops: DropClass[] = [];
-    const recPer = nIn > 0 ? Math.max(0, i.recycle) / nIn : 0;
     let water = 0;
     for (let l = 0; l < c.lances; l++) {
       if (!i.inService[l]) { this.out.d32[l] = 0; continue; }
-      const mw = Math.min(c.lanceWaterMax, Math.max(0, i.lanceWater[l])) + recPer;
+      const mw = Math.min(c.lanceWaterMax, Math.max(0, i.lanceWater[l]));
       const dd = this.d32(Math.max(0, i.lanceAir[l]) / Math.max(1e-6, mw));
       this.out.d32[l] = mw > 0 ? dd : 0;
       this.classes(dd, mw, drops);
@@ -197,11 +202,9 @@ export class GasCoolingTower {
     const mEm = c.emergencyMax * Math.min(1, Math.max(0, i.emergency));
     this.classes(c.emergencyD32, mEm, drops);
     water += mEm;
-    // zouten uit de spui: kristalliseren in de toren (alleen als er lansen in dienst zijn)
-    if (nIn > 0) {
-      for (const [k, v] of Object.entries(i.recycleSalts)) gas.s[k as keyof Solids] += Math.max(0, v ?? 0);
-      gas.n[I.HCl] += Math.max(0, i.recycleHCl);
-    }
+    // opgeloste zouten uit het lanswater kristalliseren in de toren; overmaat zuur komt vrij als HCl
+    gas.s.salt += Math.max(0, i.waterSalt) * (water - mEm);
+    gas.n[I.HCl] += Math.max(0, i.waterAcid) * (water - mEm);
 
     // ── druppels door de cellen (gastemperatuur van de vorige stap) ───────────────────────────────────────────
     const qIn = am3(gas);
@@ -295,9 +298,14 @@ export class GasCoolingTower {
     let margin = Infinity;
     for (const tw of this.tw) margin = Math.min(margin, tw - dew.governing);
     const vAvg = (am3(gin) + q) / 2 / this.area;
+    // bodemkegel: niet-verdampt water + ~1 % van het grove stof valt uit; draaischuif voert af (≤ 0,5 kg/s)
+    const drop = 0.01 * (o.s.ash);
+    o.s.ash -= drop;
+    this.hopperKg = Math.max(0, this.hopperKg + (wet + drop) * dt - (i.discharge ? Math.min(this.hopperKg / dt, 0.5) : 0) * dt);
     Object.assign(this.out, {
       tOut: o.t, tCells: [...this.tg], tWall: [...this.tw], water, evaporated: water - wet, wetBottom: wet,
       evapHeight: evapH, velocity: vAvg, residence: vAvg > 0 ? c.h / vAvg : Infinity, dp, dew, wallMargin: margin,
+      hopper: this.hopperKg, hopperHigh: this.hopperKg > 300,
     });
     this.outStream = o;
     return o;

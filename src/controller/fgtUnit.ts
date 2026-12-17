@@ -1,12 +1,18 @@
 /**
- * DCS-configuratie van de rookgasreiniging (SANO-referentie, sectie 46; de SANO-P&ID's 0193/0194/0195 zijn niet
- * beschikbaar, dus de tags zijn OTS-tags in SANO-stijl).
+ * DCS-configuratie van de rookgasreiniging. De quench volgt de Struga-P&ID B14.10980-ENG-PRO-PD-0009 rev.02; de
+ * andere delen gebruiken nog OTS-tags in SANO-stijl (sectie 46) tot hun P&ID's er zijn.
  *
- * Gaskoeltoren Q-46000
- *   TICAS-46001  uitlaattemperatuur (mediaan TT-46001A/B/C, 2oo3) → waterdebiet over de lansen in dienst (FCV per lans)
- *                verstuivingslucht in vaste verhouding (FFIC-46015, ALR)
- *   XV-46021     noodwater (FC): opent automatisch bij TICAS-46001 > 250 °C of bij waterverlies boven 230 °C en
- *                blijft open tot < 210 °C met lanswater
+ * Quench column / EV cooler T-09001 (PD-0009)
+ *   TIA-09001 inlaat (H), TIA-09002/09003/09004 kolom (AH/AL), PIA-09013 uitlaatdruk (H/L)
+ *   TICA-09006 uitlaattemperatuur → TCV-09001…09004 (FO, één signaal naar de vier spray guns)
+ *   per lans: FICA-09005…09008 water (AH/AL), PIA-09009…09012 waterdruk (AH/AL), FIA-09001…09004 lucht (H/L),
+ *             PI-09005…09008 luchtdruk
+ *   perslucht van de utility (PID 0019): PCV-09002 (drukregelaar), PIA-09004 (H/L), PI-09003
+ *   bodemkegel: LS/LAH-09002, draaischuif V-09001 met M-09001 en toerentalbewaking SS/SAL-09001
+ *   SIS: TIA-09005A/B/C → TIAS-09008 (2oo3) SHH → noodschoorsteen (PID 0004) + shutdown
+ * Blowdown water holding tank T-09002 + scrubber quench pumps P-09001-A/B
+ *   LIAS-09001 (SHH/AH/AL/SLL): XV-09001 (FC) industriewater van OSBL aan/uit op niveau; SLL stopt de pompen
+ *   PICAS-09014 persdruk (AL/SLL) → spillback PCV-09001 (FC); SLL start de reservepomp; TI-12006, PI-12001A/B
  * Droge reactor R-46001
  *   FIC-46030 kalkhydraat [kg/h], FIC-46031 bicarbonaat [kg/h] in CAS van AIC-46032 (SOx na het doekenfilter),
  *   FIC-46033 actieve kool [kg/h]
@@ -21,17 +27,19 @@
  * Schouw: CEMS AI-46201… (mg/Nm³ droog, 7 % O2)
  *
  * SIS-trips naar de noodschoorsteen (via de SCC-vrijgave, zoals de ketelbeveiliging):
- *   quenchuitlaat > 95 °C (FRP) 2oo3 gedurende 10 s;  inlaat doekenfilter > 260 °C (PTFE) gedurende 30 s.
+ *   TIAS-09008 uitlaat EV-cooler > 260 °C (2oo3, 5 s) – beschermt de zakken;  verzadigingsquench > 95 °C (FRP, 2oo3, 10 s).
  */
 import type { Plant } from '../model/control/plant';
 import type { Pid } from '../model/control/pid';
 import type { DiscreteDevice } from '../model/control/discrete';
 import type { AnalogInput } from '../model/control/ai';
 import { PulseSequencer } from '../model/control/pulseSequencer';
-import { emission, type FgtTrain, type FlueStream, quenchWater } from '../model/process/fgt/index';
+import { emission, type FgtTrain, type FlueStream, kgGas, quenchWater } from '../model/process/fgt/index';
 import { MOTOR_CFG, VALVE_CFG, W, dcsKit, med3 } from './dcsKit';
 
-export const FGT_SIS = { quenchTHH: 95, bhfTHH: 260, gctEmergency: 250, quenchEmergency: 85 };
+export const FGT_SIS = { quenchTHH: 95, evTHH: 260, evTAH: 230, quenchEmergency: 85 };
+/** setpunten EV-cooler-watersysteem */
+export const QW_SP = { header: 7, levelOpen: 40, levelClose: 70, levelSLL: 10, levelSHH: 95, headerSLL: 3 };
 
 export interface FgtUnit {
   tic: Pid;
@@ -43,8 +51,8 @@ export interface FgtUnit {
   orp: Pid;
   cond: Pid;
   level: Pid;
-  buffer: Pid;
-  recycle: Pid;
+  header: Pid;
+  qwPumps: [DiscreteDevice, DiscreteDevice];
   seq: PulseSequencer;
   quenchPumps: [DiscreteDevice, DiscreteDevice];
   scrubberPumps: [DiscreteDevice, DiscreteDevice];
@@ -54,38 +62,76 @@ export interface FgtUnit {
   initHot(gas: { n: ArrayLike<number>; t: number; p?: number }): void;
   /** begintoestand koud: alles op omgevingstemperatuur, pompen en regelingen klaar */
   initCold(tAmb: number): void;
-  units: { gct: string[]; reactor: string[]; bhf: string[]; scrubber: string[]; cems: string[] };
+  units: { gct: string[]; qw: string[]; reactor: string[]; bhf: string[]; scrubber: string[]; cems: string[] };
 }
 
 export function buildFgtUnit(plant: Plant, fgt: FgtTrain): FgtUnit {
   const kit = dcsKit(plant);
-  const U = { GCT: 'Q-46000', R: 'R-46001', F: 'F-46001', S: 'C46002', CEMS: 'CEMS-46' };
+  const U = { GCT: 'T-09001', QW: 'T-09002', R: 'R-46001', F: 'F-46001', S: 'C46002', CEMS: 'CEMS-46' };
   const ok = (a: AnalogInput): { pv: number; status: 'GOOD' | 'BAD' } => ({ pv: a.pv, status: a.status === 'GOOD' ? 'GOOD' : 'BAD' });
   const c = fgt.cfg;
-  const g = fgt.gct, r = fgt.reactor, b = fgt.baghouse, s = fgt.scrubber, buf = fgt.buffer;
+  const g = fgt.gct, r = fgt.reactor, b = fgt.baghouse, s = fgt.scrubber, qw = fgt.qw;
   const o2 = c.inlet.o2Ref;
   const flowing = (): boolean => fgt.at.inlet.n.reduce((a: number, x: number) => a + x, 0) > 0.05 && fgt.at.inlet.t > 60;
 
-  // ── gaskoeltoren ──
-  const tt = ['A', 'B', 'C'].map((x, k) => kit.ai(`TT-46001${x}`, `GCT outlet temperature (TT-46001${x})`, U.GCT, 'degC', 0, 400, [], () => g.out.tOut + (k - 1) * 0.3, 1, 3));
-  const tGct = kit.ai('TIAS-46001', 'GCT outlet temperature 2oo3 (median)', U.GCT, 'degC', 0, 400, [W('WARNING', 'HI_ALM', 210), W('CRITICAL', 'HI_HI_ALM', 230), W('WARNING', 'LO_ALM', 175)], () => med3(tt[0].pv, tt[1].pv, tt[2].pv), 1, 0.5);
-  tGct.limits.gate = flowing;
-  const wMax = c.gct.lanceWaterMax * c.gct.lances;
-  const tic = kit.pid('TICAS-46001', 'GCT outlet temperature → lance water (FCV-46011…14)', U.GCT, 'degC', 100, 300, () => ok(tGct), [], { kp: 0.3, ti: 40, direct: true }, { sp: 195, out: 0, mode: 'AUTO' });
-  kit.ai('FI-46010', 'GCT total lance water (FT-46010)', U.GCT, 't/h', 0, 10, [], () => 3.6 * g.out.water, 2, 2);
-  kit.ai('TI-46002', 'GCT temperature top (TT-46002)', U.GCT, 'degC', 0, 450, [], () => g.out.tCells[0], 0, 3);
-  kit.ai('TI-46003', 'GCT temperature middle (TT-46003)', U.GCT, 'degC', 0, 450, [], () => g.out.tCells[Math.floor(c.gct.cells / 2)], 0, 3);
-  kit.ai('TI-46004', 'GCT temperature bottom (TT-46004)', U.GCT, 'degC', 0, 450, [], () => g.out.tCells[c.gct.cells - 1], 0, 3);
-  kit.ai('TI-46005', 'GCT wall temperature bottom cone (TT-46005)', U.GCT, 'degC', 0, 300, [W('WARNING', 'LO_ALM', 160)], () => g.out.tWall[c.gct.cells - 1], 0, 30)
-    .limits.gate = flowing;
-  kit.ai('TDI-46006', 'GCT wall margin to acid dew point (OTS)', U.GCT, 'K', -50, 150, [W('WARNING', 'LO_ALM', 10)], () => g.out.wallMargin, 0, 30)
-    .limits.gate = flowing;
-  kit.ai('LIA-46008', 'GCT wet bottom detection (OTS, water to hopper)', U.GCT, 'kg/h', 0, 2000, [W('WARNING', 'HI_ALM', 20)], () => 3600 * g.out.wetBottom, 0, 10);
-  kit.ai('DI-46015', 'Atomisation D32 lance 1 (OTS)', U.GCT, 'um', 0, 400, [W('WARNING', 'HI_ALM', 50)], () => g.out.d32[0], 0, 5)
-    .limits.gate = () => g.out.water > 0.05;
-  kit.ai('PDI-46007', 'GCT differential pressure (PDT-46007)', U.GCT, 'mbar', 0, 20, [], () => g.out.dp / 100, 1, 2);
-  const xvEm = kit.dc('XV-46021', 'GCT emergency water (FC, emergency tank)', U.GCT, 'VALVE', VALVE_CFG, 0);
-  const alr = c.gct.alrRef;
+  // ── EV cooler T-09001 (PD-0009) ──
+  const L = c.gct.lances;
+  const mbarg = (p: number): number => (p - 1.01325) * 1000;
+  kit.ai('TIA-09001', 'EV cooler inlet temperature (TT-09001)', U.GCT, 'degC', 0, 500, [W('WARNING', 'HI_ALM', 450)], () => fgt.at.inlet.t, 0, 3);
+  const nC = c.gct.cells;
+  kit.ai('TIA-09002', 'EV cooler temperature (TT-09002)', U.GCT, 'degC', 0, 500, [W('WARNING', 'HI_ALM', 350), W('WARNING', 'LO_ALM', 150)], () => g.out.tCells[1], 0, 3).limits.gate = () => flowing();
+  kit.ai('TIA-09003', 'EV cooler temperature (TT-09003)', U.GCT, 'degC', 0, 500, [W('WARNING', 'HI_ALM', 350), W('WARNING', 'LO_ALM', 150)], () => g.out.tCells[1] + 1.5, 0, 3).limits.gate = () => flowing();
+  kit.ai('TIA-09004', 'EV cooler temperature (TT-09004)', U.GCT, 'degC', 0, 500, [W('WARNING', 'HI_ALM', 300), W('WARNING', 'LO_ALM', 150)], () => g.out.tCells[Math.floor(nC / 3)], 0, 3).limits.gate = () => flowing();
+  const tOut = kit.ai('TT-09006', 'EV cooler outlet temperature (TT-09006)', U.GCT, 'degC', 0, 400, [], () => g.out.tOut, 1, 3);
+  // feedforward (FFC): waterbehoefte uit inlaatgasdebiet en -temperatuur → TCV-opening; de PI corrigeert de rest
+  const qwc = c.quenchWater;
+  const ticFf = (): number => {
+    const nIn = qw.inputs.inService.filter(Boolean).length;
+    if (!nIn || !flowing()) return 0;
+    const m = kgGas(fgt.at.inlet);
+    const need = (0.85 * m * 1150 * Math.max(0, fgt.at.inlet.t - tic.sp)) / 2.6e6;
+    const perLance = qwc.kvLance * Math.sqrt(Math.max(0.5, QW_SP.header - qw.out.airP));
+    return Math.min(100, (100 * need) / (nIn * perLance));
+  };
+  const ticTune = { kp: 0.3, ti: 40, direct: true, ff: ticFf };
+  const tic = kit.pid('TICA-09006', 'EV cooler outlet temperature → TCV-09001…09004 (FO), feedforward on inlet gas', U.GCT, 'degC', 100, 300, () => ok(tOut), [W('WARNING', 'HI_ALM', 210)], ticTune, { sp: 195, out: 30, mode: 'AUTO' });
+  const ts = ['A', 'B', 'C'].map((x, k) => kit.ai(`TIA-09005${x}`, `EV cooler outlet temperature SIS (TT-09005${x})`, U.GCT, 'degC', 0, 400, [W('WARNING', 'HI_ALM', FGT_SIS.evTAH)], () => g.out.tOut + (k - 1) * 0.4, 1, 3));
+  const tSis = kit.ai('TIAS-09008', 'EV cooler outlet temperature 2oo3 (SIS → emergency stack)', U.GCT, 'degC', 0, 400, [W('WARNING', 'HI_ALM', FGT_SIS.evTAH), W('CRITICAL', 'HI_HI_ALM', FGT_SIS.evTHH)], () => med3(ts[0].pv, ts[1].pv, ts[2].pv), 1, 0.5);
+  kit.ai('PIA-09013', 'EV cooler outlet pressure (PT-09013)', U.GCT, 'mbarg', -80, 10, [W('WARNING', 'HI_ALM', -5), W('WARNING', 'LO_ALM', -60)], () => mbarg(fgt.at.gct.p), 1, 2);
+  for (let k = 0; k < L; k++) {
+    const n5 = String(5 + k).padStart(2, '0'), n1 = String(1 + k).padStart(2, '0'), n9 = String(9 + k).padStart(2, '0');
+    kit.ai(`FICA-090${n5}`, `Spray gun ${k + 1} water flow (FT-090${n5})`, U.GCT, 't/h', 0, 3, [W('WARNING', 'HI_ALM', 2.6), W('WARNING', 'LO_ALM', 0.1)], () => 3.6 * (qw.out.lance[k] ?? 0), 2, 2)
+      .limits.gate = () => flowing() && tic.out > 5;
+    kit.ai(`PIA-090${n9}`, `Spray gun ${k + 1} water pressure (PT-090${n9})`, U.GCT, 'barg', 0, 12, [W('WARNING', 'HI_ALM', 9), W('WARNING', 'LO_ALM', 1)], () => qw.out.lanceP[k] ?? 0, 1, 2)
+      .limits.gate = () => flowing() && tic.out > 5;
+    kit.ai(`FIA-090${n1}`, `Spray gun ${k + 1} atomising air flow (FT-090${n1})`, U.GCT, 'Nm3/h', 0, 400, [W('WARNING', 'HI_ALM', 350), W('WARNING', 'LO_ALM', 100)], () => ((qw.out.air[k] ?? 0) / 1.293) * 3600, 0, 2);
+    kit.ai(`PI-090${String(5 + k).padStart(2, '0')}`, `Spray gun ${k + 1} atomising air pressure (PT-090${n5})`, U.GCT, 'barg', 0, 8, [], () => (qw.inputs.inService[k] ? qw.out.airP : 0), 1, 2);
+  }
+  kit.ai('PIA-09004', 'Atomising air header pressure after PCV-09002 (PT-09004)', U.GCT, 'barg', 0, 8, [W('WARNING', 'HI_ALM', 5.5), W('WARNING', 'LO_ALM', 3)], () => qw.out.airP, 1, 2);
+  kit.ai('PI-09003', 'Compressed air supply pressure (PI-09003)', U.GCT, 'barg', 0, 10, [], () => c.quenchWater.airSupply, 1, 2);
+  kit.ai('LAH-09002', 'EV cooler bottom cone level switch (LS-09002)', U.GCT, '-', 0, 1, [W('WARNING', 'HI_ALM', 0.5)], () => (g.out.hopperHigh ? 1 : 0), 0, 1);
+  const m09001 = kit.dc('M-09001', 'EV cooler rotary valve V-09001', U.GCT, 'MOTOR', MOTOR_CFG, 1);
+  kit.ai('SAL-09001', 'Rotary valve V-09001 speed switch (SS-09001)', U.GCT, '-', 0, 1, [W('WARNING', 'LO_ALM', 0.5)], () => (m09001.position > 0.9 ? 1 : 0), 0, 1)
+    .limits.gate = () => m09001.sp === 1;
+  // OTS-hulpmetingen (niet op de P&ID): verdamping en dauwpunt
+  kit.ai('DI-09015', 'Spray gun 1 D32 droplet size (OTS)', U.GCT, 'um', 0, 400, [W('WARNING', 'HI_ALM', 60)], () => g.out.d32[0], 0, 5).limits.gate = () => g.out.water > 0.05;
+  kit.ai('LI-09016', 'Wet bottom – water reaching the cone (OTS)', U.GCT, 'kg/h', 0, 2000, [W('WARNING', 'HI_ALM', 20)], () => 3600 * g.out.wetBottom, 0, 10);
+  kit.ai('TDI-09017', 'Wall margin to acid dew point (OTS)', U.GCT, 'K', -50, 150, [W('WARNING', 'LO_ALM', 10)], () => g.out.wallMargin, 0, 30).limits.gate = () => flowing();
+
+  // ── T-09002 + P-09001-A/B ──
+  const lvl = kit.ai('LIAS-09001', 'Blowdown water holding tank level (LT-09001)', U.QW, '%', 0, 100, [W('CRITICAL', 'HI_HI_ALM', QW_SP.levelSHH), W('WARNING', 'HI_ALM', 90), W('WARNING', 'LO_ALM', 25), W('CRITICAL', 'LO_LO_ALM', QW_SP.levelSLL)], () => qw.out.levelPct, 0, 2);
+  const xv09001 = kit.dc('XV-09001', 'Industrial water make-up to T-09002 (FC, from OSBL PID 0018)', U.QW, 'VALVE', VALVE_CFG, 0);
+  kit.ai('TI-12006', 'T-09002 water temperature (TI-12006)', U.QW, 'degC', 0, 100, [], () => qw.out.t, 0, 10);
+  const qwPumps: [DiscreteDevice, DiscreteDevice] = [
+    kit.dc('P-09001-A', 'Scrubber quench pump A (M-12002-A)', U.QW, 'MOTOR', MOTOR_CFG, 1),
+    kit.dc('P-09001-B', 'Scrubber quench pump B (M-12002-B)', U.QW, 'MOTOR', MOTOR_CFG, 0),
+  ];
+  for (const p of qwPumps) kit.cond(p, 'LSLL', 'T-09002 level low-low (LIAS-09001 SLL)', () => lvl.pv < QW_SP.levelSLL);
+  kit.ai('PI-12001A', 'P-09001-A discharge pressure (PI-12001A)', U.QW, 'barg', 0, 12, [], () => (qwPumps[0].position > 0.9 ? qw.out.header : 0), 1, 2);
+  kit.ai('PI-12001B', 'P-09001-B discharge pressure (PI-12001B)', U.QW, 'barg', 0, 12, [], () => (qwPumps[1].position > 0.9 ? qw.out.header : 0), 1, 2);
+  const pt14 = kit.ai('PT-09014', 'Spray water header pressure (PT-09014)', U.QW, 'barg', 0, 12, [], () => qw.out.header, 1, 1);
+  const header = kit.pid('PICAS-09014', 'Spray water header pressure → spillback PCV-09001 (FC)', U.QW, 'barg', 0, 12, () => ok(pt14), [W('WARNING', 'LO_ALM', 5), W('CRITICAL', 'LO_LO_ALM', QW_SP.headerSLL)], { kp: 1.5, ti: 15, direct: true }, { sp: QW_SP.header, out: 40, mode: 'AUTO' });
+  let headerLowT = 0;
 
   // ── droge reactor ──
   const feeder = (tag: string, desc: string, max: number, sp: number, mode: 'AUTO' | 'CAS' = 'AUTO') => {
@@ -144,10 +190,6 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain): FgtUnit {
   kit.ai('PDI-46114', 'Scrubber differential pressure (PDT-46114)', U.S, 'mbar', 0, 30, [W('WARNING', 'HI_ALM', 15)], () => s.out.dpColumn / 100, 1, 2);
   kit.ai('TI-46116', 'Scrubber gas outlet temperature (TT-46116)', U.S, 'degC', 0, 150, [], () => s.out.tOut, 1, 3);
   kit.ai('FI-46117', 'NaOH consumption 100 % (OTS)', U.S, 'kg/h', 0, 200, [], () => s.out.naohKgH, 1, 10);
-  const aBl = kit.ai('LT-46120', 'Blowdown buffer tank level (LT-46120)', U.S, '%', 0, 100, [W('WARNING', 'LO_ALM', 20), W('WARNING', 'HI_ALM', 90)], () => buf.out.level, 0, 5);
-  const buffer = kit.pid('LIC-46120', 'Buffer tank level → industrial water (FCV-46120)', U.S, '%', 0, 100, () => ok(aBl), [], { kp: 2, ti: 300, direct: false }, { sp: 50, out: 10, mode: 'AUTO' });
-  const aRec = kit.ai('FI-46121', 'Blowdown recycle to GCT (FT-46121)', U.S, 't/h', 0, 6, [], () => 3.6 * buf.out.recycle, 2, 2);
-  const recycle = kit.pid('FIC-46121', 'Blowdown recycle to GCT (FCV-46121)', U.S, 't/h', 0, 6, () => ok(aRec), [], { kp: 0.3, ti: 10, direct: false }, { sp: 1.8, out: 33, mode: 'AUTO' });
 
   // ── CEMS ──
   const cems: [string, string, string, number, number][] = [
@@ -163,26 +205,28 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain): FgtUnit {
 
   // ── SIS ──
   let tQhh = 0, tBhh = 0;
-  let gctEm = false;
   const votesQ = (): number => tq.filter((a) => a.pv > FGT_SIS.quenchTHH).length;
   const trip = (): string | null => {
     if (tQhh >= 10) return 'FGT: quench outlet > 95 °C (FRP, 2oo3)';
-    if (tBhh >= 30) return 'FGT: bag filter inlet > 260 °C (PTFE)';
+    if (tBhh >= 5) return 'FGT: EV cooler outlet TIAS-09008 > 260 °C (2oo3)';
     return null;
   };
 
   const run = (d: DiscreteDevice): boolean => d.position > 0.9 && !d.blockOn;
   const write = (dt: number): void => {
-    // gaskoeltoren: water over de lansen in dienst, lucht in verhouding
-    const w = (tic.out / 100) * wMax;
-    // verstuivingslucht in verhouding tot alle vloeistof door de lansen (lanswater + gerecirculeerde spui)
-    const liq = w + buf.out.recycle;
-    for (let k = 0; k < c.gct.lances; k++) { g.inputs.lanceWater[k] = w / c.gct.lances; g.inputs.lanceAir[k] = (alr * liq) / c.gct.lances; }
-    // noodwater GCT: opent automatisch en blijft open tot de temperatuur terug onder 210 °C is én er weer lanswater is
-    const lostWater = g.out.tOut > 230 && w < 0.05 * wMax && flowing();
-    if (g.out.tOut > FGT_SIS.gctEmergency || lostWater) gctEm = true;
-    else if (gctEm && g.out.tOut < 210 && w > 0.05 * wMax) gctEm = false;
-    g.inputs.emergency = xvEm.position > 0.5 || gctEm ? 1 : 0;
+    // EV cooler: één TICA-signaal naar de vier TCV's (FO: zonder signaal volledig open)
+    for (let k = 0; k < L; k++) qw.inputs.tcv[k] = tic.out / 100;
+    g.inputs.discharge = run(m09001);
+    g.inputs.emergency = 0;
+    // T-09002: industriewater aan/uit op niveau (XV-09001 in AUTO), SHH sluit
+    if (lvl.pv < QW_SP.levelOpen && xv09001.target === 'AUTO' && xv09001.sp === 0) xv09001.setSp(1);
+    else if ((lvl.pv > QW_SP.levelClose || lvl.pv > QW_SP.levelSHH) && xv09001.target === 'AUTO' && xv09001.sp === 1) xv09001.setSp(0);
+    qw.inputs.makeup = xv09001.position > 0.5;
+    qw.inputs.pumps = [run(qwPumps[0]), run(qwPumps[1])];
+    qw.inputs.spill = header.out / 100;
+    // persdruk SLL: reservepomp starten (na 5 s)
+    headerLowT = qwPumps.some(run) && pt14.pv < QW_SP.headerSLL ? headerLowT + dt : 0;
+    if (headerLowT > 5) { const sb = qwPumps.find((p) => !run(p) && p.sp === 0); if (sb) sb.setSp(1); headerLowT = 0; }
     // reagentia (doseerschroef volgt de uitgang)
     lime.set((lime.p.out / 100) * 800); bic.set((bic.p.out / 100) * 1200); carbon.set((carbon.p.out / 100) * 20);
     r.inputs.lime = (lime.p.out / 100) * 800 / 3600;
@@ -200,9 +244,8 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain): FgtUnit {
     const noPump = nq === 0 && fgt.at.baghouse.t > 100 && flowing();
     s.inputs.emergency = xvQem.position > 0.5 || noPump || s.out.tQuenchOut > FGT_SIS.quenchEmergency ? 1 : 0;
     s.inputs.naoh = ph.out / 100; s.inputs.bisulfite = orp.out / 100; s.inputs.blowdown = cond.out / 100; s.inputs.makeup = level.out / 100;
-    buf.inputs.makeup = buffer.out / 100; buf.inputs.recycle = recycle.out / 100;
     tQhh = votesQ() >= 2 ? tQhh + dt : 0;
-    tBhh = tBhf.pv > FGT_SIS.bhfTHH ? tBhh + dt : 0;
+    tBhh = ts.filter((a) => a.pv > FGT_SIS.evTHH).length >= 2 ? tBhh + dt : 0;
   };
 
   /** eenvoudige PI voor de inloop van de begintoestand (zonder plant-tick) */
@@ -213,49 +256,57 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain): FgtUnit {
   };
 
   return {
-    tic, limeFic: lime.p, bicFic: bic.p, soxAic, carbonFic: carbon.p, ph, orp, cond, level, buffer, recycle, seq, quenchPumps, scrubberPumps,
+    tic, limeFic: lime.p, bicFic: bic.p, soxAic, carbonFic: carbon.p, ph, orp, cond, level, header, qwPumps, seq, quenchPumps, scrubberPumps,
     trip,
     pre: (dt: number) => write(dt),
     initHot(gas) {
       g.init(195, 190);
       b.init(185, { ash: 0.25, Na2CO3: 0.05, NaCl: 0.1, Na2SO4: 0.1, CaOH2: 0.01 });
       s.init(64, { Na: 1.2, Cl: 1.0, S6: 0.08, S4: 0.004, F: 0.02 });
-      buf.M = c.buffer.volume * 500;
-      // feedforward vertrekpunt
+      qw.M = c.quenchWater.tankArea * c.quenchWater.tankHeight * 0.55 * 1000;
+      qw.T = 45;
+      // feedforward vertrekpunt: waterbehoefte → TCV-opening bij ~7 barg persdruk en 4 barg luchtdruk
       const inl = fgtInletOf(fgt, gas);
-      tic.out = tic.ix = (100 * quenchWater(inl, 195, 20, alr * 0.8)) / wMax;
+      const per = quenchWater(inl, 195, 30, 0.3) / L;
+      tic.out = tic.ix = Math.min(100, (100 * per) / (c.quenchWater.kvLance * Math.sqrt(QW_SP.header - c.quenchWater.airNom)));
+      header.out = header.ix = 40;
       for (let k = 0; k < 900; k++) {
         const dt = 2;
         fgt.stepGas(dt, gas);
         pi(tic, g.out.tOut, dt, 0.3, 40, true);
+        pi(header, qw.out.header, dt, 1.5, 15, true);
         pi(soxAic, emission(fgt.at.baghouse, 'SOx', o2), dt, 0.5, 240, true);
         bic.p.sp = (soxAic.out / 100) * 1200; bic.p.out = bic.p.ix = (100 * bic.p.sp) / 1200;
         pi(ph, s.out.pH, dt, 2, 300, false);
         pi(orp, s.out.orp, dt, 1, 600, true);
         pi(cond, s.out.kappa, dt, 3, 600, true);
         pi(level, s.out.level, dt, 4, 600, false);
-        pi(buffer, buf.out.level, dt, 2, 300, false);
-        recycle.out = recycle.ix = 33;
         write(dt);
       }
-      tQhh = 0; tBhh = 0; gctEm = false;
+      tic.ix = tic.out - ticFf();
+      tQhh = 0; tBhh = 0;
     },
     initCold(tAmb: number) {
       g.init(tAmb, tAmb);
       b.init(tAmb);
       s.init(tAmb, {});
-      buf.M = c.buffer.volume * 500;
+      qw.M = c.quenchWater.tankArea * c.quenchWater.tankHeight * 0.55 * 1000;
+      qw.T = tAmb;
       tic.out = tic.ix = 0;
+      header.out = header.ix = 60;
       soxAic.out = soxAic.ix = 0;
       bic.p.sp = 0; bic.p.out = bic.p.ix = 0;
       for (const p of [ph, orp, cond]) { p.out = p.ix = 0; }
       write(1);
     },
     units: {
-      gct: ['TT-46001A', 'TT-46001B', 'TT-46001C', 'TIAS-46001', 'TICAS-46001', 'FI-46010', 'TI-46002', 'TI-46003', 'TI-46004', 'TI-46005', 'TDI-46006', 'LIA-46008', 'DI-46015', 'PDI-46007', 'XV-46021'],
+      gct: ['TIA-09001', 'TIA-09002', 'TIA-09003', 'TIA-09004', 'TT-09006', 'TICA-09006', 'TIA-09005A', 'TIA-09005B', 'TIA-09005C', 'TIAS-09008', 'PIA-09013',
+        'FICA-09005', 'FICA-09006', 'FICA-09007', 'FICA-09008', 'PIA-09009', 'PIA-09010', 'PIA-09011', 'PIA-09012', 'FIA-09001', 'FIA-09002', 'FIA-09003', 'FIA-09004',
+        'PI-09005', 'PI-09006', 'PI-09007', 'PI-09008', 'PIA-09004', 'PI-09003', 'LAH-09002', 'M-09001', 'SAL-09001', 'DI-09015', 'LI-09016', 'TDI-09017'],
+      qw: ['LIAS-09001', 'XV-09001', 'TI-12006', 'P-09001-A', 'P-09001-B', 'PI-12001A', 'PI-12001B', 'PT-09014', 'PICAS-09014'],
       reactor: ['FIC-46030', 'FI-46030', 'FIC-46031', 'FI-46031', 'FIC-46033', 'FI-46033', 'AI-46032', 'AIC-46032', 'TI-46034', 'AI-46035', 'AI-46036'],
       bhf: ['PDIA-46040', 'TIAS-46041', 'TI-46042', 'AIA-46043', 'FI-46044', ...comp.map((d) => d.tag), ...rot.map((d) => d.tag), ...Array.from({ length: N }, (_, k) => `LIA-4606${k + 1}`), ...Array.from({ length: N }, (_, k) => `TI-4608${k + 1}`)],
-      scrubber: ['P-46101A', 'P-46101B', 'P-46102A', 'P-46102B', 'TT-46100A', 'TT-46100B', 'TT-46100C', 'TIAS-46100', 'XV-46103', 'AI-46110', 'AIC-46110', 'AI-46111', 'AIC-46111', 'AI-46112', 'AIC-46112', 'LT-46113', 'LIC-46113', 'TI-46115', 'PDI-46114', 'TI-46116', 'FI-46117', 'LT-46120', 'LIC-46120', 'FI-46121', 'FIC-46121'],
+      scrubber: ['P-46101A', 'P-46101B', 'P-46102A', 'P-46102B', 'TT-46100A', 'TT-46100B', 'TT-46100C', 'TIAS-46100', 'XV-46103', 'AI-46110', 'AIC-46110', 'AI-46111', 'AIC-46111', 'AI-46112', 'AIC-46112', 'LT-46113', 'LIC-46113', 'TI-46115', 'PDI-46114', 'TI-46116', 'FI-46117'],
       cems: [...cems.map((x) => x[0]), 'TI-46209', 'FI-46210'],
     },
   };
