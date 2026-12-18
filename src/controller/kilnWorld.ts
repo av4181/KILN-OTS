@@ -553,6 +553,11 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   const seq = rk.seq;
   // DCS-startvoorwaarde branders: water in de ketel (trommelniveau boven AL); de rest van "ketel klaar" is operatorkennis
   for (const b of [rk, scc]) b.seq.extraPermissives.push({ text: 'Steam drum level above AL (LICAS-08001 / LT-08002, PID 0008)', ok: bu.startPermit });
+  // geen vuur zonder trek en zonder gekoelde FRP-scrubber: ID-fan in dienst en een quenchpomp van de scrubber in bedrijf
+  for (const b of [rk, scc]) b.seq.extraPermissives.push(
+    { text: 'ID fan F-14001 in service (M-14001, PID 0014)', ok: () => idfu.running() },
+    { text: 'Scrubber quench pump running (P-12002-A/B, PID 0012)', ok: () => fgtu.scrub.quenchPumps.some((d) => d.position > 0.9 && !d.blockOn) },
+  );
   const io = rk.io;
   tic.casSpProvider = () => io.out.ticSp ?? tic.sp;
   // Zonder brander blijft TICS-04002 de extra lucht regelen (split range 0–50 %) zolang er afval in de kiln brandt;
@@ -947,6 +952,21 @@ export function setBoilerOff(w: KilnWorld): void {
     c.out = tag === 'PICAS-08001B' ? 100 : 0;
     c.ix = c.out;
   }
+}
+
+/**
+ * "Black plant" voor de volledige koude opstart: bovenop de koude toestand staan ook de ketel (zie setBoilerOff), de ID-fan,
+ * de pompen van de scrubber en het quenchwater van de EV-koeler stil. Het doekenfilter (HGF) en de kalkdosering staan al stil
+ * in de koude toestand.
+ */
+export function setPlantDark(w: KilnWorld): void {
+  setBoilerOff(w);
+  for (const t of ['M-14001', 'P-12001-A', 'P-12001-B', 'P-12002-A', 'P-12002-B', 'P-09001-A', 'P-09001-B']) force(w, t, 0);
+  w.k.fIdf.run = false;
+  w.k.fIdf.speed = 0;
+  const pic = w.plant.pid('PIC-02006');
+  pic.setMode('MAN');
+  pic.out = pic.ix = pic.outLo;
 }
 
 export function resetAis(w: KilnWorld): void {

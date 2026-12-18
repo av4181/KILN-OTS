@@ -187,7 +187,7 @@ export const sccDisplay: DisplayDef = {
     svg.append(line([40, 460, X0, 460], 'liq', true), text(45, 452, 'L-04001 SCC LCV lance (PID 0003)', 'glabel b'));
     svg.append(connector(app, 300, 510, 130, 'SCC BURNER ►', 'SCCBURNER'), connector(app, 300, 420, 140, 'SCC LANCES ►', 'SCCLANCES'), connector(app, 300, 660, 140, '◄ ROTARY KILN', 'KILN'));
     add(seqGem(app, 40, 540, 250, 'scc'));
-    svg.append(connector(app, 300, 545, 140, 'BMS SCC ►', 'BMS2'), connector(app, 1300, 46, 140, 'ANALYSIS ►', 'ANALYSIS'));
+    svg.append(connector(app, 300, 545, 140, 'BMS SCC ►', 'BMS2'), connector(app, 1300, 46, 140, 'ANALYSIS ►', 'ANALYSIS'), connector(app, 1450, 46, 130, 'BOILER ►', 'BOILER'));
     add(pidGem(app, 'FICA-03005', 40, 360));
     // ── kiln-uitlaat (onderste zone) ──
     add(aiGem(app, 'TIA-04002A', 800, 590)); add(aiGem(app, 'TIA-04002B', 800, 628)); add(aiGem(app, 'TIA-04002C', 800, 666));

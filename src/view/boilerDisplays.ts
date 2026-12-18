@@ -164,7 +164,7 @@ export const boilerDisplay: DisplayDef = {
     box(900, 710, 660, 'Boiler SIS trip', () => bu.trip() ?? 'none', () => bu.trip() !== null);
     box(900, 748, 660, 'UC-04001 emergency release XV-04001', () => (w.sccu.release.latched ? `OPEN – ${w.sccu.release.cause ?? ''}` : 'closed · armed'), () => w.sccu.release.latched);
     box(900, 786, 660, 'Burner start permissive (DCS)', () => (bu.startPermit() ? 'drum level above AL – burners may start' : 'drum level below AL – burner start blocked'), () => !bu.startPermit());
-    svg.append(connector(app, 750, 840, 130, '◄ SCC', 'SCC'), connector(app, 900, 840, 130, 'BFW ►', 'BFW'));
+    svg.append(connector(app, 750, 840, 130, '◄ SCC', 'SCC'), connector(app, 900, 840, 130, 'BFW ►', 'BFW'), connector(app, 1050, 840, 130, 'QUENCH ►', 'QUENCH'));
 
     stage.prepend(svg);
     stage.append(title(this.title, W));

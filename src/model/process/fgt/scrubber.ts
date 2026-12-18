@@ -142,7 +142,7 @@ export class WetScrubber {
     this.M = cfg.sump.area * cfg.sump.levelNom * 1000;
     this.orp = cfg.orp ?? DEFAULT_ORP;
     this.out = {
-      tQuenchOut: 20, tOut: 20, tLiquor: 20, pH: 7, orp: 0, kappa: 0, level: cfg.sump.levelNom, levelPct: 0, evaporation: 0,
+      tQuenchOut: 20, tOut: 20, tLiquor: 20, pH: 7, orp: 0, kappa: 0, level: cfg.sump.levelNom, levelPct: (100 * cfg.sump.levelNom) / cfg.sump.levelMax, evaporation: 0,
       dpQuench: 0, dpColumn: 0, dpDemister: 0, flooding: 0, velocity: 0, liquidLoad: 0, lg: 0, absorbed: { HCl: 0, HF: 0, HBr: 0, SO2: 0, SO3: 0 },
       blowdown: 0, overflow: 0, tds: 0, spec: speciate(zeroLiquor(), 20, this.orp), naohKgH: 0, bisulfiteKgH: 0,
     };
@@ -161,6 +161,8 @@ export class WetScrubber {
     this.M = this.cfg.sump.area * level * 1000;
     const c = { ...zeroLiquor(), ...conc };
     this.mol = { Na: c.Na * this.M, Cl: c.Cl * this.M, Br: c.Br * this.M, F: c.F * this.M, S4: c.S4 * this.M, S6: c.S6 * this.M, C: c.C * this.M };
+    this.out.level = level;
+    this.out.levelPct = (100 * level) / this.cfg.sump.levelMax;
   }
 
   private nSat(g: FlueStream, t: number): number {

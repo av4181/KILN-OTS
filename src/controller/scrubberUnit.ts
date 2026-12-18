@@ -183,6 +183,15 @@ export function buildScrubberUnit(plant: Plant, fgt: FgtTrain, flowing: () => bo
     tank.inputs.refill = vRefill.position > 0.5;
   };
 
+  /** beginstand: A-pompen in bedrijf, B-pompen reserve (bij de bouw stond de sump nog leeg: SLL-trip wissen) */
+  const pumpsInService = (): void => {
+    for (const [a, b] of [quenchPumps, scrubberPumps]) {
+      for (const d of [a, b]) d.resetFirstOut();
+      a.sp = a.casSp = 1; a.position = 1;
+      b.sp = b.casSp = 0; b.position = 0;
+    }
+    prev.q = [true, false]; prev.s = [true, false];
+  };
   const pi = (p: Pid, pv: number, dt: number, kp: number, ti: number, direct: boolean): void => {
     const e = ((direct ? pv - p.sp : p.sp - pv) / p.span) * 100;
     p.ix = Math.min(100, Math.max(0, p.ix + (kp * e * dt) / ti));
@@ -209,6 +218,7 @@ export function buildScrubberUnit(plant: Plant, fgt: FgtTrain, flowing: () => bo
       write();
     },
     initHot() {
+      pumpsInService();
       tank.init(0.9);
       gh.init(118);
       s.demisterFoul = 0.2;
@@ -216,6 +226,7 @@ export function buildScrubberUnit(plant: Plant, fgt: FgtTrain, flowing: () => bo
       for (const v of xvEm) { v.casSp = v.sp = 0; v.position = 0; }
     },
     initCold() {
+      pumpsInService();
       tank.init(0.9);
       gh.init(20);
       s.demisterFoul = 0;

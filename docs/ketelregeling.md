@@ -3,7 +3,7 @@
 ## Uitgangspunten
 
 - **Geen sequentie voor de ketel.** De ketelbeveiliging zit in de SIS; de rest zijn regelkringen.
-- **"De ketel moet eerst klaarstaan"** is operatorkennis. Ze zit in het trainingsscenario K5, niet in de logica.
+- **"De ketel moet eerst klaarstaan"** is operatorkennis. Ze zit in fase A van het trainingsscenario K1 (volledige koude opstart), niet in de logica.
   De DCS houdt alleen de start van de kiln- en SCC-brander tegen zolang het trommelniveau onder AL staat.
 - **Afgassenketel, geen eigen branders.** Er is geen boiler master, geen brandstof/lucht-regeling met cross-limits
   en geen eigen vuurhaarddrukregeling. De druk wordt geregeld via de stoomafname. De rookgasdruk regelt de ID-fan
@@ -74,9 +74,9 @@ wordt licht positief (+1 à +2 mbar) zolang de noodschoorsteen open staat.
 |---|---|
 | `setBoilerReady(w, false)` | Koude wereld: gevuld, P-07005A en P-07001A in bedrijf, kringen in AUTO, export dicht |
 | `setBoilerReady(w, true)` | Warme wereld: op druk, export naar de rendering en de voorverwarmer open |
-| `setBoilerOff(w)` | Start van scenario K5: trommel op −180 mm (onder AL), pompen uit, kringen in MAN, afblaas open |
+| `setBoilerOff(w)` | Deel van `setPlantDark(w)`, de start van scenario K1: trommel op −180 mm (onder AL), pompen uit, kringen in MAN, afblaas open |
 
-In MAN volgt het SP de meting. Na AUTO moet de operator het SP dus zelf invullen; scenario K5 vraagt dat ook.
+In MAN volgt het SP de meting. Na AUTO moet de operator het SP dus zelf invullen; scenario K1 vraagt dat ook.
 
 ## Schermen
 
@@ -114,7 +114,7 @@ herstart (naar 100 % in 2 min) en een koude avond (125 %).
 - **LICAS-07003** (ontgasserniveau) is strakker afgesteld: Kp 12, Ti 400 s (was 3 / 200). De regeling kan alleen
   bijvullen via LCV-07002. Tijdens het opwarmen stijgt het niveau ook met LCV-07002 dicht, omdat de verwarmingsstoom
   condenseert en het water uitzet (~+150 mm van 20 naar 115 °C). Dat zakt pas als er voedingswater afgenomen wordt.
-- **Trommel opstartniveau −50 mm** (K5). Van koud tot het eerste koken zet het water ~+80 mm uit. Bij het eerste koken
+- **Trommel opstartniveau −50 mm** (K1). Van koud tot het eerste koken zet het water ~+80 mm uit. Bij het eerste koken
   komt daar ~+80 mm swell bij. LICAS-08002 kan alleen bijvullen: aflaten gebeurt met de IBD XV-08004. Die werkt nu ook
   koud en drukloos dankzij de statische hoogte (`ibdHead`, standaard 0,8 bar) met vloeistofdebiet (~5 t/h op B14).
   Zonder ingrijpen spreekt bij ~2,5 barg de SIS aan op SHH +200 mm.

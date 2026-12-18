@@ -282,6 +282,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
     if (res.out.siloHigh) return 'Fly ash silo T-10002 level high (LSH-10003)';
     const em = scrub.releaseBlock();
     if (em) return em;
+    if (!lime.running) return 'Lime dosing LSD not in service (start LSD on the LIME display)';
     return null;
   };
   const filterInService = (): void => {

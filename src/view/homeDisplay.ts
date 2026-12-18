@@ -1,5 +1,6 @@
 /**
- * L1 – overzicht (home) van de Struga-lijn: voeding → draaitrommeloven → naverbrander → ketel, met de kernwaarden
+ * L1 – overzicht (home) van de Struga-lijn: voeding → draaitrommeloven → naverbrander → ketel → rookgasreiniging
+ * (EV-koeler, reactor + kalk, doekenfilter, scrubber, ID-fan, schouw; elk blok opent zijn L2-display), met de kernwaarden
  * en een navigatieblok naar elk display van de display set.
  */
 import type { App } from './app';
@@ -13,8 +14,8 @@ import { seqGem } from './kilnDisplays';
 const W = 1600, H = 900;
 
 export const homeDisplay: DisplayDef = {
-  id: 'HOME', nav: 'Home', title: 'STRUGA ROTARY KILN LINE – OVERVIEW', revisions: ['P&ID 0001–0006'], level: 1,
-  units: ['H-02001', 'I-04001', 'G-08001', 'B-08001'],
+  id: 'HOME', nav: 'Home', title: 'STRUGA ROTARY KILN LINE – OVERVIEW', revisions: ['P&ID 0001–0016'], level: 1,
+  units: ['H-02001', 'I-04001', 'G-08001', 'B-08001', 'T-09001', 'R-10001', 'S-11001', 'R-12001', 'F-14001', 'T-14001'],
   build(app) {
     const { outer, stage } = makeStage(W, H);
     const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'pid-svg' });
@@ -41,12 +42,12 @@ export const homeDisplay: DisplayDef = {
     svg.append(line([250, 380, 360, 380, 360, 300], 'liq', true), text(250, 374, 'L-02001/2/3', 'glabel dim'));
     // SCC
     svg.append(line([860, 265, 940, 265], 'flue', true));
-    const sccR = block(940, 90, 150, 360, 'SCC I-04001', 'SCC', 'k-cell');
-    svg.append(line([800, 360, 940, 360], 'oil', true), text(800, 354, 'B-04001', 'glabel dim'));
-    svg.append(line([800, 390, 940, 390], 'liq', true), text(800, 384, 'L-04001/2', 'glabel dim'));
-    svg.append(line([1015, 450, 1015, 500], 'ash', true));
-    block(960, 500, 110, 26, '', 'SCC', 'deash');
-    svg.append(text(1080, 518, 'C-04001 wet ash', 'glabel dim'));
+    const sccR = block(940, 90, 150, 250, 'SCC I-04001', 'SCC', 'k-cell');
+    svg.append(line([860, 290, 940, 290], 'oil', true), text(870, 284, 'B-04001', 'glabel dim'));
+    svg.append(line([860, 320, 940, 320], 'liq', true), text(870, 314, 'L-04001/2', 'glabel dim'));
+    svg.append(line([1015, 340, 1015, 362], 'ash', true));
+    block(960, 362, 110, 20, '', 'SCC', 'deash');
+    svg.append(text(954, 377, 'C-04001', 'glabel dim', 'end'));
     // ── ketel B-08001 (vorm zoals PD-0008, verkleind): trommel boven, 1e/2e trek, horizontaal deel, uitlaatkegel ──
     // daarachter komt later de quench en de rookgasreiniging (plaats vrijgehouden)
     const bx = 1130, by = 70;
@@ -69,19 +70,56 @@ export const homeDisplay: DisplayDef = {
     const drumFill = s('rect', { x: bx + 148, y: by + 24, width: 7, height: 0, style: 'fill:#17357a' });
     svg.append(boilerG, drumLvl, drumFill);
     svg.append(line([1090, 110, 1110, 110, 1110, by + 70, bx, by + 70], 'flue', true));
-    // uitlaat → quench / rookgasreiniging (later)
-    svg.append(line([bx + 190, by + 95, 1420, by + 95], 'flue', true),
-      s('rect', { x: 1420, y: by + 40, width: 140, height: 110, class: 'vessel', style: 'fill:none;stroke-dasharray:6 4' }),
-      text(1490, by + 90, 'QUENCH +', 'glabel dim', 'middle'), text(1490, by + 106, 'FLUE GAS TREATMENT', 'glabel dim', 'middle'), text(1490, by + 122, '(later)', 'glabel dim', 'middle'));
+    // ── rookgasreiniging (vereenvoudigd, van rechts naar links): EV-koeler → reactor → doekenfilter → scrubber → ID-fan → schouw ──
+    svg.append(line([bx + 190, by + 95, 1340, by + 95, 1340, 465, 1090, 465], 'flue', true));
+    const FY0 = 420, FH = 90;
+    const fgtVal: { el: SVGElement; get: () => string }[] = [];
+    const fgtBlock = (x: number, bw: number, label: string, target: string, get: () => string, body?: SVGElement[]): SVGElement => {
+      const r = s('rect', { x, y: FY0, width: bw, height: FH, class: 'k-cell', style: 'cursor:pointer' });
+      const v = text(x + bw / 2, FY0 + FH + 32, '', 'glabel dim', 'middle');
+      const g = s('g', { class: 'home-blk', style: 'cursor:pointer' }, r, ...(body ?? []), text(x + bw / 2, FY0 + FH + 16, label, 'glabel b', 'middle'), v);
+      g.addEventListener('click', () => app.showDisplay(target));
+      svg.append(g);
+      fgtVal.push({ el: v, get });
+      return r;
+    };
+    const evR = fgtBlock(1000, 90, 'EV COOLER T-09001', 'QUENCH', () => `${fmt(w.plant.ai('TT-09006').pv, 0)} °C`,
+      [0, 1, 2].map((i) => s('polygon', { points: `${1025 + 20 * i},${FY0 + 12} ${1019 + 20 * i},${FY0 + 26} ${1031 + 20 * i},${FY0 + 26}`, style: 'fill:#4aa3df;opacity:0.7;pointer-events:none' })));
+    svg.append(line([1000, 465, 950, 465], 'flue', true));
+    const reR = fgtBlock(870, 80, 'REACTOR R-10001', 'REACTOR', () => `lime ${fmt(w.plant.pid('FIC-16021').pv, 0)} kg/h`);
+    // kalk naar de reactor
+    const limeG = s('g', { class: 'home-blk', style: 'cursor:pointer' }, s('rect', { x: 875, y: 384, width: 70, height: 20, class: 'vessel' }), text(910, 398, 'LIME', 'glabel b', 'middle'));
+    limeG.addEventListener('click', () => app.showDisplay('LIME'));
+    svg.append(limeG, line([910, 404, 910, FY0], 'ash', true));
+    svg.append(line([870, 465, 830, 465], 'flue', true));
+    const bhR = fgtBlock(700, 130, 'BAG FILTER S-11001', 'BHF', () => `ΔP ${fmt(w.plant.ai('PDIS-11007').pv, 1)} mbar`,
+      [0, 1, 2, 3, 4, 5].map((i) => s('line', { x1: 714 + 20 * i, y1: FY0 + 14, x2: 714 + 20 * i, y2: FY0 + FH - 14, class: 'k-shell', style: 'pointer-events:none' })));
+    svg.append(line([700, 465, 660, 465], 'flue', true));
+    const scR = fgtBlock(560, 100, 'SCRUBBER R-12001', 'SCRUBBER', () => `pH ${fmt(w.plant.pid('AICA-12004').pv, 1)} · ${fmt(w.plant.ai('UY-12001').pv, 0)} °C`,
+      [s('rect', { x: 568, y: FY0 + 8, width: 30, height: FH - 16, class: 'vessel', style: 'pointer-events:none' }), s('rect', { x: 612, y: FY0 + 8, width: 40, height: FH - 16, class: 'vessel', style: 'pointer-events:none' })]);
+    svg.append(line([560, 465, 512, 465], 'flue', true));
+    const fanC = s('circle', { cx: 480, cy: 465, r: 30, class: 'k-cell' });
+    const fanG = s('g', { class: 'home-blk', style: 'cursor:pointer' }, fanC,
+      s('path', { d: 'M480 465 L480 440 M480 465 L502 478 M480 465 L458 478', class: 'k-shell', style: 'pointer-events:none' }),
+      text(480, FY0 + FH + 16, 'ID FAN F-14001', 'glabel b', 'middle'));
+    const fanV = text(480, FY0 + FH + 32, '', 'glabel dim', 'middle');
+    fanG.append(fanV);
+    fanG.addEventListener('click', () => app.showDisplay('IDF'));
+    svg.append(fanG, line([450, 465, 379, 465], 'flue', true));
+    const stG = s('g', { class: 'home-blk', style: 'cursor:pointer' }, s('rect', { x: 345, y: 392, width: 34, height: 118, class: 'vessel' }), text(362, FY0 + FH + 16, 'STACK T-14001', 'glabel b', 'middle'));
+    const stV = text(362, FY0 + FH + 32, '', 'glabel dim', 'middle');
+    stG.append(stV);
+    stG.addEventListener('click', () => app.showDisplay('IDF'));
+    svg.append(stG);
     // waarden
     add(pidGem(app, 'TICS-04002', 520, 80));
     add(aiGem(app, 'TIA-02001', 360, 100));
     add(aiGem(app, 'PICS-02001', 360, 140));
-    add(aiGem(app, 'LICAS-08001', 1110, 285)); add(aiGem(app, 'FY-08001', 1230, 285)); add(aiGem(app, 'AIAS-08004', 1350, 285));
+    add(aiGem(app, 'LICAS-08001', 1100, 285)); add(aiGem(app, 'FY-08001', 1210, 285)); add(aiGem(app, 'AIAS-08004', 1360, 285));
     add(pidGem(app, 'TICAS-04001', 1110, 320));
-    add(aiGem(app, 'FIA-05003', 420, 400)); add(aiGem(app, 'FIA-06003', 600, 400));
+    add(aiGem(app, 'FIA-05003', 420, 330)); add(aiGem(app, 'FIA-06003', 700, 330));
     add(seqGem(app, 60, 440, 250, 'rk'));
-    add(seqGem(app, 1110, 395, 250, 'scc'));
+    add(seqGem(app, 1100, 392, 230, 'scc'));
     const vb = (x: number, y: number, lbl: string, val: () => string, alarm?: () => boolean) => { const v = valueBox(x, y, 205, lbl, val, { alarm }); stage.append(v.el); gems.push(v); };
     vb(1370, 320, 'Feed 20 min', () => `${fmt(k.solidFeedAvg, 0)} kg/h`);
     vb(1370, 357, 'Feeding permissive', () => (w.io.out.wasteRelease && !w.feedBlockReason() ? 'RELEASED' : 'BLOCKED'), () => !w.io.out.wasteRelease);
@@ -126,6 +164,15 @@ export const homeDisplay: DisplayDef = {
       update: () => {
         kilnR.setAttribute('style', `cursor:pointer;fill:${heat(w.plant.pid('TICS-04002').pv)}`);
         sccR.setAttribute('style', `cursor:pointer;fill:${heat(k.scc.T)}`);
+        const f = w.fgt;
+        evR.setAttribute('style', `cursor:pointer;fill:${heat(f.gct.out.tOut)}`);
+        reR.setAttribute('style', `cursor:pointer;fill:${heat(f.at.reactor.t)}`);
+        bhR.setAttribute('style', `cursor:pointer;fill:${heat(f.at.baghouse.t)}`);
+        scR.setAttribute('style', `cursor:pointer;fill:${heat(f.scrubber.out.tOut)}`);
+        fanC.setAttribute('style', `cursor:pointer;fill:${w.idfu.running() ? '#b9e3c2' : '#e8eaee'}`);
+        for (const v of fgtVal) v.el.textContent = v.get();
+        fanV.textContent = w.idfu.running() ? `${fmt(100 * k.fIdf.speed, 0)} % · ${fmt(w.idfu.hv.out.current, 0)} A` : 'STOPPED';
+        stV.textContent = `HCl ${fmt(w.plant.ai('AI-14006').pv, 1)} · dust ${fmt(w.plant.ai('AI-14001').pv, 1)}`;
         const secs = w.ws.boiler.out.sections;
         const tMid = (id: string): number => { const x = secs.find((q) => q.id === id); return x ? 0.5 * (x.tGasIn + x.tGasOut) : 20; };
         boilerCells.p1.setAttribute('style', `fill:${heat(tMid('P1'))}`);

@@ -68,7 +68,7 @@ export const quenchDisplay: DisplayDef = {
       // draaischuif V-09001 en afvoer naar de bak
       line([CX, yApex, CX, 820], 'ash'), text(CX, 884, '→ bin (V-09501 slide valve, V-09001 rotary valve)', 'glabel dim', 'middle'),
     );
-    svg.append(connector(app, 860, 694, 136, 'TO DRY REACTOR ►'));
+    svg.append(connector(app, 860, 694, 136, 'TO DRY REACTOR ►', 'REACTOR'));
     add(motorGem(app, 'M-09001', CX - 48, 795));
     add(aiGem(app, 'LAH-09002', 300, 735)); add(aiGem(app, 'SAL-09001', 300, 773));
 
@@ -219,7 +219,7 @@ export const reactorDisplay: DisplayDef = {
       ...handValve(300, neckY, 'V-10101'),
       line([1030, neckY, 412, neckY], 'conveyorl', true), ...handValve(500, neckY, 'V-10102'),
     );
-    svg.append(connector(app, 476, 492, 80, 'BHF ►'), connector(app, 330, 866, 140, '◄ QUENCH', 'QUENCH'));
+    svg.append(connector(app, 476, 492, 80, 'BHF ►', 'BHF'), connector(app, 330, 866, 140, '◄ QUENCH', 'QUENCH'));
     add(pidGem(app, 'FIC-16021', 30, 60)); add(aiGem(app, 'FI-16021', 190, 72));
     add(pidGem(app, 'FIC-46031', 30, 135)); add(aiGem(app, 'FI-46031', 190, 147));
     add(pidGem(app, 'AIC-46032', 30, 210)); add(aiGem(app, 'AI-46032', 190, 222));
@@ -415,7 +415,7 @@ export const bagFilterDisplay: DisplayDef = {
     svg.append(connector(app, 30, 345, 290, 'CLEANING & ASH REMOVAL (L3) ►', 'BHFCLEAN'));
     box(30, 720, 290, 'v filt. · in service', () => `${fmt(b.out.velocity, 2)} m/min · ${b.out.inService}/6`, () => b.out.velocity > 0.8);
     box(30, 755, 290, 'Cleaning air', () => `${fmt(b.out.pulseAirNm3h, 0)} Nm³/h`);
-    svg.append(connector(app, 30, 800, 140, '◄ REACTOR', 'REACTOR'), connector(app, 180, 800, 140, 'HOME', 'HOME'));
+    svg.append(connector(app, 30, 800, 140, '◄ REACTOR', 'REACTOR'), connector(app, 180, 800, 140, 'HOME', 'HOME'), connector(app, 330, 800, 150, 'SCRUBBER ►', 'SCRUBBER'));
 
     stage.prepend(svg);
     stage.append(title(this.title, W));

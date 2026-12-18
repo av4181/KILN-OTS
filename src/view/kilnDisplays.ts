@@ -354,7 +354,7 @@ export const kilnDisplay: DisplayDef = {
     svg.append(connector(app, 395, 70, 160, '◄ FEED (PID 0001)', 'FEED'), line([475, 94, 475, 130, 385, 150], 'waste dashed', true));
     // linkerkolom
     add(pidGem(app, 'PIC-02006', 40, 60));
-    svg.append(connector(app, 196, 70, 100, 'ID FAN ►'));
+    svg.append(connector(app, 196, 70, 100, 'ID FAN ►', 'IDF'));
     add(aiGem(app, 'PI-02001A', 40, 132)); add(aiGem(app, 'PI-02001B', 40, 170)); add(aiGem(app, 'PI-02001C', 40, 208));
     add(aiGem(app, 'PICS-02001', 175, 170));
     svg.append(sig([158, 149, 166, 149, 166, 187, 175, 187]), sig([158, 225, 166, 225, 166, 187]));

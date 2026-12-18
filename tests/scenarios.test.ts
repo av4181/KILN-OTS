@@ -17,21 +17,30 @@ describe('geleide scenario\'s', () => {
     }
   });
 
-  it('K5 ketel in bedrijf nemen: alle stappen afgevinkt, branderstart pas vrij na het vullen', () => {
-    let blockedBefore = false;
-    const e = run('K5-BOILER', (e, t) => {
-      const p = e.t.plant;
-      if (t === 1) blockedBefore = !e.t.boiler.startPermit() && e.t.rk.seq.extraPermissives.some((x) => !x.ok());
+  it('K1 volledige koude opstart: black plant, branderstart geweigerd zonder trek/quench; ideale operator tot de hoofdvlam', () => {
+    let blockedBefore: string[] = [];
+    const done = (e: ScenarioEngine, id: string): boolean => e.results.find((r) => r.id === id)!.doneAt !== null;
+    const e = run('K1-COLDSTART', (e, t) => {
+      const p = e.t.plant, w = e.t, n = w.notes;
+      if (t === 1) blockedBefore = w.rk.seq.startPermissives.filter((x) => !x.ok).map((x) => x.text);
       if (t === 10) { p.dc('P-07001A').setSp(1); p.pid('LICAS-07003').setMode('AUTO'); }
       if (t === 20) { p.pid('PICA-07007').setMode('AUTO'); p.pid('TICA-07006').setMode('AUTO'); }
-      if (t === 40) { p.dc('P-07005A').setSp(1); p.pid('FIC-07001').setMode('CAS'); p.pid('LICAS-08002').setMode('AUTO'); }
       if (t === 30) { p.pid('LICAS-07003').setSp(0); p.pid('PICA-07007').setSp(0.4); p.pid('TICA-07006').setSp(105); }
+      if (t === 40) { p.dc('P-07005A').setSp(1); p.pid('FIC-07001').setMode('CAS'); p.pid('LICAS-08002').setMode('AUTO'); }
       if (t === 60) { p.pid('LICAS-08002').setSp(-50); p.pid('PICAS-08001B').setOut(100); }
-    }, 14400);
-    expect(blockedBefore).toBe(true);
-    expect(e.results.map((r) => [r.id, r.doneAt !== null])).toEqual(e.def.actions.map((a) => [a.id, true]));
-    expect(e.penaltyHits.size).toBe(0);
-  }, 120000);
+      if (done(e, 'vent') && !n.b) { n.b = true; p.dc('P-12001-A').setSp(1); p.dc('P-12002-A').setSp(1); p.dc('P-09001-A').setSp(1); }
+      if (done(e, 'qw') && !n.c) { n.c = true; p.dc('M-14001').setSp(1); }
+      if (done(e, 'idf') && !n.d) { n.d = true; p.pid('PIC-02006').setMode('AUTO'); }
+      if (done(e, 'press') && !n.e) { n.e = true; w.fgtu.hgfStart(); }
+      if (done(e, 'hgf') && !n.f) { n.f = true; p.dc('M-02002').setSp(1); p.dc('M-02003').setSp(1); p.dc('M-02004').setSp(1); }
+      if (n.f && !n.f2 && p.dc('M-02003').pv === 1 && p.pid('SIC-02003').setOut(40).ok) n.f2 = true;
+      if (done(e, 'drive') && !n.g) { n.g = true; w.rk.seq.start(); }
+    }, 4 * 3600);
+    expect(blockedBefore).toEqual(expect.arrayContaining(['ID fan F-14001 in service (M-14001, PID 0014)', 'Scrubber quench pump running (P-12002-A/B, PID 0012)']));
+    const upTo = e.def.actions.findIndex((a) => a.id === 'flame');
+    expect(e.results.slice(0, upTo + 1).map((r) => [r.id, r.doneAt !== null])).toEqual(e.def.actions.slice(0, upTo + 1).map((a) => [a.id, true]));
+    expect([...e.penaltyHits.keys()]).toEqual([]);
+  }, 600000);
 
   it('K6 wisselende stoomafname: ideale operator haalt alle acties zonder SIS of straf', () => {
     const e = run('K6-STEAMDEMAND', (e, t) => {
