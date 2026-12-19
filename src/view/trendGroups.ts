@@ -94,6 +94,21 @@ export const TREND_GROUPS: TrendGroup[] = [
     note: 'EV-cooler T-09001: TICA-09006 → TCV-09001…09004 (lanswater), droge reactor (bicarbonaat in CAS op SOx na het filter), ΔP doekenfilter (zaagtand van de pulse-jet-reiniging), pH van de scrubber en de emissies aan de schouw (mg/Nm³ droog, 7 % O2).',
     pens: [pv('TICA-09006', 'T EV-cooler uit', 100, 300), out('TICA-09006', 'TCV lansen %'), ai('FI-46031', 'Bicarbonaat kg/h', 0, 1200), ai('AI-46032', 'SOx na filter', 0, 3000), ai('PDIS-11007', 'ΔP filter mbar', 0, 30), pv('AICA-12004', 'pH scrubber', 0, 14), ai('AI-14006', 'HCl schouw', 0, 20), ai('AI-14005', 'SO2 schouw', 0, 100)],
   },
+  {
+    id: 'EMIS', title: 'Emissies (na filter / schouw)', span: 3600,
+    note: 'Na het doekenfilter: HCl (AI-16030 → AIC-16030 corrigeert de kalkdosering FIC-16021) en SOx (AI-46032 → AIC-46032 → bicarbonaat FI-46031). Aan de schouw: stof, HCl, SO2 en CO in mg/Nm³ droog bij 7 % O2. Wat het filter doorlaat, vangt de natte scrubber grotendeels op.',
+    pens: [ai('AI-16030', 'HCl na filter', 0, 500), pv('FIC-16021', 'Kalk kg/h', 0, 300), ai('AI-46032', 'SOx na filter', 0, 3000), ai('FI-46031', 'Bicarbonaat kg/h', 0, 1200), ai('AI-14001', 'Stof schouw', 0, 30), ai('AI-14006', 'HCl schouw', 0, 20), ai('AI-14005', 'SO2 schouw', 0, 100), ai('AI-14004', 'CO schouw', 0, 100)],
+  },
+  {
+    id: 'SCRUB', title: 'Scrubber: pH en spui', span: 3600,
+    note: 'pH (AICA-12004) → NaOH-pomp (FIA-12002): zuur gas (HCl, SO2) verlaagt de pH, NaOH neutraliseert. Geleidbaarheid (AIC-12002) → spuidebiet FIC-12005 (cascade): opgeloste zouten worden afgevoerd naar T-09002, de quenchwatertank. Meer spui = hoger niveau in T-09002 (LIAS-09001) en meer zout in het quenchwater.',
+    pens: [pv('AICA-12004', 'pH', 0, 14), sp('AICA-12004', 'SP pH', 0, 14), ai('FIA-12002', 'NaOH l/h', 0, 400), pv('AIC-12002', 'Geleidbaarheid mS/cm', 0, 200), sp('AIC-12002', 'SP geleidb.', 0, 200), pv('FIC-12005', 'Spui m³/h', 0, 6), ai('LIAS-09001', 'Niveau T-09002 %', 0, 100)],
+  },
+  {
+    id: 'DRAFT', title: 'Trek: onderdruk kiln → ID-fan', span: 1800,
+    note: 'PIC-02006 houdt de kiln op −1 mbar door het toerental van de ID-fan (SIC-14001, cascade). Elk apparaat stroomafwaarts kost drukval: EV-cooler (PIA-09013), filter in/uit (PT-11008 / PIAS-11009), GGH en scrubber (PIAS-12010) tot de zuigzijde van de fan (PIA-14001). Een stijgend verschil over één apparaat wijst op vervuiling of verstopping daar.',
+    pens: [pv('PIC-02006', 'Kiln mbar', -10, 10), sp('PIC-02006', 'SP', -10, 10), pv('SIC-14001', 'ID-fan %', 0, 100), ai('PIA-09013', 'Na EV-cooler', -150, 20), ai('PT-11008', 'Filter in', -150, 20), ai('PIAS-11009', 'Filter uit', -150, 20), ai('PIAS-12010', 'Na scrubber', -150, 20), ai('PIA-14001', 'Zuig ID-fan', -150, 20)],
+  },
 ];
 
 /** Trendvenster met een groepskeuze, vaste pennen, tijdspanne en live-legenda. */
@@ -108,6 +123,7 @@ export function buildTrendGroups(app: App, start = 'KILN'): View {
   const tabs = h('div', { class: 'penbar' });
   const apply = (g: TrendGroup): void => {
     grp = g;
+    app.flag(`opened:trend:${g.id}`);
     chart.paths = g.pens.map(penPath);
     chart.scales = Object.fromEntries(g.pens.map((p) => [penPath(p), [p.lo, p.hi] as [number, number]]));
     chart.dashed = new Set(g.pens.filter((p) => p.kind === 'SP').map(penPath));

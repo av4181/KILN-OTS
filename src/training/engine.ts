@@ -27,6 +27,8 @@ export interface ExpectedAction {
   check: (t: World, e?: ScenarioEngine) => boolean;
   /** toelichting in de nabespreking */
   why: string;
+  /** wordt één keer uitgevoerd zodra de actie aan de beurt is (gids: vorige stap klaar; anders bij `from`) */
+  onStart?: (t: World) => void;
 }
 
 export interface Penalty {
@@ -113,6 +115,7 @@ export class ScenarioEngine {
   /** door de operator bevestigde (niet-meetbare) stappen */
   readonly confirmed = new Set<string>();
   private fired = new Set<number>();
+  private started = new Set<number>();
   private ramping = new Map<number, number>();
   private acc = 0;
 
@@ -166,6 +169,10 @@ export class ScenarioEngine {
       const r = this.results[i];
       if (r.doneAt !== null || this.elapsed < a.from) return;
       if (this.def.guide && this.def.guide.strict !== false && i > 0 && this.results[i - 1].doneAt === null) return; // opstartgids: strikt in volgorde
+      if (!this.started.has(i)) {
+        this.started.add(i);
+        a.onStart?.(this.t);
+      }
       if (a.check(this.t, this)) {
         r.doneAt = this.elapsed;
         r.late = this.elapsed > a.until;

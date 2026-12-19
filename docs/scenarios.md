@@ -7,6 +7,7 @@
 | K3 · Brand in de voedingschute | warm | alarm, voeding stoppen, stoom, herstel |
 | K4 · Uitval hydraulische pomp | warm | zonder gids |
 | K6 · Wisselende stoomafname | warm | stadsverwarming, turbinetrip, koude avond |
+| **K7 · Rondleiding hot plant** | warm | per L2-scherm: waar zit de regeling, welke trendgroep, wat doet een wijziging |
 
 De vroegere scenario's "K1 koude opstart kiln" en "K5 ketel in bedrijf" zijn samengevoegd in de nieuwe K1.
 
@@ -101,3 +102,26 @@ De vroegere scenario's "K1 koude opstart kiln" en "K5 ketel in bedrijf" zijn sam
 - De burner-reset zegt nu: "Noodschoorsteen XV-04001 open – eerst RESET UC-04001".
 - K1 waarschuwt in de stap "ketel onder druk" voor deze fout. De aanbevolen werkwijze is PICAS-08001B in AUTO met SP 39,5 barg: de
   regelaar bouwt de druk op en opent zelf de afblaas.
+
+## K7 – rondleiding warme installatie
+
+Leerscenario zonder storingen: per L2-scherm minstens één stap, 30 stappen in 9 fasen. Elke stap heeft voorwaarden
+die live afgevinkt worden in de gids (links onderaan "Voorwaarden om door te gaan").
+
+| Fase | Scherm | Stappen |
+|---|---|---|
+| A · Voeding | FEED | trendgroep "Voeding"; het scenario maakt SW1 droger en kunststofrijker (20 MJ/kg, 12 % vocht, 8 % as): zoek de samenstelling in "Waste composition" en het effect in de trendgroepen "Primaire lucht" (luchtvraag FY-02001 → FICAS-02001 stijgt) en "Stoomtrommel"/"Ketel" (meer stoom) |
+| B · Kiln | KILN | samenstelling terug; FICAS-02001 in AUTO +2500 Nm³/h (O2 ↑, kilnvoorkant ↓) en −2500 Nm³/h (O2 ↓, voorkant ↑, CO ↑); terug in CAS |
+| C · SCC | SCC | AIC-04001 in MAN op 60 %: F-04001 geeft meer lucht, TICAS-04001 zakt, B-04001 geeft meer olie; terug in AUTO |
+| D · Ketel | BOILER | trendgroepen "Stoomtrommel" en "Ketel"; afnemer −40 % (exportdruk PIC-08008 stijgt, PCV-08001 knijpt) en terug; trommeldruk 37,5 barg (swell, lagere verzadigingstemperatuur, TIAS-08011 ↓) en terug (shrink); roetblazen XV-08005 (TIAS-08011 ↓); faceplates TIC-08012 en FIC-07001 |
+| E · Quench | QUENCH | LIAS-09001 en XV-09001: T-09002 gevuld door de scrubberspui en suppletie (40/70 %), geleegd door de lansen |
+| F · Reactor | REACTOR | trendgroep "Emissies"; AIC-16030 op 30 mg/Nm³ (meer kalk) en terug op 50 |
+| G · Doekenfilter | BHF, BHFCLEAN | PDIS-11007 als maat voor de vervuiling; handmatige reinigingsronde (CLEAN) |
+| H · Scrubber | SCRUBBER | trendgroep "Scrubber: pH en spui"; pH-SP 7,5 (meer NaOH) en terug; geleidbaarheid-SP 50 mS/cm (meer spui naar T-09002) en terug |
+| I · ID-fan | IDF | trendgroep "Trek"; PIC-02006 op −2 mbar (ID-fan sneller, alle drukken negatiever) en terug |
+
+**Hoe de simulator ziet wat je opent.** De HMI meldt elke geopende display, faceplate, trendgroep en het venster
+"Waste composition" aan het lopende scenario (`notes['ui:opened:…']`). De procesreacties worden beoordeeld op een
+gefilterde waarde (τ 2 min) ten opzichte van de waarde bij het begin van de stap, omdat elke push O2 en de
+kilntemperatuur laat schommelen. Nieuwe trendgroepen: "Emissies (na filter / schouw)", "Scrubber: pH en spui" en
+"Trek: onderdruk kiln → ID-fan".

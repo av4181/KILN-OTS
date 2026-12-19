@@ -83,3 +83,56 @@ describe('geleide scenario\'s', () => {
     expect(e.results.every((r) => r.doneAt !== null)).toBe(true);
   });
 });
+
+describe('K7 rondleiding hot plant', () => {
+  it('ideale operator: elke stap wordt afgevinkt zonder strafpunten', () => {
+    const def = SCENARIOS.find((s) => s.id === 'K7-TOUR')!;
+    expect(def.guide?.steps.length).toBe(def.actions.length);
+    const e = new ScenarioEngine(def);
+    const w = e.t, p = w.plant, n = w.notes;
+    const ui = (...k: string[]): void => { for (const x of k) n[`ui:${x}`] = true; };
+    const cur = (): string => e.def.actions[e.current]?.id ?? 'END';
+    const did = new Set<string>();
+    const once = (id: string, f: () => void): void => { if (!did.has(id)) { did.add(id); f(); } };
+    const base: Record<string, number> = {};
+    let soot = 0;
+    for (let t = 0; t < 4 * 3600 && !e.finished; t++) {
+      switch (cur()) {
+        case 'feed': ui('opened:display:FEED', 'opened:trend:FEED'); break;
+        case 'waste': ui('opened:fuels', 'opened:trend:AIR', 'opened:trend:DRUM'); break;
+        case 'kiln': ui('opened:display:KILN', 'opened:faceplate:FICAS-02001', 'opened:trend:KILN'); break;
+        case 'airup': once('airup', () => { base.air = p.pid('FICAS-02001').pv; p.pid('FICAS-02001').setMode('AUTO'); });
+          if (p.pid('FICAS-02001').actual === 'AUTO') p.pid('FICAS-02001').setSp(base.air + 2500); break;
+        case 'airdown': p.pid('FICAS-02001').setSp(base.air - 2500); break;
+        case 'aircas': p.pid('FICAS-02001').setMode('CAS'); break;
+        case 'scc': ui('opened:display:SCC', 'opened:faceplate:AIC-04001', 'opened:trend:SCC'); break;
+        case 'sccair': p.pid('AIC-04001').setMode('MAN'); if (p.pid('AIC-04001').actual === 'MAN') p.pid('AIC-04001').setOut(60); break;
+        case 'sccauto': p.pid('AIC-04001').setMode('AUTO'); break;
+        case 'boiler': ui('opened:display:BOILER', 'opened:trend:DRUM', 'opened:trend:BOILER'); break;
+        case 'drumsp': p.pid('PICAS-08001B').setSp(37.5); break;
+        case 'drumback': p.pid('PICAS-08001B').setSp(39.5); break;
+        case 'export': ui('opened:faceplate:PIC-08008'); break;
+        case 'soot': if (soot === 0) { w.boiler.xvSoot.setSp(1); soot = t; } else if (t - soot > 90) w.boiler.xvSoot.setSp(0); break;
+        case 'steamt': ui('opened:faceplate:TIC-08012', 'opened:faceplate:FIC-07001'); e.confirm('steamt'); break;
+        case 'quench': ui('opened:display:QUENCH', 'opened:faceplate:LIAS-09001', 'opened:trend:QUENCH'); e.confirm('quench'); break;
+        case 'reactor': ui('opened:display:REACTOR', 'opened:trend:EMIS', 'opened:faceplate:AIC-16030'); break;
+        case 'lime': p.pid('AIC-16030').setSp(30); break;
+        case 'limeback': p.pid('AIC-16030').setSp(50); break;
+        case 'bhf': ui('opened:display:BHF', 'opened:faceplate:PDIS-11007', 'opened:display:BHFCLEAN'); break;
+        case 'clean': once('clean', () => w.fgtu.initiateClean()); break;
+        case 'scrub': ui('opened:display:SCRUBBER', 'opened:faceplate:AICA-12004', 'opened:faceplate:AIC-12002', 'opened:trend:SCRUB'); break;
+        case 'ph': p.pid('AICA-12004').setSp(7.5); break;
+        case 'phback': p.pid('AICA-12004').setSp(7); break;
+        case 'spui': p.pid('AIC-12002').setSp(50); break;
+        case 'spuiback': p.pid('AIC-12002').setSp(80); break;
+        case 'idf': ui('opened:display:IDF', 'opened:faceplate:PIC-02006', 'opened:trend:DRAFT'); break;
+        case 'draft': p.pid('PIC-02006').setSp(-2); break;
+        case 'draftback': p.pid('PIC-02006').setSp(-1); break;
+      }
+      p.tick(1);
+    }
+    expect(e.results.filter((r) => r.doneAt === null).map((r) => r.id)).toEqual([]);
+    expect([...e.penaltyHits.keys()]).toEqual([]);
+    expect(w.k.fuels.get('SW1').lhv).toBeLessThan(16000); // samenstelling teruggezet
+  }, 600000);
+});

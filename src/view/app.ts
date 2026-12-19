@@ -116,8 +116,10 @@ export class App {
     return true;
   }
 
+  /** UI-gebeurtenis (scherm/faceplate/trend geopend, alarm bevestigd …); een lopend scenario ziet ze als notes `ui:<naam>` */
   flag(name: string): void {
     this.flags.add(name);
+    if (this.scenario) this.scenario.t.notes[`ui:${name}`] = true;
   }
 
   /** Training-scenario (tijdlijn, verwachte acties, score) starten. */
@@ -143,6 +145,7 @@ export class App {
 
   /** venster afvalsamenstelling (FuelLibrary + routering van het afval) */
   openFuelEditor(start?: string): void {
+    this.flag('opened:fuels');
     this.wm.open({ key: 'fuels', title: 'Waste / fuel composition', view: buildFuelEditor(this, start), w: 620 });
   }
 
@@ -385,7 +388,7 @@ export class App {
     p.graphic = def.build(this);
     p.gems = p.graphic.gems;
     p.host.append(p.graphic.el);
-    this.flags.add(`opened:display:${def.id}`);
+    this.flag(`opened:display:${def.id}`);
     this.refresh();
   }
   private navUp(): void {
@@ -488,6 +491,7 @@ export class App {
     if (this.plant.mod(tag)?.kind === 'SEQ') { this.showDisplay(tag === 'SEQ-04001' ? 'BMS2' : 'BMS'); return; }
     const def = buildFaceplate(this, tag);
     if (!def) return;
+    this.flag(`opened:faceplate:${tag}`);
     this.wm.open({ key: `fp:${tag}`, title: def.title, view: def.view, w: def.w });
   }
 
@@ -502,6 +506,7 @@ export class App {
   }
 
   openAlarmList(preset = {}): void {
+    this.flag('opened:alarmlist');
     this.wm.open({ key: 'alarmlist', title: 'Alarm List Summary', view: buildAlarmList(this, preset), w: 860, hgt: 420 });
   }
 
@@ -514,10 +519,12 @@ export class App {
   }
 
   openTrendGroups(id = 'TO'): void {
+    this.flag('opened:trendgroups');
     this.wm.open({ key: 'trendgroups', title: 'Trendgroepen', view: buildTrendGroups(this, id), w: 820 });
   }
 
   openPhv(opts: { module?: string } = {}): void {
+    this.flag(`opened:phv:${opts.module ?? 'all'}`);
     this.wm.open({ key: `phv:${opts.module ?? 'all'}`, title: `Process History View${opts.module ? ` – ${opts.module}` : ''}`, view: buildPhv(this, opts.module), w: 780 });
   }
 

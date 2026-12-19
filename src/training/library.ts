@@ -5,10 +5,12 @@
  *   K3 – Brand in de voedingschute: alarm, voeding stoppen, stoom, herstel.
  *   K4 – Uitval hydraulische pomp P-01001-A (zonder gids).
  *   K6 – Sterk wisselende stoomafname (stadsverwarming, turbinetrip, koude avond) – gevolgen voor ketel en kiln.
+ *   K7 – Rondleiding warme installatie: per L2-scherm waar de regelingen zitten en wat een wijziging doet.
  * K1–K3 hebben een opstartgids zoals TO-101: links per stap wat, waarom, let op en welke waarden te bewaken; rechts de volgorde,
  * het opstartblad en de kernwaarden.
  */
-import type { GuideDef, GuideStep, ScenarioDef, World } from './engine';
+import type { GuideDef, GuideStep, ScenarioDef, ScenarioEngine, World } from './engine';
+import type { FuelSpec } from '../model/process/thermo/fuel';
 import { setPlantDark } from '../controller/kilnWorld';
 
 const dcSp = (t: World, tag: string): number => t.plant.dc(tag).sp;
@@ -423,4 +425,306 @@ const K6: ScenarioDef = {
   speedHint: 5,
 };
 
-export const SCENARIOS: ScenarioDef[] = [K1_GUIDE, K2_GUIDE, K3_GUIDE, K4, K6];
+// ═══════════════════════════════════════════════════════════════════════════════════════════════ K7 rondleiding hot plant
+/*
+ * Geleide rondleiding door de warme installatie: per L2-scherm minstens één stap. De trainee leert waar de regelingen
+ * zitten (scherm, faceplate, trendgroep) en wat er gebeurt als hij iets verandert. Elke stap heeft voorwaarden die live
+ * afgevinkt worden: UI-gebeurtenissen (notes `ui:opened:…`, gezet door de HMI) en procesreacties t.o.v. een basiswaarde
+ * die bij het begin van de stap vastgelegd wordt (`onStart`).
+ */
+type Cond = { label: string; ok: (t: World) => boolean };
+const ui = (t: World, k: string): boolean => t.notes[`ui:${k}`] === true;
+const onDisp = (id: string, name: string): Cond => ({ label: `Scherm ${name} geopend`, ok: (t) => ui(t, `opened:display:${id}`) });
+const onFp = (tag: string): Cond => ({ label: `Faceplate ${tag} geopend`, ok: (t) => ui(t, `opened:faceplate:${tag}`) });
+const onTrend = (id: string, title: string): Cond => ({ label: `Trendgroep "${title}" geopend`, ok: (t) => ui(t, `opened:trend:${id}`) });
+const pvOf = (t: World, tag: string): number => { const m = t.plant.mod(tag); return m && 'pv' in m && typeof m.pv === 'number' ? m.pv : NaN; };
+const k7 = (t: World, k: string): number => Number(t.notes[`k7:${k}`] ?? 0);
+/** procesreacties worden op een gefilterde waarde (τ 2 min) beoordeeld: elke push laat O2 en de kilntemperatuur schommelen */
+const K7_EMA = ['AI-16030', 'FICAS-02001', 'AI-04011', 'TIA-02001', 'FIA-06003', 'TICAS-04001', 'TIAS-08011', 'PIC-08008', 'FIC-16021', 'FIA-12002', 'FIC-12005', 'SIC-14001', 'PIAS-11009', 'PDIS-11007', 'FY-08001'];
+const ema = (t: World, tag: string): number => Number(t.notes[`k7:ema:${tag}`] ?? pvOf(t, tag));
+const k7base = (t: World, map: Record<string, string>): void => { for (const [k, tag] of Object.entries(map)) t.notes[`k7:${k}`] = ema(t, tag); };
+/** originele samenstelling van SW1, om na de voedingsstap terug te zetten */
+const K7_WASTE = new WeakMap<World, FuelSpec>();
+
+interface TourStep extends StepText {
+  id: string;
+  title: string;
+  why: string;
+  conds: Cond[];
+  confirm?: boolean;
+  onStart?: (t: World) => void;
+  points?: number;
+}
+const K7_STEPS: TourStep[] = [
+  // ── A · voeding ──
+  { id: 'feed', phase: 'A', screen: 'FEED', title: 'Open het FEED-scherm en de trendgroep "Voeding"',
+    why: 'Het FEED-scherm toont de weg van het afval: bunker → apron feeder C-01002 → chute C-01005 met luchtsluis → pusher → kiln. De trendgroep toont per push het chutegewicht en de reactie van de kiln.',
+    doit: 'Klik in de navigatiebalk op Feed. Open daarna de trendgroepen (werkbalk, icoon "Trendgroepen") en kies "Voeding C-01005". Elke duwslag is een daling van WIAS-01001 en een korte piek op TIA-02001.',
+    watch: ['WIAS-01001', 'EM-01005', 'TIA-02001'],
+    conds: [onDisp('FEED', 'FEED'), onTrend('FEED', 'Voeding C-01005')] },
+  { id: 'waste', phase: 'A', screen: 'FEED', title: 'Andere afvalsamenstelling: zoek het effect',
+    why: 'Het afval in de bunker is nu veel droger en rijker aan kunststof (stookwaarde 20 i.p.v. 14 MJ/kg). FY-02001 berekent de luchtvraag uit de stookwaarde en het debiet (× λ): FICAS-02001 krijgt in CAS een hoger setpoint. Meer warmte in het rookgas geeft meer stoom.',
+    doit: 'De instructeur heeft de samenstelling van SW1 gewijzigd. Open "Waste composition" (bovenaan) en bekijk SW1: C, H, vocht, as en de LHV. Zoek dan het effect: trendgroep "Primaire lucht F-02001" (FICAS-02001 PV/SP stijgen) en "Stoomtrommel G-08001" of "Ketel B-08001" (FY-08001 stijgt). Wacht tot de luchtvraag merkbaar gestegen is (± 5–10 min, simulatie op 5×).',
+    watch: ['FICAS-02001', 'FY-08001', 'AIAS-08004', 'TICS-04002'],
+    caution: 'Afval met een hogere stookwaarde vraagt meer lucht: de ventilator F-02001 kan op zijn maximum komen. Dan zakt de O2 en stijgt CO.',
+    onStart: (t) => {
+      K7_WASTE.set(t, structuredClone(t.k.fuels.get('SW1').spec));
+      t.k.fuels.setFromLHV('SW1', 20, 12, 8);
+      k7base(t, { air0: 'FICAS-02001', steam0: 'FY-08001' });
+    },
+    conds: [{ label: 'Venster "Waste composition" geopend', ok: (t) => ui(t, 'opened:fuels') }, onTrend('AIR', 'Primaire lucht F-02001'),
+      { label: 'Trendgroep "Stoomtrommel" of "Ketel" geopend', ok: (t) => ui(t, 'opened:trend:DRUM') || ui(t, 'opened:trend:BOILER') },
+      { label: 'Luchtvraag FICAS-02001 > 1500 Nm³/h gestegen', ok: (t) => ema(t, 'FICAS-02001') > k7(t, 'air0') + 1500 }] },
+  // ── B · kiln ──
+  { id: 'kiln', phase: 'B', screen: 'KILN', title: 'Open het KILN-scherm, de faceplate FICAS-02001 en de trendgroep "Kiln"',
+    why: 'De kiln wordt geregeld door drie dingen: de uitlaattemperatuur TICS-04002 (split range: < 50 % extra lucht, > 50 % brander), de primaire lucht FICAS-02001 (in CAS vanuit FY-02001) en de kilndruk PIC-02006 (ID-fan).',
+    doit: 'De afvalsamenstelling is teruggezet; wacht tot de luchtvraag weer normaal is (het 20-minutengemiddelde van de voeding zakt traag). Klik op het KILN-scherm op FICAS-02001 (luchtdebiet onder de kiln) om de faceplate te openen: mode CAS, SP komt uit FY-02001. Open de trendgroep "Kiln H-02001".',
+    watch: ['FICAS-02001', 'TICS-04002', 'TIA-02001', 'AI-04011'],
+    onStart: (t) => { const sp = K7_WASTE.get(t); if (sp) t.k.fuels.set(sp); t.notes['k7:tRestore'] = t.plant.clock.now() / 1000; },
+    conds: [onDisp('KILN', 'KILN'), onFp('FICAS-02001'), onTrend('KILN', 'Kiln H-02001'),
+      { label: 'Luchtvraag weer stabiel (± 20 min na het terugzetten)', ok: (t) => t.plant.clock.now() / 1000 - k7(t, 'tRestore') >= 1200 && Math.abs(ema(t, 'FICAS-02001') - Number(t.notes['k7:slow'] ?? 0)) < 400 }] },
+  { id: 'airup', phase: 'B', screen: 'KILN', title: 'Meer verbrandingslucht: FICAS-02001 in AUTO, SP + 2500 Nm³/h',
+    why: 'Extra lucht die niet nodig is voor de verbranding moet mee opgewarmd worden: de kilnvoorkant koelt af, de O2 stijgt en het rookgasdebiet (en dus de trek) neemt toe. TICS-04002 compenseert met de split range.',
+    doit: 'Zet FICAS-02001 in AUTO (faceplate) en verhoog het setpoint met ± 2500 Nm³/h. Volg AI-04011 (O2 kiln-uitlaat) en TIA-02001 in de trendgroep "Kiln" en "Gasanalyse". Wacht tot het effect zichtbaar is (± 3–5 min).',
+    watch: ['FICAS-02001', 'AI-04011', 'TIA-02001', 'TICS-04002'],
+    onStart: (t) => k7base(t, { air: 'FICAS-02001', o2: 'AI-04011', tia: 'TIA-02001' }),
+    conds: [{ label: 'FICAS-02001 in AUTO', ok: (t) => pidAuto(t, 'FICAS-02001') },
+      { label: 'Lucht ≥ basis + 2000 Nm³/h', ok: (t) => ema(t, 'FICAS-02001') >= k7(t, 'air') + 2000 },
+      { label: 'O2 kiln-uitlaat AI-04011 ≥ 0,5 % gestegen', ok: (t) => ema(t, 'AI-04011') >= k7(t, 'o2') + 0.5 },
+      { label: 'Kilnvoorkant TIA-02001 ≥ 20 °C gedaald', ok: (t) => ema(t, 'TIA-02001') <= k7(t, 'tia') - 20 }] },
+  { id: 'airdown', phase: 'B', screen: 'KILN', title: 'Minder verbrandingslucht: SP 2500 Nm³/h onder de basis',
+    why: 'Met minder lucht wordt de kilnvoorkant warmer en zakt de O2. Te weinig lucht geeft onvolledige verbranding: CO stijgt (AI-04015), eerst aan de kiln-uitlaat; de SCC moet dat opvangen.',
+    doit: 'Verlaag het setpoint van FICAS-02001 tot ± 2500 Nm³/h onder de basiswaarde van de vorige stap. Volg O2 en CO in de trendgroep "Gasanalyse".',
+    watch: ['FICAS-02001', 'AI-04011', 'AI-04015', 'TIA-02001'],
+    caution: 'Ga niet onder ± 6 % O2 aan de kiln-uitlaat: CO loopt dan snel op.',
+    conds: [{ label: 'Lucht ≤ basis − 2000 Nm³/h', ok: (t) => ema(t, 'FICAS-02001') <= k7(t, 'air') - 2000 },
+      { label: 'O2 kiln-uitlaat ≥ 0,5 % onder de basis', ok: (t) => ema(t, 'AI-04011') <= k7(t, 'o2') - 0.5 },
+      { label: 'Kilnvoorkant TIA-02001 ≥ 20 °C boven de basis', ok: (t) => ema(t, 'TIA-02001') >= k7(t, 'tia') + 20 }] },
+  { id: 'aircas', phase: 'B', screen: 'KILN', title: 'FICAS-02001 terug in CAS',
+    why: 'In CAS volgt de lucht de berekende vraag van FY-02001 (afval, lansen, λ en de extra lucht van TICS-04002). Een vergeten AUTO-regelaar reageert niet meer op een andere voeding.',
+    doit: 'Zet FICAS-02001 terug in CAS.',
+    watch: ['FICAS-02001', 'AI-04011'],
+    conds: [{ label: 'FICAS-02001 in CAS', ok: (t) => pidAuto(t, 'FICAS-02001', 'CAS') }] },
+  // ── C · SCC ──
+  { id: 'scc', phase: 'C', screen: 'SCC', title: 'Open het SCC-scherm, de faceplate AIC-04001 en de trendgroep "SCC"',
+    why: 'In de SCC (naverbrander) moet het gas ≥ 2 s boven 850 °C blijven. TICAS-04001 regelt de steunbrander B-04001. De secundaire lucht F-04001 volgt SY-04001 = max(AIC-04001 O2-regeling, TIC-04001 koeling, 30 %).',
+    doit: 'Open het SCC-scherm en klik op AIC-04001 (O2-regeling van de secundaire lucht). Open de trendgroep "SCC I-04001 / brander B-04001".',
+    watch: ['TICAS-04001', 'AIC-04001', 'SIC-04001', 'FIA-06003'],
+    conds: [onDisp('SCC', 'SCC'), onFp('AIC-04001'), onTrend('SCC', 'SCC I-04001 / brander B-04001')] },
+  { id: 'sccair', phase: 'C', screen: 'SCC', title: 'Meer secundaire lucht: AIC-04001 in MAN op 60 %',
+    why: 'Meer lucht in de SCC koelt het gas: TICAS-04001 zakt en de brander B-04001 moet meer olie (FIA-06003) geven om 1100 °C te houden. Extra lucht kost dus brandstof; daarom regelt AIC-04001 normaal op de minimale O2.',
+    doit: 'Zet AIC-04001 in MAN en de uitgang op 60 %. SIC-04001 (F-04001) volgt in CAS. Volg TICAS-04001, FIA-06003 en AI-04031 (O2 SCC-uitlaat).',
+    watch: ['SIC-04001', 'TICAS-04001', 'FIA-06003', 'AI-04031'],
+    onStart: (t) => k7base(t, { lfo: 'FIA-06003', tscc: 'TICAS-04001' }),
+    conds: [{ label: 'AIC-04001 in MAN, uitgang ≥ 55 %', ok: (t) => pidAuto(t, 'AIC-04001', 'MAN') && t.plant.pid('AIC-04001').out >= 55 },
+      { label: 'Olie B-04001 ≥ 10 kg/h gestegen of SCC ≥ 8 °C gedaald', ok: (t) => ema(t, 'FIA-06003') >= k7(t, 'lfo') + 10 || ema(t, 'TICAS-04001') <= k7(t, 'tscc') - 8 }] },
+  { id: 'sccauto', phase: 'C', screen: 'SCC', title: 'AIC-04001 terug in AUTO',
+    why: 'In AUTO zoekt de O2-regeling weer het minimum; de brander loopt terug.',
+    doit: 'Zet AIC-04001 terug in AUTO.',
+    watch: ['AIC-04001', 'SIC-04001', 'FIA-06003'],
+    conds: [{ label: 'AIC-04001 in AUTO', ok: (t) => pidAuto(t, 'AIC-04001') }] },
+  // ── D · ketel ──
+  { id: 'boiler', phase: 'D', screen: 'BOILER', title: 'Open het BOILER-scherm en de trendgroepen "Stoomtrommel" en "Ketel"',
+    why: 'De ketel heeft geen eigen brander: alle warmte komt uit de SCC (TI-08001). PICAS-08001B houdt de trommeldruk met een split range: 0–50 % = exportklep PCV-08001, 50–100 % = afblaas PCV-08002. LICAS-08002 regelt het niveau in driepuntsregeling (niveau, stoom FY-08001, voedingswater FIC-07001).',
+    doit: 'Open het BOILER-scherm en de trendgroepen "Stoomtrommel G-08001" en "Ketel B-08001 opstart". Zoek op het scherm: trommeldruk PICAS-08001B, exportdruk PIC-08008, rookgasuitgang TIAS-08011, stoomtemperatuur TIC-08012.',
+    watch: ['PICAS-08001B', 'PIC-08008', 'TIAS-08011', 'LICAS-08002'],
+    conds: [onDisp('BOILER', 'BOILER'), onTrend('DRUM', 'Stoomtrommel G-08001'), onTrend('BOILER', 'Ketel B-08001 opstart')] },
+
+  { id: 'export', phase: 'D', screen: 'BOILER', title: 'Exportstoomdruk: de afnemer vraagt minder stoom',
+    why: 'De rendering plant (afnemer) neemt nu 40 % minder stoom af. Het exportnet loopt vol: PIC-08008 stijgt. PICAS-08001B houdt de trommeldruk en sluit de exportklep verder; is die dicht, dan opent de afblaas (> 50 %). De exportdruk hangt dus af van de vraag van de afnemer, de trommeldruk en de stand van PCV-08001.',
+    doit: 'Open de faceplate van PIC-08008 (exportdruk) en volg in "Ketel" PIC-08008, de uitgang van PICAS-08001B en FY-08001.',
+    watch: ['PIC-08008', 'PICAS-08001B', 'FY-08001'],
+    onStart: (t) => { k7base(t, { pexp: 'PIC-08008' }); t.notes['k7:peak'] = pvOf(t, 'PIC-08008'); t.notes['k7:peakOn'] = true; t.ws.inputs.renderingDemand = 0.6; },
+    conds: [onFp('PIC-08008'), { label: 'Exportdruk PIC-08008 ≥ 0,5 bar gestegen', ok: (t) => ema(t, 'PIC-08008') >= k7(t, 'pexp') + 0.5 }] },
+  { id: 'exportback', phase: 'D', screen: 'BOILER', title: 'De afnemer neemt weer normaal af',
+    why: 'Met de normale vraag zakt het net terug; PICAS-08001B opent de exportklep weer. Bij een te grote vraag zakt het net en knijpt PICAS-08001B de export om de trommeldruk te houden (zie K6).',
+    doit: 'Volg hoe PIC-08008 terugzakt en de uitgang van PICAS-08001B weer opent (0–50 %).',
+    watch: ['PIC-08008', 'PICAS-08001B', 'FY-08001'],
+    onStart: (t) => { t.ws.inputs.renderingDemand = 1; },
+    conds: [{ label: 'Exportdruk ≥ 0,5 bar onder de piek gezakt', ok: (t) => ema(t, 'PIC-08008') <= k7(t, 'peak') - 0.5 }] },
+  { id: 'drumsp', phase: 'D', screen: 'BOILER', title: 'Trommeldruk: PICAS-08001B setpoint naar 37,5 barg',
+    why: 'De exportklep gaat verder open, de trommel ontlaadt stoom: kortstondig meer stoom en swell (het niveau stijgt eerst doordat het water opbruist), daarna zakt het niveau en geeft FIC-07001 meer voedingswater. Een lagere druk betekent ook een lagere verzadigingstemperatuur (TI-08DRUM): het rookgas koelt iets verder af (TIAS-08011 daalt) en de exportdruk PIC-08008 zakt mee.',
+    doit: 'Verlaag het setpoint van PICAS-08001B naar 37,5 barg. Kijk in "Stoomtrommel" naar het niveau (eerst omhoog!) en het voedingswater, in "Ketel" naar de uitgang van PICAS-08001B en TIAS-08011.',
+    watch: ['PICAS-08001B', 'LICAS-08002', 'FIC-07001', 'TI-08DRUM', 'TIAS-08011', 'PIC-08008'],
+    caution: 'Laat LICAS-08002 en FIC-07001 in AUTO/CAS: met de hand tegen swell ingrijpen geeft een niveautrip.',
+    onStart: (t) => { t.notes['k7:peakOn'] = false; },
+    conds: [{ label: 'SP PICAS-08001B ≤ 38 barg', ok: (t) => t.plant.pid('PICAS-08001B').sp <= 38 },
+      { label: 'Trommeldruk ≤ 38,3 barg', ok: (t) => ema(t, 'PICAS-08001B') <= 38.3 }] },
+  { id: 'drumback', phase: 'D', screen: 'BOILER', title: 'Trommeldruk terug naar 39,5 barg',
+    why: 'Bij het opbouwen van de druk knijpt de exportklep: minder stoom naar het net (PIC-08008 zakt even), shrink op het niveau (het niveau zakt eerst).',
+    doit: 'Zet het setpoint van PICAS-08001B terug op 39,5 barg en volg de shrink op LICAS-08002.',
+    watch: ['PICAS-08001B', 'LICAS-08002', 'FY-08001', 'PIC-08008'],
+    conds: [{ label: 'SP PICAS-08001B ≥ 39,5 barg', ok: (t) => t.plant.pid('PICAS-08001B').sp >= 39.5 },
+      { label: 'Trommeldruk ≥ 39 barg', ok: (t) => ema(t, 'PICAS-08001B') >= 39 }] },
+  { id: 'soot', phase: 'D', screen: 'BOILER', title: 'Rookgasuitgangstemperatuur: roetblazen (XV-08005)',
+    why: 'Asafzetting op de pijpen isoleert: minder warmte naar het water, hogere rookgasuitgangstemperatuur TIAS-08011 en minder stoom. Roetblazen met stoom maakt de bundels schoon. Andere invloeden op TIAS-08011: meer rookgas (last, extra lucht), een hogere SCC-temperatuur en een hogere trommeldruk (verzadigingstemperatuur).',
+    doit: 'Open XV-08005 (stoom naar de roetblazers) op het BOILER-scherm, laat hem ± 1 min open en sluit hem daarna. Volg TIAS-08011 en FY-08001 in "Ketel".',
+    watch: ['XV-08005', 'TIAS-08011', 'FY-08001'],
+    onStart: (t) => k7base(t, { tout: 'TIAS-08011' }),
+    conds: [{ label: 'XV-08005 geopend', ok: (t) => t.notes['k7:sootOpen'] === true },
+      { label: 'TIAS-08011 ≥ 8 °C gedaald', ok: (t) => ema(t, 'TIAS-08011') <= k7(t, 'tout') - 8 },
+      { label: 'XV-08005 weer dicht', ok: (t) => dcSp(t, 'XV-08005') === 0 }] },
+  { id: 'steamt', phase: 'D', screen: 'BOILER', title: 'Stoomtemperatuur en voedingswater: TIC-08012 en FIC-07001',
+    why: 'TIC-08012 houdt de exportstoom op temperatuur door voedingswater in te spuiten (TCV-08012). FIC-07001 is de slaafregeling van de niveauregeling: het voedingswaterdebiet volgt de stoom (voorwaartskoppeling) en het niveau.',
+    doit: 'Open de faceplates van TIC-08012 en FIC-07001 (mode, SP, uitgang) en bevestig.',
+    watch: ['TIC-08012', 'FIC-07001', 'LICAS-08002'],
+    confirm: true,
+    conds: [onFp('TIC-08012'), onFp('FIC-07001')] },
+  // ── E · quench ──
+  { id: 'quench', phase: 'E', screen: 'QUENCH', title: 'Quench: bewaak tank T-09002 (LIAS-09001)',
+    why: 'T-09002 levert het sproeiwater voor de EV-cooler. Ze wordt gevuld met de spui van de scrubber (FIC-12005) en, onder 40 %, met industriewater (XV-09001, dicht boven 70 %). Ze loopt leeg via de lansen: hoe heter het gas na de ketel, hoe meer water. Een te hoog niveau (spui > verbruik) of te laag niveau (XV-09001 defect) zijn de klassieke storingen.',
+    doit: 'Open het QUENCH-scherm, de faceplate van LIAS-09001 en de trendgroep "Quench T-09001". Zoek ook XV-09001 (suppletie) en bevestig.',
+    watch: ['LIAS-09001', 'XV-09001', 'TICA-09006', 'PICAS-09014'],
+    confirm: true,
+    conds: [onDisp('QUENCH', 'QUENCH'), onFp('LIAS-09001'), onTrend('QUENCH', 'Quench T-09001')] },
+  // ── F · reactor / emissies ──
+  { id: 'reactor', phase: 'F', screen: 'REACTOR', title: 'Reactor: emissies na het filter en aan de schouw',
+    why: 'In de droge reactor binden kalk (HCl, SO2) en actieve kool (Hg, dioxines) de zure gassen; het filter vangt het reactieproduct op. AI-16030 (HCl na filter) corrigeert de kalkdosering via AIC-16030, AI-46032 (SOx) stuurt de bicarbonaatdosering. De schouwmetingen (AI-14001…14006) staan op het ID-fanscherm.',
+    doit: 'Open het REACTOR-scherm, de trendgroep "Emissies (na filter / schouw)" en de faceplate van AIC-16030.',
+    watch: ['AI-16030', 'FIC-16021', 'AI-46032', 'AI-14006'],
+    conds: [onDisp('REACTOR', 'REACTOR'), onTrend('EMIS', 'Emissies (na filter / schouw)'), onFp('AIC-16030')] },
+  { id: 'lime', phase: 'F', screen: 'REACTOR', title: 'Kalkdosering: AIC-16030 setpoint 30 mg/Nm³',
+    why: 'Een lager HCl-setpoint na het filter = meer kalk (FIC-16021 in CAS). Meer kalk kost reagens en geeft meer reststof; te weinig belast de natte scrubber (meer NaOH, meer spui).',
+    doit: 'Zet het setpoint van AIC-16030 op 30 mg/Nm³ en volg FIC-16021 en AI-16030 in "Emissies".',
+    watch: ['AIC-16030', 'FIC-16021', 'AI-16030'],
+    onStart: (t) => k7base(t, { lime: 'FIC-16021' }),
+    conds: [{ label: 'SP AIC-16030 ≤ 35 mg/Nm³', ok: (t) => t.plant.pid('AIC-16030').sp <= 35 },
+      { label: 'Kalk FIC-16021 ≥ 10 kg/h gestegen (of HCl na filter al ≤ 32 mg/Nm³)', ok: (t) => ema(t, 'FIC-16021') >= k7(t, 'lime') + 10 || ema(t, 'AI-16030') <= 32 }] },
+  { id: 'limeback', phase: 'F', screen: 'REACTOR', title: 'AIC-16030 terug op 50 mg/Nm³',
+    why: 'Het normale setpoint laat de scrubber het restant opvangen; zo blijft het kalkverbruik beperkt.',
+    doit: 'Zet het setpoint van AIC-16030 terug op 50 mg/Nm³.',
+    watch: ['AIC-16030', 'FIC-16021'],
+    conds: [{ label: 'SP AIC-16030 ≥ 50 mg/Nm³', ok: (t) => t.plant.pid('AIC-16030').sp >= 50 }] },
+  // ── G · doekenfilter ──
+  { id: 'bhf', phase: 'G', screen: 'BHF', title: 'Doekenfilter: vervuiling via ΔP (PDIS-11007)',
+    why: 'De koek op de zakken groeit: de drukval PDIS-11007 stijgt. Boven SP1 start de reiniging (pulse-jet per compartiment, uitlaatklep dicht), onder SP2 stopt ze: een zaagtand. Een ΔP die na de reiniging hoog blijft, wijst op verstopte zakken; een plots lage ΔP op een gescheurde zak (stof na filter AIA-46043 stijgt).',
+    doit: 'Open het Bag filter-scherm, de faceplate van PDIS-11007 en het scherm Filter cleaning (L3) met de reinigingssequentie.',
+    watch: ['PDIS-11007', 'AIA-46043', 'PIAS-11009'],
+    conds: [onDisp('BHF', 'Bag filter'), onFp('PDIS-11007'), onDisp('BHFCLEAN', 'Filter cleaning')] },
+  { id: 'clean', phase: 'G', screen: 'BHFCLEAN', title: 'Start een reinigingsronde met de hand (CLEAN)',
+    why: 'Een handmatige ronde reinigt alle compartimenten na elkaar. Volg per compartiment: uitlaatklep dicht, 12 pulsen, klep open; de ΔP zakt per gereinigd compartiment.',
+    doit: 'Klik op het Filter cleaning-scherm op CLEAN en volg PDIS-11007 en de stappen van de sequentie.',
+    watch: ['PDIS-11007', 'PI-11001'],
+    onStart: (t) => k7base(t, { dp: 'PDIS-11007' }),
+    conds: [{ label: 'Handmatige reinigingsronde gestart', ok: (t) => t.notes['k7:cleanSeen'] === true },
+      { label: 'ΔP PDIS-11007 ≥ 1 mbar gezakt of ronde afgewerkt', ok: (t) => ema(t, 'PDIS-11007') <= k7(t, 'dp') - 1 || t.notes['k7:cleanDone'] === true }] },
+  // ── H · scrubber ──
+  { id: 'scrub', phase: 'H', screen: 'SCRUBBER', title: 'Scrubber: open het scherm, AICA-12004, AIC-12002 en de trendgroep "Scrubber"',
+    why: 'AICA-12004 regelt de pH met de NaOH-pomp: HCl en SO2 maken het water zuur. AIC-12002 regelt de geleidbaarheid (zoutgehalte) met de spui FIC-12005 naar T-09002.',
+    doit: 'Open het SCRUBBER-scherm, de faceplates van AICA-12004 en AIC-12002 en de trendgroep "Scrubber: pH en spui".',
+    watch: ['AICA-12004', 'FIA-12002', 'AIC-12002', 'FIC-12005'],
+    conds: [onDisp('SCRUBBER', 'SCRUBBER'), onFp('AICA-12004'), onFp('AIC-12002'), onTrend('SCRUB', 'Scrubber: pH en spui')] },
+  { id: 'ph', phase: 'H', screen: 'SCRUBBER', title: 'pH-setpoint naar 7,5',
+    why: 'Een hogere pH vraagt meer NaOH (FIA-12002). Boven ± 8 neemt het water ook CO2 op: dat kost veel NaOH zonder nut.',
+    doit: 'Zet het setpoint van AICA-12004 op 7,5 en volg FIA-12002.',
+    watch: ['AICA-12004', 'FIA-12002'],
+    onStart: (t) => k7base(t, { naoh: 'FIA-12002' }),
+    conds: [{ label: 'SP AICA-12004 ≥ 7,4', ok: (t) => t.plant.pid('AICA-12004').sp >= 7.4 },
+      { label: 'NaOH FIA-12002 ≥ 10 l/h gestegen', ok: (t) => ema(t, 'FIA-12002') >= k7(t, 'naoh') + 10 }] },
+  { id: 'phback', phase: 'H', screen: 'SCRUBBER', title: 'pH-setpoint terug naar 7,0',
+    why: 'pH 7 is het compromis tussen afvang van HCl/SO2 en NaOH-verbruik.',
+    doit: 'Zet het setpoint van AICA-12004 terug op 7,0.',
+    watch: ['AICA-12004', 'FIA-12002'],
+    conds: [{ label: 'SP AICA-12004 ≤ 7,05', ok: (t) => t.plant.pid('AICA-12004').sp <= 7.05 }] },
+  { id: 'spui', phase: 'H', screen: 'SCRUBBER', title: 'Spui: geleidbaarheidssetpoint AIC-12002 naar 50 mS/cm',
+    why: 'Een lager zoutsetpoint = meer spui: FIC-12005 gaat open en T-09002 (quench) loopt sneller vol. De spui verbindt de scrubber met de quench: meer spui dan de lansen verbruiken, doet LIAS-09001 stijgen.',
+    doit: 'Zet het setpoint van AIC-12002 op 50 mS/cm. Volg FIC-12005 en LIAS-09001 in "Scrubber: pH en spui".',
+    watch: ['AIC-12002', 'FIC-12005', 'LIAS-09001'],
+    onStart: (t) => k7base(t, { bd: 'FIC-12005' }),
+    conds: [{ label: 'SP AIC-12002 ≤ 55 mS/cm', ok: (t) => t.plant.pid('AIC-12002').sp <= 55 },
+      { label: 'Spui FIC-12005 ≥ 0,5 m³/h gestegen of op maximum', ok: (t) => ema(t, 'FIC-12005') >= Math.min(k7(t, 'bd') + 0.5, 4.8) }] },
+  { id: 'spuiback', phase: 'H', screen: 'SCRUBBER', title: 'AIC-12002 terug op 80 mS/cm',
+    why: 'Het normale setpoint houdt het zoutgehalte onder de grens van de pakking en de pompen, met zo weinig mogelijk spui.',
+    doit: 'Zet het setpoint van AIC-12002 terug op 80 mS/cm.',
+    watch: ['AIC-12002', 'FIC-12005'],
+    conds: [{ label: 'SP AIC-12002 ≥ 80 mS/cm', ok: (t) => t.plant.pid('AIC-12002').sp >= 80 }] },
+  // ── I · ID-fan ──
+  { id: 'idf', phase: 'I', screen: 'IDF', title: 'ID-fan: de onderdrukmetingen van kiln tot fan',
+    why: 'De ID-fan zuigt het gas door de hele lijn. Van de kiln (−1 mbar) tot de zuigzijde van de fan (± −45 mbar) kost elk apparaat drukval. Wie de drukken op een rij kent, vindt een verstopping of vervuiling meteen: het verschil over dat apparaat stijgt.',
+    doit: 'Open het ID fan / Stack-scherm, de faceplate van PIC-02006 (kilndruk, SP voor de fan in cascade) en de trendgroep "Trek: onderdruk kiln → ID-fan".',
+    watch: ['PIC-02006', 'SIC-14001', 'PIAS-11009', 'PIA-14001'],
+    conds: [onDisp('IDF', 'ID fan / Stack'), onFp('PIC-02006'), onTrend('DRAFT', 'Trek: onderdruk kiln → ID-fan')] },
+  { id: 'draft', phase: 'I', screen: 'IDF', title: 'Kilndruk-setpoint PIC-02006 naar −2 mbar',
+    why: 'Meer onderdruk in de kiln = meer toerental van de ID-fan: alle drukken stroomafwaarts worden negatiever en er wordt meer valse lucht aangezogen (O2 stijgt, de rookgasstroom neemt toe).',
+    doit: 'Zet het setpoint van PIC-02006 op −2 mbar. Volg SIC-14001 en de drukken in "Trek".',
+    watch: ['PIC-02006', 'SIC-14001', 'PIAS-11009', 'PIA-14001'],
+    onStart: (t) => k7base(t, { fan: 'SIC-14001', pbf: 'PIAS-11009' }),
+    conds: [{ label: 'SP PIC-02006 ≤ −1,9 mbar', ok: (t) => t.plant.pid('PIC-02006').sp <= -1.9 },
+      { label: 'ID-fan SIC-14001 ≥ 1 % sneller', ok: (t) => ema(t, 'SIC-14001') >= k7(t, 'fan') + 1 },
+      { label: 'Filteruitgang PIAS-11009 ≥ 0,8 mbar negatiever', ok: (t) => ema(t, 'PIAS-11009') <= k7(t, 'pbf') - 0.8 }] },
+  { id: 'draftback', phase: 'I', screen: 'IDF', title: 'Kilndruk-setpoint terug naar −1 mbar',
+    why: '−1 mbar houdt de kiln dicht (geen rookgas naar buiten) met zo weinig mogelijk valse lucht.',
+    doit: 'Zet het setpoint van PIC-02006 terug op −1 mbar. Einde van de rondleiding.',
+    watch: ['PIC-02006', 'SIC-14001'],
+    conds: [{ label: 'SP PIC-02006 ≥ −1,05 mbar', ok: (t) => t.plant.pid('PIC-02006').sp >= -1.05 }] },
+];
+const K7: ScenarioDef = {
+  id: 'K7-TOUR',
+  title: 'K7 · Rondleiding warme installatie (hot plant)',
+  level: 'basis',
+  initial: 'hot',
+  setup: (t) => {
+    // gebeurtenissen die maar even duren, onthouden voor de voorwaarden
+    t.plant.onPost((dt: number) => {
+      const a = Math.min(1, dt / 120);
+      t.notes['k7:slow'] = t.notes['k7:slow'] === undefined ? pvOf(t, 'FICAS-02001') : Number(t.notes['k7:slow']) + Math.min(1, dt / 600) * (pvOf(t, 'FICAS-02001') - Number(t.notes['k7:slow']));
+      for (const tag of K7_EMA) { const key = `k7:ema:${tag}`; t.notes[key] = t.notes[key] === undefined ? pvOf(t, tag) : Number(t.notes[key]) + a * (pvOf(t, tag) - Number(t.notes[key])); }
+      if (t.notes['k7:peakOn'] === true) t.notes['k7:peak'] = Math.max(k7(t, 'peak'), pvOf(t, 'PIC-08008'));
+      if (t.boiler.xvSoot.sp === 1) t.notes['k7:sootOpen'] = true;
+      const man = t.fgtu.cleaning.manualRound;
+      if (man) { t.notes['k7:cleanSeen'] = true; t.notes['k7:cleanBusy'] = true; }
+      else if (t.notes['k7:cleanBusy'] === true) t.notes['k7:cleanDone'] = true;
+    });
+  },
+  briefing:
+    'De installatie draait warm: voeding in automaat, ketel op druk, rookgasreiniging in dienst. Je loopt per scherm de installatie door: ' +
+    'waar staan de regelingen, wat zie je in de trends en wat gebeurt er als je iets verandert. Volg de gids; elke stap wordt afgevinkt zodra de voorwaarden vervuld zijn. Simulatie op 5×.',
+  instructorNote:
+    'Leerscenario zonder storingen. Bij de voedingsstap verandert het scenario de samenstelling van SW1 (20 MJ/kg, 12 % vocht, 8 % as) en zet ze bij de kilnstap terug. ' +
+    'Bij de exportstap neemt de afnemer 40 % minder stoom af (één stap lang). De andere stappen zijn operatorhandelingen met een zichtbare procesreactie. ' +
+    'Bespreek per scherm: welke regelaar, welke mode (CAS/AUTO/MAN) en welke trendgroep.',
+  timeline: [],
+  actions: K7_STEPS.map((s) => ({
+    id: s.id, text: s.title, hint: s.doit, from: 0, until: 4 * 3600, points: s.points ?? 5, why: s.why, onStart: s.onStart,
+    check: (t: World, e?: ScenarioEngine) => s.conds.every((c) => c.ok(t)) && (!s.confirm || !!e?.confirmed.has(s.id)),
+  })),
+  penalties: [
+    { id: 'trip', text: 'Brandertrip', points: 20, check: (t) => t.seq.tripped || t.scc.seq.tripped },
+    { id: 'sis', text: 'Ketelbeveiliging (SIS) aangesproken', points: 20, check: (t) => t.boiler.trip() !== null },
+    { id: 'co', text: 'CO aan de SCC-uitlaat > 50 mg/Nm³ (te weinig lucht)', points: 10, check: (t) => pvOf(t, 'AI-04035') > 50 },
+    { id: 'pkiln', text: 'Kilndruk positief (PICS-02001 > 0 mbar)', points: 10, check: (t) => pvOf(t, 'PICS-02001') > 0 },
+  ],
+  maxTime: 4 * 3600,
+  speedHint: 5,
+};
+const K7_GUIDE: ScenarioDef = {
+  ...K7,
+  guide: {
+    title: 'RONDLEIDING HOT PLANT',
+    intro: 'Per scherm: waar zit de regeling, welke trendgroep toont het effect, en wat gebeurt er als je iets verandert. Zet na elke proef de regelaar terug.',
+    phases: [
+      { id: 'A', title: 'A · Voeding', why: 'De voeding bepaalt de warmte die binnenkomt. Een andere samenstelling verandert de luchtvraag, de temperaturen en de stoom.' },
+      { id: 'B', title: 'B · Kiln', why: 'Verbrandingslucht is de belangrijkste knop van de kiln: ze bepaalt O2, CO en de temperatuur aan de voorkant.' },
+      { id: 'C', title: 'C · SCC', why: 'De naverbrander houdt het gas heet genoeg; lucht die er niet nodig is, kost olie.' },
+      { id: 'D', title: 'D · Ketel', why: 'Trommeldruk, exportdruk, niveau en rookgasuitgangstemperatuur hangen samen. Hier leer je wat elk ervan beïnvloedt.' },
+      { id: 'E', title: 'E · Quench', why: 'De EV-cooler koelt het gas met water uit T-09002; die tank verbindt de quench met de scrubber.' },
+      { id: 'F', title: 'F · Reactor en emissies', why: 'Waar meet je wat er uit de schouw gaat, en hoe stuurt dat de reagentia?' },
+      { id: 'G', title: 'G · Doekenfilter', why: 'Vervuiling zie je aan de drukval; de reiniging houdt ze binnen de grenzen.' },
+      { id: 'H', title: 'H · Scrubber', why: 'pH en zoutgehalte: twee regelingen met elk hun eigen gevolg (NaOH-verbruik, spui naar de quench).' },
+      { id: 'I', title: 'I · ID-fan', why: 'De trek van kiln tot fan: wie de drukken kent, vindt een verstopping.' },
+    ],
+    sheet: [
+      { label: 'Kiln', value: 'TICS-04002 1000 °C, PIC-02006 −1 mbar, O2 kiln ± 12 %' },
+      { label: 'SCC', value: 'TICAS-04001 1100 °C (≥ 850 °C)' },
+      { label: 'Ketel', value: 'PICAS-08001B 39,5 barg, niveau 0 mm, TIAS-08011 ± 350 °C' },
+      { label: 'Quench', value: 'TICA-09006 195 °C, T-09002 40–70 %' },
+      { label: 'Filter', value: 'PDIS-11007 reinigen > SP1, stop < SP2' },
+      { label: 'Scrubber', value: 'pH 7,0, geleidbaarheid 80 mS/cm' },
+    ],
+    keyTags: ['TICS-04002', 'AI-04011', 'TICAS-04001', 'PICAS-08001B', 'PIC-08008', 'TIAS-08011', 'LIAS-09001', 'PDIS-11007', 'AICA-12004', 'PIC-02006'],
+    steps: K7_STEPS.map((s) => ({ id: s.id, phase: s.phase, title: s.title, doit: s.doit, why: s.why, watch: s.watch, screen: s.screen, caution: s.caution, confirm: s.confirm, conds: s.conds,
+      check: (t: World, e: ScenarioEngine) => s.conds.every((c) => c.ok(t)) && (!s.confirm || e.confirmed.has(s.id)) })),
+  },
+};
+
+export const SCENARIOS: ScenarioDef[] = [K1_GUIDE, K2_GUIDE, K3_GUIDE, K4, K6, K7_GUIDE];
