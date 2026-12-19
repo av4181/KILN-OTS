@@ -39,3 +39,20 @@ describe('architectuur', () => {
     expect(bad).toEqual([]);
   });
 });
+
+/**
+ * Typeveiligheid (Effective TypeScript, "track your type coverage"): geen `any`, geen @ts-ignore,
+ * en dubbele assertions (`as unknown as`) alleen op de toegelaten plekken (verborgen in een goed getypeerde helper).
+ */
+describe('typeveiligheid', () => {
+  const ALLOWED_DOUBLE_CAST = ['view/dom.ts']; // h(): DOM-eigenschappen toewijzen
+  const all = files(SRC).map((p) => ({ rel: relative(SRC, p).replace(/\\/g, '/'), src: readFileSync(p, 'utf8') }));
+  it('geen any of @ts-ignore', () => {
+    const bad = all.filter((f) => /(:\s*any\b|\bas any\b|<any>|any\[\]|@ts-(ignore|nocheck))/.test(f.src)).map((f) => f.rel);
+    expect(bad).toEqual([]);
+  });
+  it('"as unknown as" alleen in toegelaten helpers', () => {
+    const bad = all.filter((f) => f.src.includes('as unknown as') && !ALLOWED_DOUBLE_CAST.includes(f.rel)).map((f) => f.rel);
+    expect(bad).toEqual([]);
+  });
+});

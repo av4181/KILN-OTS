@@ -128,7 +128,7 @@ export function buildLimeUnit(plant: Plant, fgt: FgtTrain, env: { idfRunning(): 
   const hcl = kit.ai('AI-16030', 'HCl after bag filter (OTS; FD: CEMS stack)', U.LSD, 'mg/Nm3', 0, 500, [W('WARNING', 'HI_ALM', 300)], () => emission(fgt.at.baghouse, 'HCl', fgt.cfg.inlet.o2Ref), 1, 20);
   const aic = kit.pid('AIC-16030', 'HCl emission controller → lime correction (50 % = no correction)', U.LSD, 'mg/Nm3', 0, 200, () => ok(hcl), [], { kp: 0.4, ti: 300, direct: true }, { sp: par.hclSp, out: 50, mode: 'AUTO' });
   const fi = kit.ai('FI-16021', 'Lime to reactor (OTS, sum lines A+B)', U.LSD, 'kg/h', 0, 300, [], () => 3600 * L.out.delivered, 0, 3);
-  const fic = kit.pid('FIC-16021', 'Lime dosing mass flow → dosing screw speed', U.LSD, 'kg/h', 0, 300, () => ok(fi), [], { kp: 0.2, ti: 20, direct: false, ff: () => (100 * fic.sp) / 300 } as unknown as { kp: number; ti: number; direct: boolean }, { sp: 60, out: 20, mode: 'CAS' });
+  const fic = kit.pid('FIC-16021', 'Lime dosing mass flow → dosing screw speed', U.LSD, 'kg/h', 0, 300, () => ok(fi), [], { kp: 0.2, ti: 20, direct: false, ff: () => (100 * fic.sp) / 300 }, { sp: 60, out: 20, mode: 'CAS' });
   fic.casSpProvider = () => Math.max(0, fyAvg.v + ((aic.out - 50) / 50) * par.range);
   aic.track = () => (fic.actual === 'CAS' ? null : 50);
 

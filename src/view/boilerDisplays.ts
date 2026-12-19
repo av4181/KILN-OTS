@@ -24,7 +24,7 @@ function stageOf() {
   const box = (x: number, y: number, w: number, label: string, get: () => string, alarm?: () => boolean): void => {
     const v = valueBox(x, y, w, label, get, alarm ? { alarm } : {});
     stage.append(v.el);
-    gems.push(v as unknown as Gem);
+    gems.push(v);
   };
   return { outer, stage, svg, gems, add, box };
 }

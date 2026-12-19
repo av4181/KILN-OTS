@@ -38,7 +38,7 @@ export class EquipmentModule implements SimModule {
   private failDef: AlarmDef;
 
   constructor(
-    private ctx: SimContext,
+    protected readonly ctx: SimContext,
     readonly tag: string,
     public description: string,
     public unit: string,

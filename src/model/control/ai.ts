@@ -18,6 +18,8 @@ export class AnalogInput implements SimModule {
   private frozen = 0;
   private drift = 0;
   private badDef: AlarmDef;
+  /** aantal decimalen voor weergave */
+  readonly decimals: number;
 
   constructor(
     private ctx: SimContext,
@@ -31,6 +33,7 @@ export class AnalogInput implements SimModule {
     specs: LimitSpec[],
     private opts: { tau?: number; noise?: number; deadband?: number; decimals?: number } = {},
   ) {
+    this.decimals = opts.decimals ?? 1;
     this.limits = new LimitAlarms(ctx, this, specs, eu, opts.deadband ?? 0, opts.decimals ?? 1);
     this.filt = read();
     this.pv = this.filt;

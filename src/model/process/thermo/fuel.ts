@@ -192,12 +192,12 @@ export function resolveFuel(spec: FuelSpec): ResolvedFuel {
     if (!u) throw new Error(`${spec.id}: ultimate-analyse ontbreekt`);
     const keys = [...ELEMENTS, 'H2O', 'ash'] as const;
     for (const k of keys) {
-      const val = (u as unknown as Record<string, number>)[k];
+      const val = u[k];
       if (!(val >= 0)) throw new Error(`${spec.id}: ${k} moet ≥ 0 zijn`);
     }
-    const sum = keys.reduce((s, k) => s + (u as unknown as Record<string, number>)[k], 0);
+    const sum = keys.reduce((s, k) => s + u[k], 0);
     if (Math.abs(sum - 100) > 0.5) warnings.push(`som = ${sum.toFixed(2)} % → genormaliseerd naar 100 %`);
-    for (const k of keys) w[k] = (u as unknown as Record<string, number>)[k] / sum;
+    for (const k of keys) w[k] = u[k] / sum;
   } else {
     const comps = spec.components ?? [];
     if (!comps.length) throw new Error(`${spec.id}: geen componenten`);

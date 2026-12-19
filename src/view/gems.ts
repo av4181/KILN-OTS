@@ -93,7 +93,7 @@ export function aiGem(app: App, tag: string, x: number, y: number): Gem {
   const val = h('span', { class: 'gval' });
   const body = h('div', { class: 'gshape', style: `width:${W}px;height:${H}px` }, svg, h('div', { class: 'gtext' }, val, h('span', { class: 'geu' }, ' ' + ai.eu)), mark);
   el.append(tagLabel(tag), body);
-  const decimals = (ai as unknown as { decimals?: number }).decimals ?? 1;
+  const decimals = ai.decimals;
   return {
     el,
     refresh: () => {

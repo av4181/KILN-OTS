@@ -120,6 +120,8 @@ export class RotaryKilnPlant {
   readonly fKbu: Fan;
   readonly fSbu: Fan;
   readonly fSeal: Fan;
+  /** afdichtingsluchtheader na F-02002 */
+  readonly nSeal: GasNode;
   readonly tv2304: Damper;
   readonly hv2313: Damper;
   readonly hv2820: Damper;
@@ -229,7 +231,7 @@ export class RotaryKilnPlant {
     this.oKbuReg.pos = 1;
     this.oKiln = add(new Opening('KILN.OUT', av.kilnOutlet), this.nKiln, this.nDc);
     this.oSealOut = add(new Opening('SEAL.OUT', av.sealOut), this.atm, this.nDc);
-    const sealHdr = node('SEAL.HDR', 0.5);
+    const sealHdr = (this.nSeal = node('SEAL.HDR', 0.5));
     this.fSeal = add(new Fan('145M008.1', d.fans.seal), this.atm, sealHdr);
     this.oSealAir = add(new Opening('SEAL.AIR', av.sealAir), sealHdr, this.nDc);
     this.fSca = add(new Fan('145M013.1', d.fans.sca), this.atm, this.nSca);

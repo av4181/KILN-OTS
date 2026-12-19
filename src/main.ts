@@ -5,6 +5,10 @@ import { App } from './view/app';
 
 const root = document.querySelector<HTMLDivElement>('#app')!;
 const app = new App(root);
-(window as unknown as { __app: App }).__app = app;
+window.__app = app;
+
+declare global {
+  interface Window { __app: App }
+}
 
 window.addEventListener('pointerdown', () => app.unlockAudio(), { once: true });

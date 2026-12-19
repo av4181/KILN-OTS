@@ -5,7 +5,7 @@
  */
 import type { Plant } from '../model/control/plant';
 import { AnalogInput } from '../model/control/ai';
-import { Pid } from '../model/control/pid';
+import { Pid, type PidCfg } from '../model/control/pid';
 import { DiscreteDevice, type DiscreteCfg } from '../model/control/discrete';
 import { EquipmentModule, type EmStep } from '../model/control/em';
 import type { LimitSpec } from '../model/control/limits';
@@ -50,7 +50,7 @@ export interface DcsKit {
   ai(tag: string, desc: string, unit: string, eu: string, lo: number, hi: number, specs: LimitSpec[], read: () => number, dec?: number, tau?: number): AnalogInput;
   dc(tag: string, desc: string, unit: string, kind: 'VALVE' | 'MOTOR', c: DiscreteCfg, init: 0 | 1, lockText?: string): DiscreteDevice;
   cond(d: DiscreteDevice, id: string, text: string, blocking: () => boolean): void;
-  pid(tag: string, desc: string, unit: string, eu: string, lo: number, hi: number, pv: () => { pv: number; status: 'GOOD' | 'BAD' }, specs: LimitSpec[], tune: { kp: number; ti: number; direct: boolean }, init: { sp: number; out: number; mode: 'MAN' | 'AUTO' | 'CAS' }): Pid;
+  pid(tag: string, desc: string, unit: string, eu: string, lo: number, hi: number, pv: () => { pv: number; status: 'GOOD' | 'BAD' }, specs: LimitSpec[], tune: PidCfg, init: { sp: number; out: number; mode: 'MAN' | 'AUTO' | 'CAS' }): Pid;
   em(tag: string, desc: string, unit: string, cmds: Record<string, EmStep[]>, maxTime: number): EquipmentModule;
 }
 

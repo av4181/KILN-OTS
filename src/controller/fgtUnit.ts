@@ -43,9 +43,9 @@ import { buildLimeUnit, type LimeUnit } from './limeUnit';
 import { AshEvacuation, FilterCleaning, HgfSequence } from './filterCleaning';
 import { buildScrubberUnit, type ScrubberUnit } from './scrubberUnit';
 
-export const FGT_SIS = { quenchTHH: 95, evTHH: 260, evTAH: 230, quenchEmergency: 85 };
+export const FGT_SIS = { quenchTHH: 95, evTHH: 260, evTAH: 230, quenchEmergency: 85 } as const;
 /** setpunten EV-cooler-watersysteem */
-export const QW_SP = { header: 7, levelOpen: 40, levelClose: 70, levelSLL: 10, levelSHH: 95, headerSLL: 3 };
+export const QW_SP = { header: 7, levelOpen: 40, levelClose: 70, levelSLL: 10, levelSHH: 95, headerSLL: 3 } as const;
 
 export type CompMode = 'IN' | 'OUT' | 'ISO';
 /** Struga-tags per compartiment 1…6 (PD-0011a/b) */

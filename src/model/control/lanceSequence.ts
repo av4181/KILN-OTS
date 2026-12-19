@@ -75,7 +75,6 @@ export class LanceSequence extends EquipmentModule {
     this.maxTime = 1e9;
   }
 
-  private get c(): SimContext { return (this as unknown as { ctx: SimContext }).ctx; }
   get stepName(): string { return LANCE_STEP_NAMES[this.step] ?? String(this.step); }
   get startOk(): boolean { return this.io.startConds().every((x) => x.ok); }
 
@@ -107,18 +106,18 @@ export class LanceSequence extends EquipmentModule {
 
   private reject(t: string): WriteResult {
     this.lastReject = t;
-    logEvent(this.c, this, 'EVENT', 'COMMAND', 'REJECTED', t);
+    logEvent(this.ctx, this, 'EVENT', 'COMMAND', 'REJECTED', t);
     return { ok: false, reason: t };
   }
   private goto(n: number): void {
-    logEvent(this.c, this, 'EVENT', 'STEP', `${n} ${LANCE_STEP_NAMES[n] ?? ''}`);
+    logEvent(this.ctx, this, 'EVENT', 'STEP', `${n} ${LANCE_STEP_NAMES[n] ?? ''}`);
     this.step = n;
     this.stepTime = 0;
   }
   private trip(text: string): void {
     if (this.step >= 3 && this.step <= 6) this.purged = false;
     this.firstOut = text;
-    logEvent(this.c, this, 'EVENT', 'TRIP', 'FORCED STOP', text);
+    logEvent(this.ctx, this, 'EVENT', 'TRIP', 'FORCED STOP', text);
     this.io.out.block = false;
     this.io.out.service = false;
     this.io.out.atom = false;
@@ -129,7 +128,7 @@ export class LanceSequence extends EquipmentModule {
   }
 
   override run(cmd: string): WriteResult {
-    logChange(this.c, this, 'COMMAND', this.target, cmd);
+    logChange(this.ctx, this, 'COMMAND', this.target, cmd);
     switch (cmd) {
       case 'START': {
         if (this.step > 1) return this.reject(`Start enkel vanuit stap 0/1 (nu ${this.step} ${this.stepName})`);
@@ -197,13 +196,13 @@ export class LanceSequence extends EquipmentModule {
       case 3:
         o.atom = io.hasAtom; o.block = true;
         this.purged = false;
-        if (io.blockOpen() && io.supplyOk()) { this.goto(4); this.state = 'Complete'; logEvent(this.c, this, 'EVENT', 'COMMAND', 'COMPLETE', 'IN SERVICE'); }
+        if (io.blockOpen() && io.supplyOk()) { this.goto(4); this.state = 'Complete'; logEvent(this.ctx, this, 'EVENT', 'COMMAND', 'COMPLETE', 'IN SERVICE'); }
         else if (this.stepTime > c.blockTimeout) this.trip(`Blokkleppen open / aanvoerdruk niet bevestigd binnen ${c.blockTimeout} s`);
         break;
       case 4: {
         o.atom = io.hasAtom; o.block = true; o.service = true;
         const s = io.stopConds.find((x) => x.active());
-        if (s) { logEvent(this.c, this, 'EVENT', 'STOP', 'AUTO', s.text); this.target = 'STOP'; this.pv = 'STOP'; this.state = 'Running'; this.goto(5); }
+        if (s) { logEvent(this.ctx, this, 'EVENT', 'STOP', 'AUTO', s.text); this.target = 'STOP'; this.pv = 'STOP'; this.state = 'Running'; this.goto(5); }
         break;
       }
       case 5:
@@ -217,7 +216,7 @@ export class LanceSequence extends EquipmentModule {
         break;
       case 7: // doorblazen met vernevelingslucht
         o.block = false; o.service = false; o.atom = true;
-        if (this.stepTime >= c.purgeTime) { this.purged = true; logEvent(this.c, this, 'EVENT', 'LANCE', 'PURGED'); this.goto(8); }
+        if (this.stepTime >= c.purgeTime) { this.purged = true; logEvent(this.ctx, this, 'EVENT', 'LANCE', 'PURGED'); this.goto(8); }
         break;
       case 8:
         o.atom = false;
@@ -226,7 +225,7 @@ export class LanceSequence extends EquipmentModule {
         break;
     }
     if (this.state === 'Failed' && this.step <= 1 && this.stepTime > 1e9) this.state = 'Idle';
-    this.c.alarms.set(this.tripDef, this.state === 'Failed', `Forced stop: ${this.firstOut ?? ''}`, null);
-    this.c.alarms.set(this.purgeDef, !this.purged && this.step <= 1, 'Lance not purged – run PURGE', null);
+    this.ctx.alarms.set(this.tripDef, this.state === 'Failed', `Forced stop: ${this.firstOut ?? ''}`, null);
+    this.ctx.alarms.set(this.purgeDef, !this.purged && this.step <= 1, 'Lance not purged – run PURGE', null);
   }
 }

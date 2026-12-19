@@ -198,7 +198,7 @@ export interface KilnWorld {
 export const FEED_RAMP = { idle: 900, min: 0.25, ramp: 1200 };
 // override onder het natuurlijke front in bedrijf (~750 °C met volle primaire lucht), zodat TIC-02001 alleen na een voedingsstop ingrijpt;
 // vrijgave (720) ≤ override-SP (730), anders blijft de voeding na een stop geblokkeerd
-export const KILN_FRONT = { high: 1000, override: 730, block: 680, release: 720 };
+export const KILN_FRONT = { high: 1000, override: 730, block: 680, release: 720 } as const;
 
 export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   const plant = new Plant('Struga Rotary Kiln', 7, 'RK_AREA', 'CTLR-RK1');
@@ -305,7 +305,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   const fanTemp = (f: { load: number; running: boolean }, base: number): number => base + (f.running ? 25 + 0.45 * f.load : 0);
   ai('VIA-02002', 'F-02001 fan vibration (VT-02002)', U.PAF, 'mm/s', 0, 20, [W('WARNING', 'HI_ALM', 7.1)], () => (k.fKca.running ? 1.8 + 0.8 * k.fKca.speed : 0.1), 1, 2);
   ai('TIAS-02003', 'M-02001 motor winding temperature', U.PAF, 'degC', 0, 200, [W('WARNING', 'HI_ALM', 130), W('CRITICAL', 'HI_HI_ALM', 145)], () => fanTemp(k.fKca, 30), 0, 120);
-  ai('PIA-02002', 'Sealing air pressure F-02002', U.SEAL, 'mbarg', 0, 50, [W('WARNING', 'LO_ALM', 5)], () => (k.fSeal.to as unknown as { mbarg: number }).mbarg, 1)
+  ai('PIA-02002', 'Sealing air pressure F-02002', U.SEAL, 'mbarg', 0, 50, [W('WARNING', 'LO_ALM', 5)], () => k.nSeal.mbarg, 1)
     .limits.gate = () => k.drive.rpm > 0.05;
   ai('VIA-02001', 'F-02002 blower vibration (VT-02001)', U.SEAL, 'mm/s', 0, 20, [W('WARNING', 'HI_ALM', 7.1)], () => (k.fSeal.running ? 1.5 : 0.1), 1, 2);
   ai('TIAS-02002', 'M-02002 motor winding temperature', U.SEAL, 'degC', 0, 200, [W('WARNING', 'HI_ALM', 130), W('CRITICAL', 'HI_HI_ALM', 145)], () => fanTemp(k.fSeal, 30), 0, 120);
