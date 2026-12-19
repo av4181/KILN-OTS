@@ -4,7 +4,7 @@ import { shellLoss, Wall, DENSE_REFRACTORY, INSULATING, STEEL } from '../src/mod
 import { DESIGN } from '../src/model/process/plant/design';
 import { FuelLibrary } from '../src/model/process/thermo/fuel';
 
-describe('kiln-ontwerp (OPLEIDING Rotary kiln incineration systems, Braindump Europem)', () => {
+describe('kiln-ontwerp (OPLEIDING Rotary kiln incineration systems, Braindump)', () => {
   it('Brunner-voorbeeld: 8 ft × 25 ft, 45°, 2,39°, 1,25 rpm → 12,5 min', () => {
     expect(brunnerResidence(45, 1, 25, 2.39, 1.25, 8)).toBeCloseTo(12.5, 0);
   });

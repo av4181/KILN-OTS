@@ -1,13 +1,13 @@
 /**
  * DCS-configuratie van de naverbrandingskamer I-04001 (SCC), de secundaire luchtventilator F-04001, de noodschoorsteen
- * en de natte ontslakker C-04001 volgens de Struga P&ID B14.10980-ENG-PRO-PD-0004 (SCC + deashing).
+ * en de natte ontslakker C-04001 volgens de P&ID (SCC + deashing).
  *
  * Op de HMI (DCS/SPLC-bubbels):
- *   SCC boven       TI-04001A/B/C → TICAS-04001 (2oo3, SIS: SHH AH AL SLL) → SCC-brander (PID 0006); TI-04001;
+ *   SCC boven       TI-04001A/B/C → TICAS-04001 (2oo3, SIS: SHH AH AL SLL) → SCC-brander; TI-04001;
  *                   PI-04001A/B/C → PICA-04001 (2oo3, AH AL)
- *   kiln-uitlaat    TIA-04002A/B/C (AH AL) → TICS-04002 (2oo3, SHH SLL) → SIC-02002 (PID 0002) en RK-brander (PID 0005)
+ *   kiln-uitlaat    TIA-04002A/B/C (AH AL) → TICS-04002 (2oo3, SHH SLL) → SIC-02002 en RK-brander
  *   noodschoorsteen XV-04001 (SPLC, ZSO/ZSC-04001) via UC-04001; HS-04001 testknop (noot 1); opent op noodstop en op
- *                   AIAS-08004 SLL (O2 ketel-uitlaat). PIAS-8007 (PID 0008) en TIAS-09008 (PID 0009) liggen buiten het model.
+ *                   AIAS-08004 SLL (O2 ketel-uitlaat). PIAS-8007 en TIAS-09008 liggen buiten het model.
  *   F-04001         M-04001 (VSD, XL-04001), PICA-04002 (AL), TCV-04001 (FO) met TZI-04001
  *   C-04001         M-04002 (XL-04002, UC-04005), SIAS-04001 (AL SLL), LIAS-04001 (SHH AH AL SLL), LSH-04002 (SHH AH),
  *                   LSL-04001, XV-04002 suppletiewater (ZSO/ZSC)
@@ -16,10 +16,10 @@
  * noodschoorsteen (SPLC), XV-04002 = suppletiewater (PLC). Te bevestigen.
  * OTS-tags: SIC-04001 (toerental F-04001), TIC-04001 (koellucht via TCV-04001), SIC-04002 (snelheid ontslakker).
  *
- * Regeling (interpretatie, met de Blue Paper FD part 3 als referentie voor SCA en WAC):
+ * Regeling (interpretatie, met FD part 3 van de referentie-installatie als referentie voor SCA en WAC):
  *   SIC-04001  toerental F-04001 in CAS vanuit SY-04001 = max(AIC-04001, TIC-04001, 30 %) – maximumselector van FD part 3
- *              §3.2.1 (TIC-2325 / QIC-2321); bij O2 laag-laag (AIAS-08004 SLL) 100 % ("fast reaction", spec SANOCW §2.3)
- *   AIC-04001  O2-regeling (OTS-tag) op AIAS-08004 (O2 ketel-uitlaat, Struga heeft geen O2-meting na de SCC), SP 6 %, reverse
+ *              §3.2.1 (TIC-2325 / QIC-2321); bij O2 laag-laag (AIAS-08004 SLL) 100 % ("fast reaction", FGT-specificatie §2.3)
+ *   AIC-04001  O2-regeling (OTS-tag) op AIAS-08004 (O2 ketel-uitlaat, heeft geen O2-meting na de SCC), SP 6 %, reverse
  *   TIC-04001  TICAS-04001 boven SP + 50 °C → TCV-04001 verder open (koelen met lucht), minimum 20 %
  *   LY-04001   suppletiewater: open onder 50 %, dicht boven 70 % (LIAS-04001) – FD part 3 §4.5.1
  *   rotatiebewaking: SIAS-04001 SLL terwijl de motor draait (15 s) → ontslakker stop (FD part 3 §4.3)
@@ -108,7 +108,7 @@ export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () =>
   const release = { latched: false, cause: null as string | null, test: false };
   let o2T = 0;
   // ── C-04001 natte ontslakker ──
-  const mWac = kit.dc('M-04002', 'C-04001 submerged ash conveyor drive (XL-04002; P&ID: M-04001)', U.WAC, 'MOTOR', MOTOR_CFG, 0);
+  const mWac = kit.dc('M-04002', 'C-04001 submerged ash conveyor drive (XL-04002)', U.WAC, 'MOTOR', MOTOR_CFG, 0);
   mWac.meter = { amps: () => (k.wac.running ? 4 + 0.08 * k.wac.load : 0), rpm: () => (k.wac.running ? 1450 * k.wac.speedRef : 0) };
   const sicWac = kit.pid('SIC-04002', 'C-04001 conveyor speed (OTS tag)', U.WAC, '%', 0, 100, () => ({ pv: k.wac.running ? 100 * k.wac.speedRef : 0, status: 'GOOD' }), [], { kp: 1, ti: 5, direct: false }, { sp: 60, out: 60, mode: 'MAN' });
   const sias = kit.ai('SIAS-04001', 'C-04001 chain speed (ST-04001)', U.WAC, '%', 0, 100, [W('WARNING', 'LO_ALM', 20), W('CRITICAL', 'LO_LO_ALM', 5)], () => (k.wac.rotation ? 100 * k.wac.speedRef : 0), 0, 1);
@@ -116,7 +116,7 @@ export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () =>
   kit.ai('LIAS-04001', 'C-04001 water level (LT-04001)', U.WAC, '%', 0, 100, [W('CRITICAL', 'LO_LO_ALM', 20), W('WARNING', 'LO_ALM', 35), W('WARNING', 'HI_ALM', 85), W('CRITICAL', 'HI_HI_ALM', 95)], () => k.num('145LT-2342'), 0, 2);
   kit.ai('LSH-04002', 'C-04001 level high (LS-04002)', U.WAC, '-', 0, 1, [W('WARNING', 'HI_ALM', 0.5)], () => (k.wac.level > 92 ? 1 : 0), 0, 0.1);
   kit.ai('LSL-04001', 'C-04001 level low (LS-04001)', U.WAC, '-', 0, 1, [W('WARNING', 'HI_ALM', 0.5)], () => (k.wac.level < 15 ? 1 : 0), 0, 0.1);
-  const xvWater = kit.dc('XV-04002', 'C-04001 water make-up (FC; P&ID: XV-04001)', U.WAC, 'VALVE', VALVE_CFG, 0, 'Operated by LY-04001 (level on/off)');
+  const xvWater = kit.dc('XV-04002', 'C-04001 water make-up (FC)', U.WAC, 'VALVE', VALVE_CFG, 0, 'Operated by LY-04001 (level on/off)');
   let rotLostT = 0;
   kit.cond(mWac, 'SLL', 'No chain movement (SIAS-04001 SLL, 15 s)', () => rotLostT > 15);
   kit.cond(mWac, 'ESD', 'Emergency stop', o.eStop);
@@ -157,7 +157,7 @@ export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () =>
       wac: ['M-04002', 'SIC-04002', 'SIAS-04001', 'LIAS-04001', 'LSH-04002', 'LSL-04001', 'XV-04002'],
     },
     pre(dt: number): void {
-      // noodschoorsteen: open op noodstop, ketelbeveiliging (SIS PID 0008: trommeldruk SHH, trommelniveau SLL/SHH) of O2
+      // noodschoorsteen: open op noodstop, ketelbeveiliging (SIS P&ID: trommeldruk SHH, trommelniveau SLL/SHH) of O2
       // laag-laag (30 s); test met HS-04001; blijft open tot reset (operator)
       o2T = o.o2LL() ? o2T + dt : 0;
       const cause = liveCause() ?? (release.test ? 'Test HS-04001' : null);

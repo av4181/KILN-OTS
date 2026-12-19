@@ -1,24 +1,24 @@
 /**
  * Gaskoeltoren (GCT, evaporative quench): verticale toren, gas van boven naar onder, water verstoven door
  * tweestofslansen (water + verstuivingslucht) in meestroom. Het water verdampt volledig ("droge" quench); het gas
- * koelt van ~300–400 °C (ketel) tot ~195 °C (SANO-SPC-0063 §4.1).
+ * koelt van ~300–400 °C (ketel) tot ~195 °C (FGT-specificatie §4.1).
  *
  * Fysica
  *  - Druppelgrootte per lans uit de lucht/waterverhouding (ALR, massa): D32 = D32ref·(ALRref/ALR)^n, begrensd.
- *    Rosin-Rammler-verdeling (spreiding q) in klassen; Dmax ≈ 3·D32 (SANO-eis: Dmax < 150 µm, D32 < 50 µm).
+ *    Rosin-Rammler-verdeling (spreiding q) in klassen; Dmax ≈ 3·D32 (ontwerpeis: Dmax < 150 µm, D32 < 50 µm).
  *  - Verdamping met de d²-wet (Spalding): d(d²)/dt = −8·λg·ln(1+B)/(ρl·cpg), B = cpg·(Tg − Twb)/hfg.
  *    Een druppel valt met gassnelheid + valsnelheid; wat de bodem bereikt voor het verdampt is, is de natte bodem
  *    (water in de trechter: aankoeking, corrosie).
  *  - Gas: N cellen in serie (plugstroom met wat dispersie). Per cel impliciete energiebalans met gasholdup:
  *      C·dT/dt = H_in + E·(cpl·(Tw − 25) − hfg25) − H_out(T) − hA·(T − Twand)
  *    (verdampingswarmte bij 25 °C + voelbare warmte van de damp via thermo.hFlow).
- *  - Wand per cel: staal + isolatie, warmtecapaciteit; bodemcellen met sporenverwarming (≥ 160 °C, SANO).
+ *  - Wand per cel: staal + isolatie, warmtecapaciteit; bodemcellen met sporenverwarming (≥ 160 °C, referentie).
  *    Wandtemperatuur tegenover het bepalende zuurdauwpunt (H2SO4 uit SO3, HCl, water).
- *  - Drukval: Δp = Δp_nom·(ρ·Q²)/(ρ·Q²)_nom (in- en uitlaat inbegrepen; SANO ≤ 300 Pa nominaal).
+ *  - Drukval: Δp = Δp_nom·(ρ·Q²)/(ρ·Q²)_nom (in- en uitlaat inbegrepen; referentie ≤ 300 Pa nominaal).
  *  - Het lanswater komt uit T-09002 (wasserspui + industriewater, zie quenchWater.ts): het water verdampt, de
  *    opgeloste zouten kristalliseren tot stof dat naar de reactor/het doekenfilter gaat.
  *  - Bodemkegel met draaischuif M-09001 en niveauschakelaar LS-09002 (natte bodem, uitgevallen stof).
- *  - Noodkoeling (alleen SANO): aparte noodwatertank met drukverstuiving; in Struga niet aanwezig (emergencyMax 0).
+ *  - Noodkoeling (alleen referentie): aparte noodwatertank met drukverstuiving; in deze OTS niet aanwezig (emergencyMax 0).
  */
 import { dewPoints, type DewPoints } from '../thermo/dewPoint';
 import { CP_WATER_LIQ, H_FG_WATER, I, MW, NS, airVec, cpFlow, hFlow } from '../thermo/thermo';

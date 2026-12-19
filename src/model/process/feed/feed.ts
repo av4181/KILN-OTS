@@ -1,5 +1,5 @@
 /**
- * Voedingssysteem vast afval Struga (P&ID B14.10980-ENG-PRO-PD-0001, PD §2.1):
+ * Voedingssysteem vast afval (P&ID, PD §2.1):
  *
  *   bunkerkraan (klant) ─► C-01002 apron feeder (trechter + transporteur, M-01001 VSD + M-01002, sproeiwater XV-01041)
  *   bakkenliften C-01003 / C-01004 (medisch afval) ─┘        │
@@ -130,7 +130,7 @@ export const FEED_DEFAULT: FeedCfg = {
   avShort: 0.9,
 };
 
-export class StrugaFeed implements Malfunctional {
+export class SolidWasteFeed implements Malfunctional {
   readonly tag = 'FEED';
   readonly cfg: FeedCfg;
   // ── aandrijvingen (de DCS schrijft hierin) ──
@@ -205,7 +205,7 @@ export class StrugaFeed implements Malfunctional {
     for (const c of [...this.upper, ...this.lower]) c.time = cfg.flapTime;
   }
 
-  // ── afgeleide signalen (eindschakelaars, P&ID 0001) ──
+  // ── afgeleide signalen (eindschakelaars) ──
   get upperOpen(): boolean { return this.upper.every((c) => c.atHi); }
   get upperClosed(): boolean { return this.upper.every((c) => c.atLo); }
   get lowerOpen(): boolean { return this.lower.every((c) => c.atHi); }

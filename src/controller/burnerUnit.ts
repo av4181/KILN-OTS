@@ -1,6 +1,6 @@
 /**
- * DCS-configuratie van één steunbrander met LFO-skid en verbrandingsluchtventilator volgens de Struga P&ID's
- *   B14.10980-ENG-PRO-PD-0005 (B-02001 kiln, nummers 05xxx) en -0006 (B-04001 SCC, nummers 06xxx).
+ * DCS-configuratie van één steunbrander met LFO-skid en verbrandingsluchtventilator volgens de P&ID's
+ *   (B-02001 kiln, nummers 05xxx, en B-04001 SCC, nummers 06xxx).
  * Beide branders zijn identiek opgebouwd; deze functie maakt de modules voor één brander en koppelt ze aan het model.
  *
  * Op de HMI (DCS/SPLC-bubbels van de P&ID):
@@ -41,7 +41,7 @@ export interface BurnerUnitOpts {
   fan: Fan;
   fanIo: string; // '145M005.1' | '145M017.1'
   damper: Damper; // FCV-0x003
-  /** regelkring branderlucht: FICAS-05004 (P&ID 0005) of FICAS-06008 (P&ID 0006) */
+  /** regelkring branderlucht: FICAS-05004 of FICAS-06008 */
   airTag: string;
   seqCfg: BurnerSeqCfg;
   /** module-tag van de brandersequentie: SEQ-02001 (B-02001) of SEQ-04001 (B-04001) */
@@ -157,7 +157,7 @@ export function buildBurnerUnit(o: BurnerUnitOpts): BurnerUnit {
   };
   const seq = plant.addModule(new BurnerSequence(plant.ctx, o.seqTag, `${unit} ${n === '05' ? 'kiln' : 'SCC'} burner sequence / BMS`, U, io, o.seqCfg));
   const lfoAir = (): number => k.fuels.get('LFO').airStoichNm3;
-  // ── extra vergrendelingen: lambda-bewaking (M&S "Supervision Lambda"), klepterugmelding (FD 02.10 forced stop), installatie ──
+  // ── extra vergrendelingen: lambda-bewaking (BMS-beschrijving "Supervision Lambda"), klepterugmelding (FD 02.10 forced stop), installatie ──
   const LAMBDA_MIN = 0.9, LAMBDA_T = 10;
   let lambdaLowT = 0;
   const lambda = (): number => {

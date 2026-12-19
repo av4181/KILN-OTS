@@ -1,7 +1,7 @@
 /**
- * GGH, quench en polishing scrubber (Struga P&ID B14.10980-ENG-PRO-PD-0012):
+ * GGH, quench en polishing scrubber:
  *
- *   E-12001 GGH1      ruw gas van het doekenfilter → T-12002; schoon gas van R-12001 → GGH2 (PID 0013)
+ *   E-12001 GGH1      ruw gas van het doekenfilter → T-12002; schoon gas van R-12001 → GGH2
  *                     TIA-12005 (schoon gas uit), PIA-12005 (ruw gas uit), PDIA-12002 (Δp ruwe zijde, t.o.v. PIAS-11009),
  *                     PIA-12009 / PDIA-12003 / PIAS-12010 (schone zijde)
  *   T-12002 quench    TIA-12001 inlaat; TICAS-12002/12003/12004 uitlaat → UY-12001 (2oo3) → UIC-12001 opent de
@@ -9,12 +9,11 @@
  *   P-12002-A/B       scrubber quench pumps (zuigen uit de sump van R-12001) – FSA-12003 (H/L/SLL), PIAS-12003 (AL)
  *   R-12001           caustic scrubber (gepakte kolom, demister): PDIA-12007 pakking, PDIAS-12006 demister → spoeling XV-12003,
  *                     PIA-12008, LICAS-12004 sumpniveau → XV-12004 (FC) industriewater, LSL-12003 (pompbeveiliging)
- *   P-12001-A/B       caustic scrubber pumps – FIA-12004; AT-12001/AT-12004 pH → AICA-12004 → NaOH-pomp (PID 0019,
- *                     FIA-12002); AT-12002 geleidbaarheid → AIC-12002 → FIC-12005 (FIT-12005/FCV-12005, noot 3: binnen een
- *                     minimum- en maximumdebiet) spui naar de blowdown water holding tank (PID 0009)
+ *   P-12001-A/B       caustic scrubber pumps – FIA-12004; AT-12001/AT-12004 pH → AICA-12004 → NaOH-pomp (*                     FIA-12002); AT-12002 geleidbaarheid → AIC-12002 → FIC-12005 (FIT-12005/FCV-12005, noot 3: binnen een
+ *                     minimum- en maximumdebiet) spui naar de blowdown water holding tank
  *   T-12001           noodwatertank onder perslucht (V-12101, PIAS-12011), LIAS-12002, LSL-12001, vullen via V-12401
  *
- * OTS-keuzes: de lokale manometers PI-12001A/B en PI-12002A/B staan niet in de DCS (PI-12001A/B bestaat al op PD-0009).
+ * OTS-keuzes: de lokale manometers PI-12001A/B en PI-12002A/B staan niet in de DCS (PI-12001A/B bestaat al op P&ID).
  * Er is geen redoxregeling op deze P&ID: NaHSO3 blijft 0.
  */
 import type { Plant } from '../model/control/plant';
@@ -109,11 +108,11 @@ export function buildScrubberUnit(plant: Plant, fgt: FgtTrain, flowing: () => bo
   ai('PIA-12008', 'R-12001 bottom pressure (PT-12008)', U, 'mbarg', -100, 20, [W('WARNING', 'HI_ALM', 0)], () => mbarg(fgt.at.ggh.p) - s.out.dpQuench / 100, 1, 2);
   const at1 = ai('AT-12001', 'Scrubber liquor pH (AT-12001)', U, 'pH', 0, 14, [], () => s.out.pH, 2, 20);
   const at4 = ai('AT-12004', 'Scrubber liquor pH (AT-12004)', U, 'pH', 0, 14, [], () => s.out.pH + 0.03, 2, 20);
-  const ph = pid('AICA-12004', 'Scrubber pH (AT-12001 / AT-12004) → NaOH pump (PID 0019)', U, 'pH', 0, 14, () => {
+  const ph = pid('AICA-12004', 'Scrubber pH (AT-12001 / AT-12004) → NaOH pump', U, 'pH', 0, 14, () => {
     const g = [at1, at4].filter((a) => a.status === 'GOOD');
     return g.length ? { pv: g.reduce((x, a) => x + a.pv, 0) / g.length, status: 'GOOD' } : { pv: at1.pv, status: 'BAD' };
   }, [W('WARNING', 'LO_ALM', 5.5), W('WARNING', 'HI_ALM', 8.5)], { kp: 2, ti: 300, direct: false }, { sp: 7, out: 10, mode: 'AUTO' });
-  ai('FIA-12002', 'NaOH 25 % to the scrubber (FT-12002, PID 0019)', U, 'l/h', 0, 400, [W('WARNING', 'HI_ALM', 300)], () => (s.inputs.naoh * c.scrubber.dosing.naohMax * 3600) / 1.27, 0, 5);
+  ai('FIA-12002', 'NaOH 25 % to the scrubber (FT-12002)', U, 'l/h', 0, 400, [W('WARNING', 'HI_ALM', 300)], () => (s.inputs.naoh * c.scrubber.dosing.naohMax * 3600) / 1.27, 0, 5);
   const aK = ai('AT-12002', 'Scrubber liquor conductivity (AT-12002)', U, 'mS/cm', 0, 200, [], () => s.out.kappa, 1, 20);
   const cond = pid('AIC-12002', 'Scrubber conductivity → blowdown flow FIC-12005 (cascade)', U, 'mS/cm', 0, 200, () => ok(aK), [W('WARNING', 'HI_ALM', 120), W('WARNING', 'LO_ALM', 20)], { kp: 3, ti: 600, direct: true }, { sp: 80, out: 0, mode: 'AUTO' });
   const bdMaxM3h = (c.scrubber.dosing.blowdownMax * 3600) / RHO;

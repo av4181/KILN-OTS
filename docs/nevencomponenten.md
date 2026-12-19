@@ -41,7 +41,7 @@ Trommel, ontgasser en flash tank zijn alle drie vaten met water en stoom in even
 
 **Toets:**
 - getoetst aan TROM1 kolom E;
-- de B14-trommel werd verlengd naar Ø 1,7 × 8 m, voor de 30 min water tussen de bodem en het regelniveau uit de procesbeschrijving.
+- de ref.-trommel werd verlengd naar Ø 1,7 × 8 m, voor de 30 min water tussen de bodem en het regelniveau uit de procesbeschrijving.
 
 ## deaerator.ts – ontgasser met voedingswatertank
 
@@ -70,7 +70,7 @@ Trommel, ontgasser en flash tank zijn alle drie vaten met water en stoom in even
   - `flashTankDiameter` en `flashTankDp` volgen Flash_Tank_design (exact).
 - **`BlowdownVessel`** (atmosferisch):
   - heet spuiwater flasht al aan de inlaat naar de ontluchting;
-  - koelwaterinspuiting en overloop over een stuw naar de goot (B14: naar de askoeling);
+  - koelwaterinspuiting en overloop over een stuw naar de goot (naar de askoeling);
   - alarm als de lozing warmer is dan 60 °C.
 
 ## In de ketel
@@ -83,7 +83,7 @@ Trommel, ontgasser en flash tank zijn alle drie vaten met water en stoom in even
   - `out.blowdown` (CBD- en IBD-stromen);
   - `out.quality` (zout, belasting, meesleur);
   - alarmen `conductivityHigh`, `carryover` en `levelHighHigh`.
-- **B14:**
+- **ref.:**
   - CBD-orifice 5 mm (≈ 1 % spui bij 25–30 % lift);
   - voedingswater 109 °C uit de ontgasser bij 1,4 bara (document: > 105 °C).
 

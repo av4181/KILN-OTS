@@ -1,7 +1,7 @@
 /**
- * Gas/gas-warmtewisselaar GGH1 E-12001 (Struga PD-0012): het ruwe gas na het doekenfilter (~180 °C) warmt het
+ * Gas/gas-warmtewisselaar GGH1 E-12001: het ruwe gas na het doekenfilter (~180 °C) warmt het
  * verzadigde, gewassen gas na de scrubber (~60 °C) op. Het ruwe gas gaat zo kouder de quench in (minder verdamping) en
- * het schone gas komt droog (boven het dauwpunt) uit naar GGH2 (PID 0013, niet in het model).
+ * het schone gas komt droog (boven het dauwpunt) uit naar GGH2 (niet in het model).
  *
  * Model (causaal, met de wand als buffer):
  *   ruwe zijde (vóór de quench):  T_h,uit = T_h,in − ε_h·(T_h,in − T_w)

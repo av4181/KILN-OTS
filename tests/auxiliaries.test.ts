@@ -8,7 +8,7 @@ import { SaturatedVessel, VesselShape, headHeight, headVolume } from '../src/mod
 import { SteamDrum, allowableSteamLoading, drumDesignCheck } from '../src/model/process/boiler/steamDrum';
 import * as B from '../src/model/process/boiler/blowdown';
 import { Deaerator, deaeratorBalance, type DeaeratorCfg } from '../src/model/process/boiler/deaerator';
-import { B14_10980 } from '../src/model/process/boiler/projects';
+import { REFERENCE_WHB } from '../src/model/process/boiler/projects';
 import { WasteHeatBoiler, type GasInlet } from '../src/model/process/boiler/boiler';
 import { composition } from '../src/model/process/thermo/gasTransport';
 import { MW_VEC, NS } from '../src/model/process/thermo/thermo';
@@ -60,8 +60,8 @@ describe('stoomtrommel: ontwerpcontrole (TROM1, kolom E)', () => {
     expect(rel(c.surfaceLoading, 193.7)).toBeLessThan(0.1);
     expect(c.loadingOk).toBe(true);
   });
-  it('B14: 30 min water tussen de bodem en het regelniveau bij nominaal stoomdebiet (procesbeschrijving)', () => {
-    const d = B14_10980.drum;
+  it('ref.: 30 min water tussen de bodem en het regelniveau bij nominaal stoomdebiet (procesbeschrijving)', () => {
+    const d = REFERENCE_WHB.drum;
     const k = drumDesignCheck({ diameter: d.diameter, length: d.length, wall: d.wall, nwl: d.nwl, llBelowNwl: 0.1, p: 41, mSteam: 4.2, saltBe: 0.005 });
     expect(k.holdUpEmpty).toBeGreaterThanOrEqual(30);
     expect(k.loadingOk).toBe(true);
@@ -70,7 +70,7 @@ describe('stoomtrommel: ontwerpcontrole (TROM1, kolom E)', () => {
 
 describe('stoomtrommel: zout en meesleur', () => {
   it('zoutgehalte stabiel bij C = C_vw·ṁ_vw/ṁ_spui; stijgt zonder spui', () => {
-    const d = new SteamDrum(B14_10980);
+    const d = new SteamDrum(REFERENCE_WHB);
     const mFeed = 4.2;
     const mBd = 0.042;
     d.initDrum(41, 0, 0.25, 50);
@@ -87,7 +87,7 @@ describe('stoomtrommel: zout en meesleur', () => {
     expect(d.quality.conductivity).toBeCloseTo(1.5 * d.quality.tds, 9);
   });
   it('meesleur stijgt bij overbelasting en boven HHL', () => {
-    const d = new SteamDrum(B14_10980);
+    const d = new SteamDrum(REFERENCE_WHB);
     d.initDrum(41, 0, 0.25, 2000); // 0,2 °Bé: toelaatbare belasting ≈ 450 m³/(m³·h)
     const normal = d.updateQuality(4.2).carryover;
     expect(normal).toBeLessThan(0.001);
@@ -163,8 +163,8 @@ describe('ontgasser', () => {
 });
 
 // ── gekoppelde kringloop ─────────────────────────────────────────────────────────────────────────────────────────────
-export const DA_B14: DeaeratorCfg = {
-  name: 'Ontgasser B14 (OTS-aanname)', tank: { orientation: 'horizontal', diameter: 2.0, length: 5, wall: 0.012 }, nwl: 1.2,
+export const DA_REF: DeaeratorCfg = {
+  name: 'Ontgasser (OTS-aanname)', tank: { orientation: 'horizontal', diameter: 2.0, length: 5, wall: 0.012 }, nwl: 1.2,
   pSet: 1.4, psvSet: 2.0, ventArea: 1.5e-5, pegArea: 1.2e-4, makeupMax: 4, makeupT: 25,
 };
 
@@ -177,7 +177,7 @@ function gas(kg: number, t: number): GasInlet {
 
 describe('ontgasser dynamisch en gekoppelde kringloop ketel + CBD + ontgasser', () => {
   it('ontgasser op setpunt met pegging en suppletieregeling; zonder pegging: onderkoeld en zuurstof stijgt', () => {
-    const da = new Deaerator(DA_B14);
+    const da = new Deaerator(DA_REF);
     da.initHot();
     const i = da.inputs;
     i.pegSupply = { p: 40, h: 2850 };
@@ -186,12 +186,12 @@ describe('ontgasser dynamisch en gekoppelde kringloop ketel + CBD + ontgasser', 
     let iP = 0.3;
     for (let k = 0; k < 1800; k++) {
       const o = da.out;
-      iP = Math.min(1, Math.max(0, iP + 0.002 * (DA_B14.pSet - o.state.p)));
-      i.pegValve = Math.min(1, Math.max(0, iP + 2 * (DA_B14.pSet - o.state.p)));
-      i.makeupValve = Math.min(1, Math.max(0, (i.bfwDemand - i.condensate.m) / DA_B14.makeupMax - 0.002 * o.levelMm));
+      iP = Math.min(1, Math.max(0, iP + 0.002 * (DA_REF.pSet - o.state.p)));
+      i.pegValve = Math.min(1, Math.max(0, iP + 2 * (DA_REF.pSet - o.state.p)));
+      i.makeupValve = Math.min(1, Math.max(0, (i.bfwDemand - i.condensate.m) / DA_REF.makeupMax - 0.002 * o.levelMm));
       da.step(1);
     }
-    expect(Math.abs(da.out.state.p - DA_B14.pSet)).toBeLessThan(0.05);
+    expect(Math.abs(da.out.state.p - DA_REF.pSet)).toBeLessThan(0.05);
     expect(da.out.bfwT).toBeGreaterThan(105);
     expect(Math.abs(da.out.levelMm)).toBeLessThan(80);
     expect(da.out.o2).toBeLessThan(10);
@@ -203,10 +203,10 @@ describe('ontgasser dynamisch en gekoppelde kringloop ketel + CBD + ontgasser', 
   });
 
   it('kringloop: voedingswater uit de ontgasser, flashstoom van de CBD terug, spui naar het spuivat', () => {
-    const b = new WasteHeatBoiler(B14_10980);
+    const b = new WasteHeatBoiler(REFERENCE_WHB);
     const g = gas(9.5, 1150);
     b.initHot(g, { fwValve: 0.6, steamValve: 0.7, cbdValve: 0.3 });
-    const da = new Deaerator(DA_B14);
+    const da = new Deaerator(DA_REF);
     da.initHot();
     const bv = new B.BlowdownVessel({ diameter: 1.2, height: 2.5, weir: 1.5, coolingMax: 2, coolingT: 20 });
     da.inputs.condensate = { m: 2.9, h: W.h(5, 90) };
@@ -224,15 +224,15 @@ describe('ontgasser dynamisch en gekoppelde kringloop ketel + CBD + ontgasser', 
       da.inputs.bfwDemand = b.out.feedwater.m + b.inputs.spray;
       da.inputs.flashSteam = f.steam;
       da.inputs.pegSupply = { p: b.out.steam.p, h: b.out.steam.h };
-      iP = Math.min(1, Math.max(0, iP + 0.002 * (DA_B14.pSet - da.out.state.p)));
-      da.inputs.pegValve = Math.min(1, Math.max(0, iP + 2 * (DA_B14.pSet - da.out.state.p)));
-      da.inputs.makeupValve = Math.min(1, Math.max(0, (da.inputs.bfwDemand - da.inputs.condensate.m) / DA_B14.makeupMax - 0.002 * da.out.levelMm));
+      iP = Math.min(1, Math.max(0, iP + 0.002 * (DA_REF.pSet - da.out.state.p)));
+      da.inputs.pegValve = Math.min(1, Math.max(0, iP + 2 * (DA_REF.pSet - da.out.state.p)));
+      da.inputs.makeupValve = Math.min(1, Math.max(0, (da.inputs.bfwDemand - da.inputs.condensate.m) / DA_REF.makeupMax - 0.002 * da.out.levelMm));
       da.step(1);
     }
     expect(b.out.feedwater.t).toBeGreaterThan(105);
     expect(Math.abs(b.out.feedwater.t - da.out.bfwT)).toBeLessThan(1);
     expect(flashSum / 900).toBeGreaterThan(0.005); // flashstoom naar de ontgasser
-    expect(Math.abs(da.out.state.p - DA_B14.pSet)).toBeLessThan(0.05);
+    expect(Math.abs(da.out.state.p - DA_REF.pSet)).toBeLessThan(0.05);
     expect(Math.abs(b.out.drum.levelMm)).toBeLessThan(60);
     expect(bv.out.drain).toBeGreaterThanOrEqual(0);
     expect(b.out.alarms.conductivityHigh).toBe(false);

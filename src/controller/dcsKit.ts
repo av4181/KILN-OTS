@@ -1,5 +1,5 @@
 /**
- * Bouwstenen voor de DCS-configuratie van de Struga-installatie: standaard discrete apparaten (klep, motor, ontsteker, …)
+ * Bouwstenen voor de DCS-configuratie van de installatie: standaard discrete apparaten (klep, motor, ontsteker, …)
  * en kleine fabrieksfuncties voor analoge ingangen, discrete apparaten en PID-kringen met historian-registratie.
  * Gebruikt door kilnWorld.ts en de deelconfiguraties (burnerUnit.ts, lanceUnit.ts, sccUnit.ts).
  */

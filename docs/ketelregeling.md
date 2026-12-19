@@ -1,4 +1,4 @@
-# Ketelregeling en -beveiliging (Struga B14, PID 0007 / 0008)
+# Ketelregeling en -beveiliging
 
 ## Uitgangspunten
 
@@ -17,14 +17,14 @@
 
 | Bestand | P&ID | Units |
 |---|---|---|
-| `boilerUnit.ts` | PD-0008 rev.02 | G-08001 trommel, B-08001 ketel + export, T-08001 spuivat |
-| `bfwUnit.ts` | PD-0007 rev.02 | T-07001 + P-07001A/B, DA-07001, P-07005A/B |
-| `sccUnit.ts` | PD-0004 | UC-04001 noodvrijgave: neemt de ketel-SIS als oorzaak (`boilerTrip`) |
+| `boilerUnit.ts` | P&ID | G-08001 trommel, B-08001 ketel + export, T-08001 spuivat |
+| `bfwUnit.ts` | P&ID | T-07001 + P-07001A/B, DA-07001, P-07005A/B |
+| `sccUnit.ts` | P&ID | UC-04001 noodvrijgave: neemt de ketel-SIS als oorzaak (`boilerTrip`) |
 | `kilnWorld.ts` | — | bedrading: stap van de kringloop, startvoorwaarde branders, units, begintoestanden |
 
-Procesmodule: `model/process/boiler/waterSteam.ts`, met `WaterSteamCycle` en de configuratie `B14_WATER_STEAM`.
+Procesmodule: `model/process/boiler/waterSteam.ts`, met `WaterSteamCycle` en de configuratie `PLANT_WATER_STEAM`.
 Die module koppelt de ketel, de ontgasser, de buffertank, de pompen, de inspuitkoeler, de afnemers en het spuivat.
-In de Struga-wereld rekent ze om de 2 s (`WS_DT`). De ketelui­tlaat gaat naar `plant.boilerOutT`, dat de vaste
+In de wereld rekent ze om de 2 s (`WS_DT`). De ketelui­tlaat gaat naar `plant.boilerOutT`, dat de vaste
 200 °C vervangt (ID-fan-dichtheid).
 
 ## Regelkringen
@@ -36,7 +36,7 @@ In de Struga-wereld rekent ze om de 2 s (`WS_DT`). De ketelui­tlaat gaat naar `
 | PICAS-08001B | PT-08001B → PCV-08001 (FC, 0–50 %) + PCV-08002 (afblaas, 50–100 %) | SP 39,5 barg, Kp 5, Ti 40 s. De afblaas is als 100 % MCR-dumpklep gedimensioneerd (OTS-aanname, ~18 t/h bij 40 barg) zodat een volledige afnameval zonder SIS-trip opgevangen wordt. |
 | TIC-08012 | TT-08012 → TCV-08012 (FO) | Voedingswaterinspuiting in de "temperature and pressure reducer"; SP 256 °C (verzadigde exportstoom) |
 | LICA-08007 | LT-08007 → TCV-08003 (FO) | Afvoer van het spuivat naar de put |
-| HC-08224 | — | CBD-handklep V-08224/25 (noot 8). De CBD is op B14 dus **niet** geleidbaarheidsgeregeld; QIA-08001 geeft alleen een alarm. |
+| HC-08224 | — | CBD-handklep V-08224/25 (noot 8). De CBD is hier dus **niet** geleidbaarheidsgeregeld; QIA-08001 geeft alleen een alarm. |
 | XV-08004 / XV-08005 | — | IBD / roetblazers (60 s open = één roetblaasbeurt; de sequentie uit noot 6 volgt later) |
 | LICAS-07001 | LT-07001 → LCV-07001 (FC) | Buffertank (demin) |
 | LICAS-07003 | LT-07003 → LCV-07002 (FO) | Ontgasserniveau |
@@ -46,7 +46,7 @@ In de Struga-wereld rekent ze om de 2 s (`WS_DT`). De ketelui­tlaat gaat naar `
 **Reservepomp (OTS-logica).** De andere pomp start na 5 s als de lopende pomp uitvalt (trip of blokkering), of
 na 10 s als de persdruk laag blijft (PIAS-07012 AL). Een pomp die de operator zelf stopt, start de reserve niet.
 
-## SIS (PD-0008 rev.02 → SCC-noodschoorsteen + shutdown)
+## SIS (P&ID → SCC-noodschoorsteen + shutdown)
 
 | SIF | Stemming | Grens | Vertraging |
 |---|---|---|---|
@@ -55,7 +55,7 @@ na 10 s als de persdruk laag blijft (PIAS-07012 AL). Een pomp die de operator ze
 | LIAS-08013 | 1oo2 LT-08001 / LT-08002 | SHH +200 mm | 3 s |
 | AIAS-08004 | 2oo3 (bestaand) | O2 SLL | 30 s |
 
-PD-0004 rev.01 noemt "PIAS 8007" als oorzaak. Rev.02 van PD-0008 is recenter en heeft PIAS-08001 (trommel);
+P&ID noemt "PIAS 8007" als oorzaak. Rev.02 van P&ID is recenter en heeft PIAS-08001 (trommel);
 PIAS-08007 geeft daar alleen een alarm.
 
 **ID-fan bij een SIS-trip:** zolang de noodschoorsteen open staat (UC-04001 vergrendeld), valt de ID-fan terug naar
@@ -116,7 +116,7 @@ herstart (naar 100 % in 2 min) en een koude avond (125 %).
   condenseert en het water uitzet (~+150 mm van 20 naar 115 °C). Dat zakt pas als er voedingswater afgenomen wordt.
 - **Trommel opstartniveau −50 mm** (K1). Van koud tot het eerste koken zet het water ~+80 mm uit. Bij het eerste koken
   komt daar ~+80 mm swell bij. LICAS-08002 kan alleen bijvullen: aflaten gebeurt met de IBD XV-08004. Die werkt nu ook
-  koud en drukloos dankzij de statische hoogte (`ibdHead`, standaard 0,8 bar) met vloeistofdebiet (~5 t/h op B14).
+  koud en drukloos dankzij de statische hoogte (`ibdHead`, standaard 0,8 bar) met vloeistofdebiet (~5 t/h op ref.).
   Zonder ingrijpen spreekt bij ~2,5 barg de SIS aan op SHH +200 mm.
 - **Druk opbouwen:** zonder warmte (SCC en kiln koud) stijgt de druk niet, ook niet met PICAS-08001B in AUTO. Met de SCC
   op de opwarmcurve kookt de trommel na ~5,5 h, en na ~8 h staat er ~5 barg. Goede praktijk: houd PICAS-08001B in MAN met

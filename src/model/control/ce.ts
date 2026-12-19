@@ -1,5 +1,5 @@
 /**
- * Cause & effect-matrix (zoals de "Cause and effect display" van de Ineos Slurry OTS).
+ * Cause & effect-matrix (zoals de "Cause and effect display" van een eerdere OTS).
  * Oorzaken zijn handmatig (drukknop/ESD, instructeur) of afgeleid uit het proces; effecten worden door devices als
  * interlock-conditie gelezen (DiscreteDevice.conditions) of door de scenario-bekabeling toegepast.
  */

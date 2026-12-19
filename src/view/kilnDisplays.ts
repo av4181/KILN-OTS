@@ -1,9 +1,9 @@
 /**
- * Procesdisplays rotary kiln Struga (DeltaV Live-stijl), opgebouwd volgens de P&ID's:
- *   FEED – P&ID B14.10980-ENG-PRO-PD-0001 "Solid waste feeding": bakkenliften, vatenlader, apron feeder, voedingschute,
+ * Procesdisplays rotary kiln (DeltaV Live-stijl), opgebouwd volgens de P&ID's:
+ *   FEED – P&ID "Solid waste feeding": bakkenliften, vatenlader, apron feeder, voedingschute,
  *          pusher, kiln-luik en hydraulische groep.
- *   KILN – P&ID B14.10980-ENG-PRO-PD-0002 "Rotary kiln": kiln H-02001, steunbrander B-02001, F-02001 primaire lucht,
- *          F-02002 afdichtingslucht, kilnaandrijving; links naar de SCC (PID 0004), lansen (0003) en branders (0005/0006).
+ *   KILN – P&ID "Rotary kiln": kiln H-02001, steunbrander B-02001, F-02001 primaire lucht,
+ *          F-02002 afdichtingslucht, kilnaandrijving; links naar de SCC, lansen (0003) en branders (0005/0006).
  * Alleen DCS/SPLC-signalen (vierkante bubbels) staan op het scherm; lokale meters (PI/TI in een cirkel) niet.
  * Eindschakelaars staan als terugmeldlampje (groen = actief) bij hun apparaat.
  */
@@ -52,9 +52,9 @@ const setFill = (r: SVGElement, x: number, yBottom: number, w: number, ht: numbe
   r.setAttribute('y', String(yBottom - ht * f)); r.setAttribute('height', String(ht * f));
 };
 
-// ======================================================================================= FEED (P&ID 0001)
+// ======================================================================================= FEED
 export const feedDisplay: DisplayDef = {
-  id: 'FEED', nav: 'Feed', title: 'SOLID WASTE FEEDING – C-01001 / C-01002 / C-01003 / C-01004 / C-01005', revisions: ['P&ID B14.10980-ENG-PRO-PD-0001 rev.02'], level: 2, parent: 'HOME',
+  id: 'FEED', nav: 'Feed', title: 'SOLID WASTE FEEDING – C-01001 / C-01002 / C-01003 / C-01004 / C-01005', level: 2, parent: 'HOME',
   units: ['C-01002', 'C-01005', 'C-01001', 'C-01003', 'C-01004', 'P-01001'],
   build(app) {
     const { outer, stage } = makeStage(W, H);
@@ -242,7 +242,7 @@ export const feedDisplay: DisplayDef = {
     vb(322, 'Feeding permissive', () => (w.io.out.wasteRelease ? 'RELEASED' : 'BLOCKED'), 'SEQ-02001 in RUN and kiln at temperature', () => !w.io.out.wasteRelease);
     stage.append(h('div', { class: 'zs-legend', style: 'left:1325px;top:366px;width:250px' },
       h('div', null, h('span', { class: 'zs-dot on' }), ' limit switch active'), h('div', null, h('span', { class: 'zs-dot' }), ' limit switch not active'),
-      h('div', { class: 'dim' }, 'Provisional actuator tags (XV/XY-010xx, C-010xx, EM-010xx): P&ID 0001 shows only the limit switches.')));
+      h('div', { class: 'dim' }, 'Provisional actuator tags (XV/XY-010xx, C-010xx, EM-010xx) are OTS assignments.')));
     stage.append(h('button', { class: 'ots-btn fe-open', style: 'position:absolute;left:1325px;top:430px;width:250px', onclick: () => app.openFuelEditor(Object.keys(f.blend)[0]) }, 'Waste composition …'));
     add(seqGem(app, 1325, 470, 250));
     svg.append(connector(app, 1325, 540, 120, 'ROTARY KILN ►', 'KILN'), connector(app, 1455, 540, 120, 'BMS ►', 'BMS'));
@@ -302,9 +302,9 @@ export const feedDisplay: DisplayDef = {
   },
 };
 
-// ======================================================================================= KILN (P&ID 0002)
+// ======================================================================================= KILN
 export const kilnDisplay: DisplayDef = {
-  id: 'KILN', nav: 'Rotary kiln', title: 'ROTARY KILN H-02001 – SUPPORT BURNER B-02001 – AIR FANS F-02001 / F-02002', revisions: ['P&ID B14.10980-ENG-PRO-PD-0002 rev.02'], level: 2, parent: 'HOME',
+  id: 'KILN', nav: 'Rotary kiln', title: 'ROTARY KILN H-02001 – SUPPORT BURNER B-02001 – AIR FANS F-02001 / F-02002', level: 2, parent: 'HOME',
   units: ['H-02001', 'F-02001', 'F-02002', 'B-02001', 'F-05001', 'I-04001'],
   build(app) {
     const { outer, stage } = makeStage(W, H);
@@ -315,7 +315,7 @@ export const kilnDisplay: DisplayDef = {
     svg.append(
       area(20, 40, 290, 640, 'KILN FRONT – PRESSURE / TEMPERATURE / BURNER'),
       area(320, 40, 860, 520, 'H-02001 ROTARY KILN'),
-      area(1190, 40, 400, 640, 'KILN OUTLET → SCC I-04001 (PID 0004)'),
+      area(1190, 40, 400, 640, 'KILN OUTLET → SCC I-04001'),
       area(320, 570, 860, 110, 'DRIVE / ROTATION / EMERGENCY STOPS'),
       area(20, 690, 1570, 200, 'F-02001 RK PRIMARY COMBUSTION AIR FAN  –  F-02002 RK SEALING COOLING AIR BLOWER'),
     );
@@ -343,7 +343,7 @@ export const kilnDisplay: DisplayDef = {
     svg.append(flame);
     // brander + lansen (detail op RK BURNER / LANCES)
     svg.append(
-      line([210, 268, 330, 268], 'oil', true), text(215, 262, 'LFO B-02001 (PID 0005)', 'glabel dim'),
+      line([210, 268, 330, 268], 'oil', true), text(215, 262, 'LFO B-02001', 'glabel dim'),
       line([210, 300, 330, 300], 'liq', true), text(215, 294, 'L-02003 HCV / halogen (0005)', 'glabel dim'),
       line([210, 380, 330, 380], 'liq', true), text(215, 374, 'L-02001 LCV liquid (0003)', 'glabel dim'),
       line([210, 405, 330, 405], 'liq', true), text(215, 399, 'L-02002 pasty waste (0003)', 'glabel dim'),
@@ -351,7 +351,7 @@ export const kilnDisplay: DisplayDef = {
       connector(app, 200, 320, 110, 'RK BURNER ►', 'RKBURNER'), connector(app, 200, 412, 110, 'LANCES ►', 'RKLANCES'),
     );
     stage.append(h('button', { class: 'ots-btn', style: 'position:absolute;left:570px;top:72px', onclick: () => app.openFuelEditor(Object.keys(w.feed.blend)[0]) }, 'Waste composition …'));
-    svg.append(connector(app, 395, 70, 160, '◄ FEED (PID 0001)', 'FEED'), line([475, 94, 475, 130, 385, 150], 'waste dashed', true));
+    svg.append(connector(app, 395, 70, 160, '◄ FEED', 'FEED'), line([475, 94, 475, 130, 385, 150], 'waste dashed', true));
     // linkerkolom
     add(pidGem(app, 'PIC-02006', 40, 60));
     svg.append(connector(app, 196, 70, 100, 'ID FAN ►', 'IDF'));
@@ -372,7 +372,7 @@ export const kilnDisplay: DisplayDef = {
       s('rect', { x: 1120, y: 120, width: 170, height: 420, class: 'deash' }),
       s('polygon', { points: pts([1150, 540, 1260, 540, 1235, 600, 1175, 600]), class: 'deash' }),
       text(1205, 112, 'SCC I-04001 (kiln zone)', 'glabel b', 'middle'),
-      line([1290, 150, 1380, 150, 1380, 100, 1560, 100], 'flue', true), text(1560, 92, 'SCC OUTLET → BOILER (PID 0008)', 'glabel dim', 'end'),
+      line([1290, 150, 1380, 150, 1380, 100, 1560, 100], 'flue', true), text(1560, 92, 'SCC OUTLET → BOILER', 'glabel dim', 'end'),
       line([1205, 600, 1205, 650, 1300, 650], 'ash', true), text(1305, 655, 'C-04001 submerged ash conveyor', 'glabel dim'),
       connector(app, 1430, 560, 140, 'SCC ►', 'SCC'), connector(app, 1430, 520, 140, 'ANALYSIS ►', 'ANALYSIS'),
     );
@@ -386,7 +386,7 @@ export const kilnDisplay: DisplayDef = {
     add(aiGem(app, 'LIAS-04001', 1300, 600));
     add(aiGem(app, 'AIAS-08004', 1430, 300));
     add(pidGem(app, 'AIC-08004', 1430, 345));
-    svg.append(text(1430, 292, 'boiler outlet O2 (PID 0008)', 'glabel dim'));
+    svg.append(text(1430, 292, 'boiler outlet O2', 'glabel dim'));
     // ── aandrijving / rotatie / noodstoppen ──
     add(aiGem(app, 'SAL-02001', 335, 588)); add(aiGem(app, 'GA-02001', 335, 628));
     add(motorGem(app, 'M-02003', 670, 588, 'motor')); add(motorGem(app, 'M-02004', 765, 588, 'motor'));
@@ -401,7 +401,7 @@ export const kilnDisplay: DisplayDef = {
     sisBadge(830, 584, 'M-02004 drive: kiln rotation is safety-relevant (SIF-02001)');
     const sifState = h('div', { class: 'sif-state' });
     const sifBar = h('div', { class: 'sif-bar' }, h('div', { class: 'sif-fill' }));
-    const sif = h('div', { class: 'sif-panel', style: 'left:420px;top:470px', title: 'Safety instrumented function SIF-02001 (FD 02.2, BMS): kiln not rotating while hot (SAL-02001 < 0.05 rpm and TIA-02001/TICS-04002 > 500 °C) for 60 s → trip of both burners B-02001 and B-04001 and feeding blocked' },
+    const sif = h('div', { class: 'sif-panel', style: 'left:420px;top:470px', title: 'Safety instrumented function SIF-02001 (BMS): kiln not rotating while hot (SAL-02001 < 0.05 rpm and TIA-02001/TICS-04002 > 500 °C) for 60 s → trip of both burners B-02001 and B-04001 and feeding blocked' },
       h('div', { class: 'sif-head' }, h('span', { class: 'sis-badge inl' }, 'SIS'), ' SIF-02001 kiln rotation while hot'),
       h('div', { class: 'sif-txt' }, 'SAL-02001 < 0.05 rpm & T > 500 °C · 60 s → trip B-02001 + B-04001'),
       sifState, sifBar);

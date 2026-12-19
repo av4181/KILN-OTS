@@ -3,7 +3,7 @@
 ```
 model/process/boiler/
 ├── config.ts        BoilerCfg: types en controle (validateBoiler) – pure gegevens
-├── projects.ts      projecten: B14_10980, GENERIC_WHB + bouwstenen (membranePass, bank, evapCircuit)
+├── projects.ts      projecten: REFERENCE_WHB, GENERIC_WHB + bouwstenen (membranePass, bank, evapCircuit)
 ├── vessel.ts        generiek verzadigd vat (water + stoom in evenwicht, korfboogbodems)
 ├── steamDrum.ts     stoomtrommel + verdampers: druk, niveau (krimp/zwelling), zout, belasting, meesleur
 ├── deaerator.ts     ontgasser met voedingswatertank
@@ -86,7 +86,7 @@ boiler.ts verandert daarbij niet.
 
 ## Projecten
 
-### B14_10980 (procesbeschrijving CL-0006 rev. 3)
+### REFERENCE_WHB (procesbeschrijving CL-0006 rev. 3)
 
 **Uit het document:**
 - 41 bara, stoom 255–260 °C;
@@ -116,7 +116,7 @@ De gebruikelijke schikking: EV (bescherming) → SH2 (eindoververhitter, gelijks
 
 ## Getoetst (tests/boiler.test.ts)
 
-- **Ontwerppunt B14**, binnen de documentwaarden.
+- **Ontwerppunt ref.**, binnen de documentwaarden.
 - **Balansen:**
   - energiebalans rookgas: Σ secties = enthalpieverschil (< 0,5 %);
   - energiebalans water: verdamperwarmte = stoom·(h″ − h_vw) + spui;
@@ -154,10 +154,10 @@ De stoomtrommel, de ontgasser en het spuisysteem zijn aparte fysicabestanden.
   - `out.blowdown.ibd` gaat naar het spuivat;
   - de ontgasser levert `bfwT`, dat naar `inputs.fwT` van de ketel gaat.
 
-## Koppeling in de Struga-wereld en regeling (zie ketelregeling.md)
+## Koppeling in de wereld en regeling (zie ketelregeling.md)
 
 `waterSteam.ts` bundelt ketel, ontgasser, buffertank T-07001, voedingswaterpompen, inspuitkoeler (stoomconditionering na
-SH1, `sprayMax`), afnemers en spuivat; de DCS-configuratie staat in `controller/boilerUnit.ts` (PID 0008) en
-`controller/bfwUnit.ts` (PID 0007). Correctie in boiler.ts: bij een inspuitkoeler levert de trommel export − inspuiting
+SH1, `sprayMax`), afnemers en spuivat; de DCS-configuratie staat in `controller/boilerUnit.ts` en
+`controller/bfwUnit.ts`. Correctie in boiler.ts: bij een inspuitkoeler levert de trommel export − inspuiting
 (voorheen werd de inspuiting dubbel geteld). Nieuw: `BoilerInputs.fwPump` (zonder pomp geen voeding en geen inspuiting).
-B14: circulatie om de 5 s (rekentijd), gasweg-tags TT-08002…08007 / TT-08011 volgens PD-0008.
+ref.: circulatie om de 5 s (rekentijd), gasweg-tags TT-08002…08007 / TT-08011 volgens P&ID.

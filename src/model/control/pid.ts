@@ -8,7 +8,7 @@ export interface PidCfg {
   kp: number;
   ti: number; // s
   direct: boolean; // true: PV > SP verhoogt OUT
-  deadband?: number; // hysterese van de limietalarmen (niet de foutdeadband)
+  deadband?: number; // hysterese van de limietalarmen (niet de foutdeadband); standaard 1 % van het bereik, zoals kit.ai
   // ---- optionele uitbreidingen (K-Spice PidController/DcsPidController); alles standaard uit, bestaande lussen veranderen niet ----
   td?: number; // s, afgeleide tijd (0 = PI); D werkt op de fout, 'Rate' in DeltaV
   tdFilter?: number; // RD = Td/Tf (K-Spice DerivativeFiltering); standaard 8 als td > 0
@@ -80,7 +80,7 @@ export class Pid implements SimModule {
     this.target = initial.mode;
     this.actual = initial.mode;
     this.normal = initial.mode;
-    this.limits = new LimitAlarms(ctx, this, specs, eu, cfg.deadband ?? 0, 1);
+    this.limits = new LimitAlarms(ctx, this, specs, eu, cfg.deadband ?? (hi - lo) * 0.01, 1);
     this.pv = pvSource().pv;
     this.ix = initial.out;
     if (cfg.devHi !== undefined || cfg.devLo !== undefined) {
@@ -268,7 +268,7 @@ export class Pid implements SimModule {
     if (!this.devDefs) return;
     const live = (this.actual === 'AUTO' || this.actual === 'CAS') && !this.pvBad;
     const dev = this.pv - this.spw;
-    const hy = this.cfg.deadband ?? 0;
+    const hy = this.cfg.deadband ?? (this.hi - this.lo) * 0.01;
     const hiLim = this.cfg.devHi, loLim = this.cfg.devLo;
     const next = {
       hi: live && hiLim !== undefined && (this.devAct.hi ? dev > hiLim - hy : dev > hiLim),

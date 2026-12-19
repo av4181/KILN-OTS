@@ -36,7 +36,7 @@ export interface DeaeratorCfg {
   /** suppletieklep (LCV): debiet volledig open [kg/s], temperatuur [°C] */
   makeupMax: number;
   makeupT: number;
-  /** verwarmingsstoomklep (B14: TCV-07003 via TICA-07006, stoom onder het waterniveau) volledig open [m²] */
+  /** verwarmingsstoomklep (TCV-07003 via TICA-07006, stoom onder het waterniveau) volledig open [m²] */
   heatArea?: number;
 }
 
@@ -55,7 +55,7 @@ export interface DeaeratorInputs {
   bfwDemand: number;
   /** verwarmingsstoomklep 0…1 (zelfde stoomtoevoer als de pegging) */
   heatValve?: number;
-  /** temperatuur van het suppletiewater [°C] (B14: uit buffertank T-07001; standaard cfg.makeupT) */
+  /** temperatuur van het suppletiewater [°C] (uit buffertank T-07001; standaard cfg.makeupT) */
   makeupT?: number;
 }
 

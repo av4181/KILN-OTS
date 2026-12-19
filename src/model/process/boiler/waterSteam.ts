@@ -3,13 +3,13 @@
  * (deaerator.ts), buffertank, voedingswaterpompen, inspuitkoeler, stoomafnemers en spuivat (blowdown.ts).
  * Uitsluitend fysica: alle kleppen en pompen zijn ingangen (komen van de DCS: controller/boilerUnit.ts en bfwUnit.ts).
  *
- * B14.10980 (P&ID PD-0007 voedingswater, PD-0008 ketel):
+ * Water-/stoomkringloop van de ketel (P&ID's voedingswater en ketel):
  *   demin ─LCV-07001─► T-07001 buffertank ◄─ condensaatretour rendering
  *                         └─ P-07001A/B ─LCV-07002─► DA-07001 ontgasser ◄─ LP-stoom: PCV-07002 (pegging), TCV-07003 (verwarming)
  *                                                      └─ P-07005A/B ─┬─ FCV-08001 ─► trommel G-08001 ◄─► verdampers
  *                                                                     └─ TCV-08012 (inspuiting) ─┐
  *   trommel ─► SH1 ─► "temperature and pressure reducer" (inspuiting) ─┬─ PCV-08001 ─┬─ XV-08001 rendering plant
- *                                                                     │              └─ XV-08002 stoomvoorverwarmer (PID 0013)
+ *                                                                     │              └─ XV-08002 stoomvoorverwarmer
  *                                                                     └─ PCV-08002 opstartafblaas (geluiddemper)
  *   CBD (handklep V-08224/25) + IBD (XV-08004) + condensaat voorverwarmer ─► T-08001 spuivat ─ TCV-08003 (LICA-08007) ─► put
  *
@@ -24,7 +24,7 @@ import type { BoilerCfg } from './config';
 import { Deaerator, type DeaeratorCfg, type DeaeratorOut } from './deaerator';
 import { BlowdownVessel, type BlowdownVesselCfg, type BlowdownVesselOut } from './blowdown';
 import { P_ATM_ABS as P_ATM, sat } from './vessel';
-import { B14_10980 } from './projects';
+import { REFERENCE_WHB } from './projects';
 
 /** atmosferische buffertank (staand) */
 export interface BufferTankCfg {
@@ -258,14 +258,14 @@ export function gasInlet(n: Vec, t: number, p = P_ATM): GasInlet {
   return { n, t, p };
 }
 
-// ── B14.10980 ────────────────────────────────────────────────────────────────────────────────────────────────────────
+// ── ketel van deze OTS ────────────────────────────────────────────────────────────────────────────────────────────────────────
 /*
  * Ontgasser DA-07001, buffertank T-07001 en spuivat T-08001: afmetingen niet in de aangeleverde documenten (OTS-aannames,
  * gedimensioneerd op ≈ 4,2 kg/s stoom). LP-stoomnet 5 bara (PCV-07002 / TCV-07003). Condensaatretour 70 % bij 90 °C.
  */
-export const B14_WATER_STEAM: WaterSteamCfg = {
-  name: 'B14.10980 water/steam cycle',
-  boiler: B14_10980,
+export const PLANT_WATER_STEAM: WaterSteamCfg = {
+  name: 'Water/steam cycle',
+  boiler: REFERENCE_WHB,
   deaerator: {
     name: 'DA-07001 deaerator', tank: { orientation: 'horizontal', diameter: 2.0, length: 5, wall: 0.012 }, nwl: 1.2,
     levels: { hh: 400, h: 200, l: -200, ll: -500 },

@@ -1,6 +1,6 @@
 /**
  * boiler/heatTransfer.ts en thermo/gasTransport.ts. Toetsing aan:
- *  - een Python-port van de Worley-VBA FDBRALFAc / FDBRALFAi (tests/fixtures/fdbr-vba-ref.json)
+ *  - een Python-port van de VBA FDBRALFAc / FDBRALFAi (tests/fixtures/fdbr-vba-ref.json)
  *  - de tussenresultaten van de bladen "arook" en "a oververh stoom" (507.MAST Heat_transfer_coeff)
  *  - de add-in-waarden η, λ van rookgas uit de ECO- en oververhittersheets
  *  - fysische consistentie (energiebalans, grenzen van ε-NTU, weerstanden in serie)
@@ -15,7 +15,7 @@ const gas = (eta: number, lambda: number, cp: number, t = 500): GasProps => ({ t
 
 describe('FDBR: convectie dwars op een buizenbundel', () => {
   for (const c of ref.cross) {
-    it(`gelijk aan de Worley-VBA FDBRALFAc (d = ${c.De} mm, ${c.verz === 2 ? 'versetzt' : 'fluchtend'})`, () => {
+    it(`gelijk aan de VBA FDBRALFAc (d = ${c.De} mm, ${c.verz === 2 ? 'versetzt' : 'fluchtend'})`, () => {
       const bank: H.TubeBank = {
         dOut: c.De / 1000, wall: 0.004, sl: c.tl / 1000, sq: c.tb / 1000, arrangement: c.verz === 2 ? 'staggered' : 'inline',
         rows: 10, tubesPerRow: 10, length: c.H / 1000, ductArea: (c.B / 1000) * (c.H / 1000), parallelPaths: 10,
@@ -72,7 +72,7 @@ describe('binnenzijde', () => {
     expect(H.nuHausen(63527.07303373389, 1.244753291492292)).toBeCloseTo(155.01249503409667, 9);
   });
   for (const c of ref.inside) {
-    it(`gelijk aan de Worley-VBA FDBRALFAi (d = ${c.De} mm)`, () => {
+    it(`gelijk aan de VBA FDBRALFAi (d = ${c.De} mm)`, () => {
       const di = (c.De - 2 * c.e) / 1000;
       const m = c.DM / c.PP;
       const re = (4 * m) / (Math.PI * di * c.VIS);
@@ -123,7 +123,7 @@ describe('gasstraling en straallengte', () => {
     expect(H.beamBundle({ dOut: 0.0461, sq: 0.091, sl: 0.079, length: 1e9 })).toBeCloseTo(0.85 * X, 9);
     expect(H.beamBox(2, 2, 2)).toBeCloseTo(0.85 * (2 / 3) * 2, 12); // kubus: 4V/A = 2a/3
   });
-  it('stralingscoëfficiënt binnen 5 % van de Worley-VBA FDBRALFAs (1500 °C, wand 200 °C)', () => {
+  it('stralingscoëfficiënt binnen 5 % van de VBA FDBRALFAs (1500 °C, wand 200 °C)', () => {
     const S = H.beamBundle({ dOut: 0.0461, sq: 0.091, sl: 0.079, length: 5.1 });
     expect(rel(H.alphaRadiation(0.0519, 0.0486, 1500, 200, S, 0.8316, 1), 10.688378885115734)).toBeLessThan(0.05);
   });

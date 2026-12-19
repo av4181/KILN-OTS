@@ -1,23 +1,23 @@
 /**
- * Rookgasreiniging (FGT) – fysica per apparaat en de keten als geheel, referentie SANO (SANOCW-46-SPC-0063).
+ * Rookgasreiniging (FGT) – fysica per apparaat en de keten als geheel, referentie referentie (de FGT-specificatie).
  */
 import { describe, expect, it } from 'vitest';
 import {
-  Baghouse, DryReactor, FgtTrain, GasCoolingTower, SANO_FGT, WetScrubber, elements, emission, emptyStream, fromEmission,
+  Baghouse, DryReactor, FgtTrain, GasCoolingTower, PLANT_FGT, WetScrubber, elements, emission, emptyStream, fromEmission,
   pKw, quenchWater, speciate, zeroLiquor,
 } from '../src/model/process';
 import { I, MW } from '../src/model/process/thermo/thermo';
 import { PulseSequencer } from '../src/model/control/pulseSequencer';
-import { loops, sanoInlet } from './helpers/fgtLoops';
+import { loops, refInlet } from './helpers/fgtLoops';
 
-const C = SANO_FGT;
+const C = PLANT_FGT;
 const gas = (nm3h: number, t: number, x: Record<string, number>, p = 1.0) => {
   const s = emptyStream(t, p);
   const k = nm3h / 3600 / 22.414;
   for (const [sp, f] of Object.entries(x)) s.n[(I as Record<string, number>)[sp]] = k * f;
   return s;
 };
-/** SANO tabel 4–6: GCT-uitlaat nominaal (195 °C, 49 875 Nm³/h) */
+/** referentie tabel 4–6: GCT-uitlaat nominaal (195 °C, 49 875 Nm³/h) */
 const gctOutlet = () => {
   const s = gas(49875, 195, { N2: 0.668, O2: 0.079, CO2: 0.061, H2O: 0.187 }, 0.995);
   s.n[I.HCl] = fromEmission(s, 3723) / MW.HCl;
@@ -50,14 +50,14 @@ describe('FGT: gaskoeltoren', () => {
   const run = (alr: number, s = 600) => {
     const t = new GasCoolingTower(C.gct);
     t.init(195, 190);
-    const g = sanoInlet();
+    const g = refInlet();
     const w = quenchWater(g, 195, 20, C.gct.alrRef * 0.65);
     for (let l = 0; l < 4; l++) { t.inputs.lanceWater[l] = w / 4; t.inputs.lanceAir[l] = (alr * w) / 4; }
     for (let k = 0; k < s; k++) t.step(1, g);
     return t;
   };
 
-  it('SANO nominaal: 300 → 195 °C, v < 2 m/s, ≥ 12 s, D32 < 50 µm, alles verdampt binnen enkele meters', () => {
+  it('referentie nominaal: 300 → 195 °C, v < 2 m/s, ≥ 12 s, D32 < 50 µm, alles verdampt binnen enkele meters', () => {
     const t = run(C.gct.alrRef);
     expect(t.out.tOut).toBeGreaterThan(190);
     expect(t.out.tOut).toBeLessThan(200);
@@ -94,7 +94,7 @@ describe('FGT: droge reactor + doekenfilter', () => {
     return { r, b, g, o, hcl: hcl / n, so2: so2 / n, seq };
   };
 
-  it('bicarbonaat NSR ≈ 1,15: ≥ 90 % HCl en SO2 (SANO: droge trap 90 %)', () => {
+  it('bicarbonaat NSR ≈ 1,15: ≥ 90 % HCl en SO2 (referentie: droge trap 90 %)', () => {
     const d = dry(60, 1000);
     expect(d.r.out.sr.soda).toBeGreaterThan(1.0);
     expect(d.r.out.sr.soda).toBeLessThan(1.25);
@@ -222,12 +222,12 @@ describe('FGT: verzadigingsquench en polishing scrubber', () => {
   });
 });
 
-describe('FGT: keten SANO', () => {
-  it('met eenvoudige regelkringen (en 5 kg/h actieve kool) haalt de keten de SANO-emissiegrenzen', () => {
+describe('FGT: keten referentie', () => {
+  it('met eenvoudige regelkringen (en 5 kg/h actieve kool) haalt de keten de referentie-emissiegrenzen', () => {
     const t = new FgtTrain(C);
     const L = loops(t);
     t.gct.init(195, 190); t.baghouse.init(185); t.scrubber.init(62, { Na: 0.3, Cl: 0.3 });
-    const g = sanoInlet();
+    const g = refInlet();
     const avg: Record<string, number> = { HCl: 0, SOx: 0, HF: 0, HBr: 0, dust: 0, PCDD: 0, Hg: 0 };
     let n = 0;
     for (let s = 0; s < 3 * 3600; s++) {

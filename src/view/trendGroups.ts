@@ -86,7 +86,7 @@ export const TREND_GROUPS: TrendGroup[] = [
   },
   {
     id: 'RESIDUE', title: 'Reactor & reststoffen', span: 3600,
-    note: 'PD-0010: recirculatie F-10002 (PIAS-10002, FI-10002) en transport naar de silo F-10001 (PIAS-10001, FI-10001), siloniveau en -gewicht, trechtertemperatuur en het stof na het filter. Een stijgende transportdruk wijst op een verstopping (AH → lijnfout).',
+    note: 'Recirculatie F-10002 (PIAS-10002, FI-10002) en transport naar de silo F-10001 (PIAS-10001, FI-10001), siloniveau en -gewicht, trechtertemperatuur en het stof na het filter. Een stijgende transportdruk wijst op een verstopping (AH → lijnfout).',
     pens: [ai('PIAS-10002', 'p recirc mbarg', 0, 1500), ai('FI-10002', 'recirc t/h', 0, 3), ai('PIAS-10001', 'p silo mbarg', 0, 1500), ai('FI-10001', 'naar silo t/h', 0, 5), ai('LI-10004', 'silo %', 0, 100), ai('WT-10001', 'silo t', 0, 100), ai('TI-10001', 'T trechter', 0, 250), ai('AIA-46043', 'stof na filter', 0, 50)],
   },
   {

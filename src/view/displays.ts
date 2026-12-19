@@ -25,7 +25,6 @@ export interface DisplayDef {
   /** tekst op de navigatieknop */
   nav: string;
   title: string;
-  revisions: string[];
   /** unit waarvan het alarmrollup-kleur op de navigatieknop komt */
   unit?: string;
   /** extra units voor alarm-rollup (naast `unit`) */
@@ -38,7 +37,7 @@ export interface DisplayDef {
 }
 
 const trendDisplay: DisplayDef = {
-  id: 'TRENDS', nav: 'Trends', title: 'ROTARY KILN TRENDS', revisions: [], level: 2,
+  id: 'TRENDS', nav: 'Trends', title: 'ROTARY KILN TRENDS', level: 2,
   build(app) {
     const W = 1600, H = 900;
     const { outer, stage } = makeStage(W, H);
@@ -74,5 +73,5 @@ export const DISPLAYS: DisplayDef[] = [
   analysisDisplay,
   trendDisplay,
 ];
-export const DISPLAY_SET = { name: 'Struga', home: 'HOME' };
+export const DISPLAY_SET = { name: 'Rotary kiln', home: 'HOME' };
 export const displayChildren = (id: string): DisplayDef[] => DISPLAYS.filter((d) => d.parent === id);

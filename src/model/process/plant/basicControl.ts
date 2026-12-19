@@ -1,7 +1,7 @@
 /**
  * TIJDELIJKE basisregeling ("stand-in DCS") om het procesmodel te testen en in bedrijf te brengen zolang de DCS-laag
  * (DeltaV-blokken, SFC's, BMS, alarmen uit HDPE-OTS) nog niet gekoppeld is. Werkt uitsluitend via de tag-IO van de
- * plant, zoals de echte DCS straks. De regelfilosofie volgt de Blue Paper Process Description (OXI-modus):
+ * plant, zoals de echte DCS straks. De regelfilosofie volgt de Process Description van de referentie-installatie (OXI-modus):
  *
  *  PIC-2207  kiln-druk          → ID-fan toerental (direct: druk te hoog → sneller)
  *  TIC-2304  kiln-uitlaat (OXI) → KCA-toerental (direct: te warm → meer lucht), TV-2304 100 % boven min-toerental

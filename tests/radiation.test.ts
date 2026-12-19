@@ -3,14 +3,14 @@ import ref from './radiation.vba.json';
 import { absgas, emalo, emsic, emslak, epsgas, epsstof, krw, kslak, vlem } from '../src/model/process/thermo/radiation';
 
 /**
- * Referentiewaarden: de VBA-functies uit TRADEBE_EFW_HMB_Model_Rev0.xls, letterlijk uitgevoerd in LibreOffice
+ * Referentiewaarden: de VBA-functies uit EFW-HMB-model (VBA), letterlijk uitgevoerd in LibreOffice
  * (Option VBASupport 1). Alle punten liggen binnen het geldigheidsgebied van de VBA.
  */
 const close = (a: number, b: number, what: string): void => {
   expect(Math.abs(a - b), `${what}: TS ${a} ↔ VBA ${b}`).toBeLessThan(1e-9 + 1e-9 * Math.abs(b));
 };
 
-describe('straling: TypeScript = VBA (Seghers-sheet)', () => {
+describe('straling: TypeScript = VBA (ontwerpsheet)', () => {
   it(`epsgas – ${ref.epsgas.length} punten`, () => {
     for (const [pc, pw, t, S, p, v] of ref.epsgas) close(epsgas(pc, pw, t, S, p), v, `epsgas(${pc},${pw},${t},${S})`);
   });

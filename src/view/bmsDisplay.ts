@@ -55,7 +55,7 @@ export function makeBmsDisplay(which: 'rk' | 'scc'): DisplayDef {
   const airPid = which === 'rk' ? 'FICAS-02001' : 'FICAS-06008';
   const STEP_INFO = stepInfo(which);
   return {
-  id: which === 'rk' ? 'BMS' : 'BMS2', nav: which === 'rk' ? 'BMS kiln' : 'BMS SCC', title: `BURNER MANAGEMENT SYSTEM – ${seqTag} (${burner}, LFO)`, revisions: ['EN 746-2'], unit: burner, units: [burner, which === 'rk' ? 'F-05001' : 'F-06001'], level: 3, parent: which === 'rk' ? 'KILN' : 'SCC',
+  id: which === 'rk' ? 'BMS' : 'BMS2', nav: which === 'rk' ? 'BMS kiln' : 'BMS SCC', title: `BURNER MANAGEMENT SYSTEM – ${seqTag} (${burner}, LFO)`, unit: burner, units: [burner, which === 'rk' ? 'F-05001' : 'F-06001'], level: 3, parent: which === 'rk' ? 'KILN' : 'SCC',
   build(app) {
     const { outer, stage } = makeStage(W, H);
     const svg = s('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'pid-svg' });
@@ -147,7 +147,7 @@ export function makeBmsDisplay(which: 'rk' | 'scc'): DisplayDef {
         confirmButton('TRIP', 'Manual burner trip – click twice to confirm', () => seq.trip('Handmatige brandertrip (operator)'), { cls: 'bms-btn mft', question: `Manual burner trip of ${burner}?` }),
       ), estop),
       h('div', { class: 'bms-btns', style: 'grid-template-columns:repeat(3,1fr)' },
-        modeMod = cmd('MOD', 'mode', () => res(seq.setMode('MOD')), 'Modulating: the temperature controller sets the oil flow (FD 02.10 KBU.MODE = MOD)'),
+        modeMod = cmd('MOD', 'mode', () => res(seq.setMode('MOD')), 'Modulating: the temperature controller sets the oil flow'),
         modeOnOff = cmd('ON/OFF', 'mode', () => res(seq.setMode('ONOFF')), `ON/OFF at fixed load ${seq.cfg.onOff?.load ?? '–'} %: off above ${seq.cfg.onOff?.off ?? '–'} °C, on below ${seq.cfg.onOff?.on ?? '–'} °C`),
         cmd('PURGE LANCE', 'reset', () => res(seq.purgeLance()), 'Blow the oil lance clean with cleaning air after a TRIP (burner off)'),
       )));

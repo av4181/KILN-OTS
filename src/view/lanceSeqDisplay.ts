@@ -1,6 +1,6 @@
 /**
- * L4-sequentiedisplay per vloeistoflans (één per lijn: EM-03001 … EM-06002), in de stijl van de Europem-sequentiediagrammen
- * (FD 2181-439-CL-02.7 SCR/SNCR): stappenketen met transitievoorwaarden C1 … C9 / C99, commando's, startvoorwaarden,
+ * L4-sequentiedisplay per vloeistoflans (één per lijn: EM-03001 … EM-06002), in de stijl van de sequentiediagrammen
+ * (FD 02.7 SCR/SNCR): stappenketen met transitievoorwaarden C1 … C9 / C99, commando's, startvoorwaarden,
  * stopvoorwaarden en vergrendelingen (geforceerde stop), plus de lijn zelf onderaan.
  */
 import type { App } from './app';
@@ -28,7 +28,7 @@ const STEP_INFO: Record<number, string> = {
 
 export function makeLanceSeqDisplay(lineId: string, parent: string): DisplayDef {
   return {
-    id: `LS-${lineId}`, nav: `${lineId} seq`, title: `LANCE SEQUENCE ${lineId}`, revisions: ['FD 2181-439-CL-02.7 (pattern)'], level: 4, parent,
+    id: `LS-${lineId}`, nav: `${lineId} seq`, title: `LANCE SEQUENCE ${lineId}`, level: 4, parent,
     units: [lineId.replace(/[AB]$/, '')],
     build(app) {
       const { outer, stage } = makeStage(W, H);
@@ -44,7 +44,7 @@ export function makeLanceSeqDisplay(lineId: string, parent: string): DisplayDef 
         area(900, 40, 680, 300, 'START CONDITIONS (C1)'),
         area(555, 355, 520, 230, 'STOP CONDITIONS → step 5 (with lance purge)'),
         area(1090, 355, 490, 230, 'FORCED STOP / INTERLOCKS → step 0'),
-        area(555, 600, 1025, 290, `${L.lance} ${L.name.toUpperCase()} – P&ID ${L.pid}`),
+        area(555, 600, 1025, 290, `${L.lance} ${L.name.toUpperCase()}`),
       );
       // ── stappenketen ────────────────────────────────────────────────────────────────────────────────────────────────
       const bw = 300, bh = 40, x = 40, y0 = 66, dy = 88;

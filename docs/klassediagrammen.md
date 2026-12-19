@@ -26,7 +26,7 @@ classDiagram
   namespace model_process {
     class RotaryKilnPlant
     class RotaryKiln
-    class StrugaFeed
+    class SolidWasteFeed
     class OilBurnerSkid
     class GasNetwork
     class GasZone
@@ -103,7 +103,7 @@ classDiagram
   KilnWorld "1" *-- "1" Plant : plant
   KilnWorld "1" *-- "1" RotaryKilnPlant : k
   KilnWorld "1" *-- "1" BasicControl : bc
-  KilnWorld "1" *-- "1" StrugaFeed : feed
+  KilnWorld "1" *-- "1" SolidWasteFeed : feed
   KilnWorld "1" *-- "2" BurnerUnit : rk, scc
   KilnWorld "1" *-- "1" SccUnit : sccu
   KilnWorld "1" *-- "*" LanceUnit : lances
@@ -2123,7 +2123,7 @@ classDiagram
 
 ## Model · Process – kiln, lansen & voeding
 
-De draaitrommeloven zelf (RotaryKiln, KilnDrive), lansen (LiquidLance), de natte ontslakker (WetAshConveyor) en de vaste voeding (StrugaFeed met Cylinder/BinLift, RamFeeder).
+De draaitrommeloven zelf (RotaryKiln, KilnDrive), lansen (LiquidLance), de natte ontslakker (WetAshConveyor) en de vaste voeding (SolidWasteFeed met Cylinder/BinLift, RamFeeder).
 
 ```mermaid
 classDiagram
@@ -2174,7 +2174,7 @@ classDiagram
     +avHatch : number
     +avShort : number
   }
-  class StrugaFeed {
+  class SolidWasteFeed {
     +ro tag : 'FEED'
     +ro cfg : FeedCfg
     +apronRun : boolean
@@ -2605,11 +2605,11 @@ classDiagram
   <<model_thermo>> Wall
   class Wall:::ext
   BinLift "1" *-- "3" Cylinder : clamp, lift, flap
-  Malfunctional <|.. StrugaFeed
-  StrugaFeed --> "1" FeedCfg : cfg
-  StrugaFeed "1" *-- "5" Cylinder : ram, hatch, door…
-  StrugaFeed "1" o-- "*" BinLift : bins
-  StrugaFeed ..> MalfunctionDef : use
+  Malfunctional <|.. SolidWasteFeed
+  SolidWasteFeed --> "1" FeedCfg : cfg
+  SolidWasteFeed "1" *-- "5" Cylinder : ram, hatch, door…
+  SolidWasteFeed "1" o-- "*" BinLift : bins
+  SolidWasteFeed ..> MalfunctionDef : use
   Malfunctional <|.. RamFeeder
   RamFeeder --> "1" RamCfg : cfg
   RamFeeder ..> MalfunctionDef : use
@@ -3065,7 +3065,7 @@ classDiagram
     +plant : Plant
     +k : RotaryKilnPlant
     +bc : BasicControl
-    +feed : StrugaFeed
+    +feed : SolidWasteFeed
     +rk : BurnerUnit
     +scc : BurnerUnit
     +sccu : SccUnit
@@ -3178,8 +3178,8 @@ classDiagram
     +const FAN_MIN
     +const KILN_SEQ_CFG : BurnerSeqCfg
     +const SCC_SEQ_CFG : BurnerSeqCfg
-    +const STRUGA_LANCES : LanceCfg[]
-    +const STRUGA_DESIGN : Design
+    +const PLANT_LANCES : LanceCfg[]
+    +const PLANT_DESIGN : Design
     +buildKilnWorld(state: 'cold' | 'hot') KilnWorld
     +resetAis(w: KilnWorld) void
     +initColdKiln(w: KilnWorld) void
@@ -3257,9 +3257,9 @@ classDiagram
   class RotaryKilnPlant
   <<model_plant>> RotaryKilnPlant
   class RotaryKilnPlant:::ext
-  class StrugaFeed
-  <<model_kiln>> StrugaFeed
-  class StrugaFeed:::ext
+  class SolidWasteFeed
+  <<model_kiln>> SolidWasteFeed
+  class SolidWasteFeed:::ext
   BurnerUnitOpts "1" o-- "1" Plant : plant
   BurnerUnitOpts "1" o-- "1" RotaryKilnPlant : k
   BurnerUnitOpts "1" o-- "1" OilBurnerSkid : skid
@@ -3283,7 +3283,7 @@ classDiagram
   KilnWorld "1" *-- "1" Plant : plant
   KilnWorld "1" *-- "1" RotaryKilnPlant : k
   KilnWorld "1" *-- "1" BasicControl : bc
-  KilnWorld "1" *-- "1" StrugaFeed : feed
+  KilnWorld "1" *-- "1" SolidWasteFeed : feed
   KilnWorld "1" *-- "2" BurnerUnit : rk, scc
   KilnWorld "1" *-- "1" SccUnit : sccu
   KilnWorld "1" *-- "*" LanceUnit : lances
@@ -3316,7 +3316,7 @@ classDiagram
   mod_controller_kilnWorld ..> RotaryKilnPlant : create
   mod_controller_kilnWorld ..> BasicControl : create
   mod_controller_kilnWorld ..> OilBurnerSkid : create
-  mod_controller_kilnWorld ..> StrugaFeed : create
+  mod_controller_kilnWorld ..> SolidWasteFeed : create
   mod_controller_kilnWorld ..> KilnWorld : returns
   mod_controller_kilnWorld ..> BurnerSeqCfg : instance
   mod_controller_kilnWorld ..> LanceCfg : instance

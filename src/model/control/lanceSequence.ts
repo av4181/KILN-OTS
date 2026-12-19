@@ -1,10 +1,10 @@
 /**
- * Sequentie van één vloeistoflans (liquid waste injection), afgeleid van de Europem-sequenties voor ureuminjectie
- * (FD 2181-439-CL-02.7 SCR/SNCR: init → start conditions → verneveling open → doseren → debietregeling vrij →
+ * Sequentie van één vloeistoflans (liquid waste injection), afgeleid van de standaardsequenties voor ureuminjectie
+ * (FD 02.7 SCR/SNCR: init → start conditions → verneveling open → doseren → debietregeling vrij →
  * stop debiet → verneveling dicht) en aangevuld voor afvalvloeistoffen:
  *   - blokkleppen (dubbele afsluiting) in plaats van de doseerpomp: de vloeistof komt van de klantgrens (TIALOC/CLIENT);
  *   - na een normale stop wordt de lans met vernevelingslucht doorgeblazen (zoals het "T/N lance purging" in de
- *     M&S BMS-beschrijving §6.2.2); na een geforceerde stop blijft de lans "niet doorgeblazen" tot PURGE;
+ *     BMS-beschrijving BMS-beschrijving §6.2.2); na een geforceerde stop blijft de lans "niet doorgeblazen" tot PURGE;
  *   - vergrendelingen (FD 02.7 §2.4): vrijgave van de kamer/brander, vernevelingslucht laag-laag, noodstop.
  *
  * Stappen

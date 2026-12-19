@@ -1,10 +1,10 @@
 /**
- * Ketel in de Struga-wereld: water-/stoomkringloop (waterSteam.ts) gekoppeld aan de SCC, DCS-units PID 0007 / 0008
+ * Ketel in de wereld: water-/stoomkringloop (waterSteam.ts) gekoppeld aan de SCC, DCS-units P&ID
  * (bfwUnit.ts, boilerUnit.ts), SIS-trips naar de noodschoorsteen en de DCS-startvoorwaarde van de branders.
  */
 import { describe, expect, it } from 'vitest';
 import { buildKilnWorld, setBoilerOff, ID_FAN_SIS_MIN } from '../src/controller/kilnWorld';
-import { WaterSteamCycle, B14_WATER_STEAM } from '../src/model/process/boiler/waterSteam';
+import { WaterSteamCycle, PLANT_WATER_STEAM } from '../src/model/process/boiler/waterSteam';
 import { BlowdownVessel } from '../src/model/process/boiler/blowdown';
 import { Deaerator } from '../src/model/process/boiler/deaerator';
 import { validateBoiler } from '../src/model/process/boiler/config';
@@ -20,11 +20,11 @@ function gas(kg: number, t: number) {
 }
 
 describe('fysica: inspuitkoeler, ontgasserverwarming, spuivat met niveaugeregelde afvoer', () => {
-  it('B14 is geldig met de inspuitkoeler na SH1 (stoomconditionering)', () => {
-    expect(validateBoiler(B14_WATER_STEAM.boiler).errors).toEqual([]);
+  it('ref. is geldig met de inspuitkoeler na SH1 (stoomconditionering)', () => {
+    expect(validateBoiler(PLANT_WATER_STEAM.boiler).errors).toEqual([]);
   });
   it('inspuiting verlaagt de exporttemperatuur; de trommel levert stoom = export − inspuiting', () => {
-    const c = new WaterSteamCycle(B14_WATER_STEAM);
+    const c = new WaterSteamCycle(PLANT_WATER_STEAM);
     const g = gas(9.5, 1150);
     Object.assign(c.inputs, { bfwPumps: [true, false], transferPumps: [true, false], xv08001: true, xv08002: true, pcv08001: 0.45, pcv07002: 0.4, fcv08001: 0.5, tcv08012: 0 });
     c.initHot(g);
@@ -33,13 +33,13 @@ describe('fysica: inspuitkoeler, ontgasserverwarming, spuivat met niveaugeregeld
     c.inputs.tcv08012 = 0.6;
     for (let k = 0; k < 60; k++) c.step(1, g);
     const o = c.boiler.out;
-    expect(c.flows.spray).toBeCloseTo(0.6 * (B14_WATER_STEAM.boiler.steam.sprayMax ?? 0), 6);
+    expect(c.flows.spray).toBeCloseTo(0.6 * (PLANT_WATER_STEAM.boiler.steam.sprayMax ?? 0), 6);
     expect(o.steam.t).toBeLessThan(t0 - 3);
     // stoomzijdige massabalans: afsluiterdebiet = trommelstoom + inspuiting
     expect(o.steam.m).toBeGreaterThan(c.flows.spray);
   });
   it('zonder voedingswaterpomp geen voeding en geen inspuiting', () => {
-    const c = new WaterSteamCycle(B14_WATER_STEAM);
+    const c = new WaterSteamCycle(PLANT_WATER_STEAM);
     const g = gas(9.5, 1150);
     Object.assign(c.inputs, { bfwPumps: [false, false], xv08001: true, pcv08001: 0.45, fcv08001: 1, tcv08012: 1 });
     c.initHot(g);
@@ -48,7 +48,7 @@ describe('fysica: inspuitkoeler, ontgasserverwarming, spuivat met niveaugeregeld
     expect(c.flows.spray).toBe(0);
   });
   it('ontgasser: verwarmingsstoom (TCV-07003) warmt koud water op', () => {
-    const da = new Deaerator(B14_WATER_STEAM.deaerator);
+    const da = new Deaerator(PLANT_WATER_STEAM.deaerator);
     da.initCold(20);
     da.inputs.pegSupply = { p: 5, h: Wt.h(5, 160) };
     da.inputs.heatValve = 1;
@@ -57,8 +57,8 @@ describe('fysica: inspuitkoeler, ontgasserverwarming, spuivat met niveaugeregeld
     expect(da.out.heat).toBeGreaterThan(0.2);
   });
   it('spuivat: afvoerklep houdt het niveau, de koelspiraal koelt zonder massa toe te voegen', () => {
-    const bdv = new BlowdownVessel(B14_WATER_STEAM.blowdownVessel, 90);
-    const H = B14_WATER_STEAM.blowdownVessel.height;
+    const bdv = new BlowdownVessel(PLANT_WATER_STEAM.blowdownVessel, 90);
+    const H = PLANT_WATER_STEAM.blowdownVessel.height;
     const inflow = [{ m: 0.05, h: 1087 }];
     let ix = 0.2;
     for (let k = 0; k < 3600; k++) {
@@ -73,7 +73,7 @@ describe('fysica: inspuitkoeler, ontgasserverwarming, spuivat met niveaugeregeld
   });
 });
 
-describe('Struga warm: ketel in bedrijf met de DCS-regelingen (PID 0007 / 0008)', () => {
+describe('warm: ketel in bedrijf met de DCS-regelingen (P&ID)', () => {
   const w = buildKilnWorld('hot');
   const p = w.plant;
   it('stabiel: trommelniveau en -druk op SP, driepuntsregeling, ontgasser op druk, export naar de rendering', () => {
@@ -111,7 +111,7 @@ describe('Struga warm: ketel in bedrijf met de DCS-regelingen (PID 0007 / 0008)'
   });
 });
 
-describe('Struga koud: ketel buiten bedrijf blokkeert de branderstart (DCS) tot de trommel gevuld is', () => {
+describe('koud: ketel buiten bedrijf blokkeert de branderstart (DCS) tot de trommel gevuld is', () => {
   const w = buildKilnWorld('cold');
   const p = w.plant;
   setBoilerOff(w);

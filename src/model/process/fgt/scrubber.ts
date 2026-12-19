@@ -1,5 +1,5 @@
 /**
- * Natte rookgasreiniging (SANO §4.5): verzadigingsquench + polishing scrubber (gepakte kolom) met één gemeenschappelijke
+ * Natte rookgasreiniging (referentie §4.5): verzadigingsquench + polishing scrubber (gepakte kolom) met één gemeenschappelijke
  * wasvloeistof in de sump van de scrubber, en de bufferspui naar de gaskoeltoren.
  *
  * Verzadigingsquench (DTS-0051): de recirculatievloeistof koelt het gas tot (bijna) verzadiging. Model:
@@ -302,7 +302,7 @@ export class WetScrubber {
 }
 
 /**
- * Buffertank tussen de scrubberspui en de gaskoeltoren (SANO: spui gaat terug naar de GCT, aangevuld met
+ * Buffertank tussen de scrubberspui en de gaskoeltoren (referentie: spui gaat terug naar de GCT, aangevuld met
  * industriewater om het debiet constant te houden). Volledig gemengd.
  */
 export interface BufferCfg {

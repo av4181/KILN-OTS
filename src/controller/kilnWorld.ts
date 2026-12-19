@@ -1,26 +1,26 @@
 /**
- * Koppeling procesmodel ↔ DCS voor de Struga rotary kiln (laag 1 ↔ laag 2), volgens de P&ID's B14.10980-ENG-PRO-PD-0001 t/m
- * -0006 (voeding, kiln, lansen, SCC + ontslakking, kilnbrander, SCC-brander).
+ * Koppeling procesmodel ↔ DCS voor de rotary kiln (laag 1 ↔ laag 2), volgens de P&ID's
+ * (voeding, kiln, lansen, SCC + ontslakking, kilnbrander, SCC-brander).
  *
  * Alleen DCS-/SPLC-bubbels (cirkel in vierkant, al dan niet met ruit) worden modules; lokale instrumenten (cirkel) niet.
  * Discrete eindschakelaars (ZSO/ZSC/ZC/ZSH/ZSL/ZSB/ZSA) zijn DCS-ingangen zonder eigen module: ze verschijnen als
  * terugmelding op het display en sturen de equipment modules.
  *
  * Deelconfiguraties:
- *   burnerUnit.ts  B-02001 (P&ID 0005, SEQ-02001) en B-04001 (P&ID 0006, SEQ-04001): LFO-skid, F-05001 / F-06001, BMS
- *   lanceUnit.ts   L-02001, L-02002, L-04001 (P&ID 0003), L-02003 (P&ID 0005), L-04002 (P&ID 0006)
- *   sccUnit.ts     I-04001 SCC, F-04001, noodschoorsteen XV-04001, C-04001 ontslakker (P&ID 0004)
+ *   burnerUnit.ts  B-02001 (SEQ-02001) en B-04001 (SEQ-04001): LFO-skid, F-05001 / F-06001, BMS
+ *   lanceUnit.ts   L-02001, L-02002, L-04001, L-02003, L-04002
+ *   sccUnit.ts     I-04001 SCC, F-04001, noodschoorsteen XV-04001, C-04001 ontslakker
  *
  * Regelingen kiln (interpretatie van de signaallijnen):
- *   TICS-04002 (kiln-uitlaat 2oo3, PID 0004) split range: 50–100 % → TCV-05001 (LFO B-02001, PID 0005),
+ *   TICS-04002 (kiln-uitlaat 2oo3) split range: 50–100 % → TCV-05001 (LFO B-02001),
  *              0–50 % → extra primaire lucht ("kiln-temperatuur via verbrandingslucht", PD); CAS-SP voor de lansen
- *   AIC-08004  (O2 ketel-uitlaat AIAS-08004, PID 0008) → extra lucht bij laag O2 (hoge keuze met TICS-04002)
+ *   AIC-08004  (O2 ketel-uitlaat AIAS-08004) → extra lucht bij laag O2 (hoge keuze met TICS-04002)
  *   FY-02001   lucht-SP = max(min. lucht, λ·stoich. lucht afval (20-min gem.) en kiln-lansen + max(extra lucht TIC, AIC))
  *   FICAS-02001 (FT-02001) split: 0–30 % → TCV-02001 (FO) knijpt bij minimumtoerental, 30–100 % → SIC-02002 (VSD M-02001)
- *   PIC-02006  kilndruk → ID-fan (PID 0014, rand van het model)
+ *   PIC-02006  kilndruk → ID-fan (rand van het model)
  *   PICS-02001 2oo3 kilndruk SH → BMS-trip + voeding stop ; PICAS-02004 / PIAS-02003 SLL (luchtdruk kiln-inlaat)
  *
- * Voeding (P&ID 0001): EM-01005 voedingscyclus (kleppen-luchtsluis → luik → pusher, ≈ 20 cycli/h), EM-01001 vatenlader,
+ * Voeding: EM-01005 voedingscyclus (kleppen-luchtsluis → luik → pusher, ≈ 20 cycli/h), EM-01001 vatenlader,
  * EM-01003/EM-01004 bakkenkippers. Vergrendelingen uit PD §2.1 als DC-condities.
  *
  * VOORLOPIGE TAGS (actuatoren hebben op de P&ID enkel eindschakelaars of geen tag): XV-01001 (bovenste kleppen),
@@ -29,7 +29,7 @@
  * AIC-08004, SEQ-02001/SEQ-04001, BZY-05001/06001, SIC-04001, SIC-04002, TIC-04001, M-04002, XV-04002, EM-xxxxx.
  *
  * Wat nog op de tijdelijke basisregeling (model/process/plant/basicControl.ts) draait: de ID-fan-randvoorwaarde en de
- * (bij Struga niet aanwezige) rookgasrecirculatie; alle andere schrijfacties komen van de DCS hieronder.
+ * (bij niet aanwezige) rookgasrecirculatie; alle andere schrijfacties komen van de DCS hieronder.
  */
 import { Plant } from '../model/control/plant';
 import { AnalogInput } from '../model/control/ai';
@@ -42,7 +42,7 @@ import { RotaryKilnPlant } from '../model/process/plant/plant';
 import { BasicControl } from '../model/process/plant/basicControl';
 import { OilBurnerSkid, B02001_OIL, B04001_OIL } from '../model/process/burner/oilSkid';
 import type { GasValve } from '../model/process/burner/gasValve';
-import { StrugaFeed, type Cylinder } from '../model/process/feed/feed';
+import { SolidWasteFeed, type Cylinder } from '../model/process/feed/feed';
 import type { LanceCfg } from '../model/process/kiln/lance';
 import { DESIGN, type Design } from '../model/process/plant/design';
 import { CLAMP_CFG, CYL_CFG, IGN_CFG, LIFT_CFG, MOTOR_CFG, RAM_CFG, VALVE_CFG, W, dcsKit, med3 } from './dcsKit';
@@ -52,10 +52,10 @@ import { buildAnalysers } from './analyzerUnit';
 import { buildSccUnit, type SccUnit } from './sccUnit';
 import { buildBoilerUnit, type BoilerUnit } from './boilerUnit';
 import { buildBfwUnit, type BfwUnit } from './bfwUnit';
-import { WaterSteamCycle, B14_WATER_STEAM } from '../model/process/boiler/waterSteam';
+import { WaterSteamCycle, PLANT_WATER_STEAM } from '../model/process/boiler/waterSteam';
 import { mwMix } from '../model/process/thermo/thermo';
 import { FgtTrain } from '../model/process/fgt/train';
-import { SANO_FGT } from '../model/process/fgt/projects';
+import { PLANT_FGT } from '../model/process/fgt/projects';
 import { kgGas } from '../model/process/fgt/stream';
 import { buildFgtUnit, type FgtUnit } from './fgtUnit';
 import { buildIdFanUnit, type IdFanUnit } from './idFanUnit';
@@ -72,7 +72,7 @@ export const AIR_MIN = 4000; // Nm³/h minimale primaire lucht in bedrijf
 /** FICAS-02001 split: onder deze uitgang knijpt TCV-02001, erboven regelt het toerental */
 export const FIC_SPLIT = 30;
 export const FAN_MIN = 0.2;
-/** rekenstap van de water-/stoomkringloop in de Struga-wereld [s] */
+/** rekenstap van de water-/stoomkringloop in de wereld [s] */
 export const WS_DT = 2;
 
 /** valve proving voor de olietreinen (mbarg tussen de blokkleppen) */
@@ -85,7 +85,7 @@ export const KILN_SEQ_CFG: BurnerSeqCfg = {
   fsll: 2000, pFuelLL: 5000, pFuelHH: 9500, pIaL: 3, tStackHH: 1400, flameOn: 20, ffrt: 3,
   heat: { t1: 400, t2: 700, sp: 1000, rate: 60 }, wastePermissive: 850, coolEnd: 250, vps: OIL_VPS,
   flameMode: 'pilotMain', vents: false,
-  // FD 2181-439-CL-02.10 / M&S BMS / Lanxess SRS: 3 ontstekingspogingen (vloeibare brandstof), 60 s doorblazen ertussen,
+  // FD 02.10 / BMS-beschrijving BMS /  SRS: 3 ontstekingspogingen (vloeibare brandstof), 60 s doorblazen ertussen,
   // ontstekingsvrijgave 10 min na het voorspoelen; opwarmprofiel 300 s op 400 °C, 50 °C/h tot 700 °C, 100 °C/h tot het SP
   ignitionTrials: 3, retryWait: 60, ignitionRelease: 600,
   heatProfile: { hold: 300, rate1: 50, rate2: 100 },
@@ -142,8 +142,8 @@ export const SCC_SEQ_CFG: BurnerSeqCfg = {
   },
 };
 
-/** vloeistoflansen Struga (P&ID 0003/0005/0006); capaciteiten en drukken zijn aannames (niet in de aangeleverde documenten) */
-export const STRUGA_LANCES: LanceCfg[] = [
+/** vloeistoflansen deze installatie; capaciteiten en drukken zijn aannames (niet in de aangeleverde documenten) */
+export const PLANT_LANCES: LanceCfg[] = [
   { tag: 'L-02001', name: 'RK LCV waste', fuelId: 'LLC', target: 'kiln', maxKgh: 600, pPumpBarg: 8, atomizing: true, atomMaxNm3h: 150, pAtomNomBarg: 3, density: 1010, doubleBlock: true },
   { tag: 'L-02002', name: 'RK pasty waste', fuelId: 'SLU', target: 'kiln', maxKgh: 500, pPumpBarg: 15, atomizing: false, density: 1100, strokeTime: 8, doubleBlock: true },
   { tag: 'L-02003A', name: 'RK HCV waste', fuelId: 'LHC', target: 'kiln', maxKgh: 300, pPumpBarg: 8, atomizing: true, atomMaxNm3h: 120, pAtomNomBarg: 3, density: 900, doubleBlock: true },
@@ -152,10 +152,10 @@ export const STRUGA_LANCES: LanceCfg[] = [
   { tag: 'L-04002A', name: 'SCC HCV waste', fuelId: 'LHC', target: 'scc', maxKgh: 300, pPumpBarg: 8, atomizing: true, atomMaxNm3h: 120, pAtomNomBarg: 3, density: 900, doubleBlock: true },
   { tag: 'L-04002B', name: 'SCC HCV halogen waste', fuelId: 'LHX', target: 'scc', maxKgh: 250, pPumpBarg: 8, atomizing: true, pAtomNomBarg: 3, density: 1150, doubleBlock: true },
 ];
-/** Struga: eigen lansen en grotere branderventilatoren F-05001 / F-06001 (6 MW LFO, λ 1,3 → ≈ 9000 Nm³/h, aanname) */
-export const STRUGA_DESIGN: Design = {
+/** eigen lansen en grotere branderventilatoren F-05001 / F-06001 (6 MW LFO, λ 1,3 → ≈ 9000 Nm³/h, aanname) */
+export const PLANT_DESIGN: Design = {
   ...DESIGN,
-  lances: STRUGA_LANCES as Design['lances'],
+  lances: PLANT_LANCES as Design['lances'],
   fans: { ...DESIGN.fans, kbu: { ...DESIGN.fans.kbu, qDesign: 2.6, dpDesign: 4500, dpShutoff: 6000 }, sbu: { ...DESIGN.fans.sbu, qDesign: 2.6, dpDesign: 4500, dpShutoff: 6000 } },
   av: { ...DESIGN.av, burnerRegister: 0.05 },
   volumes: { ...DESIGN.volumes, kbuHdr: 4, sbuHdr: 4 },
@@ -165,21 +165,21 @@ export interface KilnWorld {
   plant: Plant;
   k: RotaryKilnPlant;
   bc: BasicControl;
-  feed: StrugaFeed;
+  feed: SolidWasteFeed;
   /** steunbranders: B-02001 (kiln, SEQ-02001) en B-04001 (SCC, SEQ-04001) */
   rk: BurnerUnit;
   scc: BurnerUnit;
   /** SCC I-04001, F-04001, noodschoorsteen, ontslakker C-04001 */
   sccu: SccUnit;
   lances: LanceUnit[];
-  /** water-/stoomkringloop (ketel B-08001, ontgasser, buffertank, spuivat) en de DCS-units PID 0007 / 0008 */
+  /** water-/stoomkringloop (ketel B-08001, ontgasser, buffertank, spuivat) en de DCS-units P&ID */
   ws: WaterSteamCycle;
   boiler: BoilerUnit;
   bfw: BfwUnit;
   /** rookgasreiniging (fysica) en haar DCS-configuratie */
   fgt: FgtTrain;
   fgtu: FgtUnit;
-  /** ID-fan F-14001 (HS-motor M-14001, SIC-14001) en schouw T-14001 (PID 0014) */
+  /** ID-fan F-14001 (HS-motor M-14001, SIC-14001) en schouw T-14001 */
   idfu: IdFanUnit;
   /** = rk.seq / rk.io (kiln-BMS, voor bestaande schermen en scenario's) */
   seq: BurnerSequence;
@@ -201,10 +201,10 @@ export const FEED_RAMP = { idle: 900, min: 0.25, ramp: 1200 };
 export const KILN_FRONT = { high: 1000, override: 730, block: 680, release: 720 } as const;
 
 export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
-  const plant = new Plant('Struga Rotary Kiln', 7, 'RK_AREA', 'CTLR-RK1');
+  const plant = new Plant('Rotary Kiln', 7, 'RK_AREA', 'CTLR-RK1');
   plant.addNode({ name: 'CTLR-RK1', type: 'Controller', primaryOk: true, secondaryOk: true });
   plant.addNode({ name: 'SPLC-RK1', type: 'Controller', primaryOk: true, secondaryOk: true });
-  const k = new RotaryKilnPlant(STRUGA_DESIGN);
+  const k = new RotaryKilnPlant(PLANT_DESIGN);
   const bc = new BasicControl(k);
   bc.on.kbu = false;
   bc.on.sbu = false;
@@ -213,14 +213,14 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   const lfo = () => k.fuels.get('LFO');
   const rkSkid = new OilBurnerSkid(B02001_OIL, lfo);
   const sccSkid = new OilBurnerSkid(B04001_OIL, lfo);
-  const feed = new StrugaFeed();
+  const feed = new SolidWasteFeed();
   feed.bulk = (id) => (k.fuels.has(id) ? k.fuels.get(id).density : 400);
   feed.blend = { ...DESIGN.ram.blend };
   k.ext.feed = feed;
   k.ext.burner = rkSkid;
   k.ext.sccBurner = sccSkid;
-  const ws = new WaterSteamCycle(B14_WATER_STEAM);
-  const fgt = new FgtTrain(SANO_FGT);
+  const ws = new WaterSteamCycle(PLANT_WATER_STEAM);
+  const fgt = new FgtTrain(PLANT_FGT);
   const esd = { hs100: false, s: [false, false, false] as [boolean, boolean, boolean] };
   // 12 cycli/h ≈ 2,1 t/h afval: de doorzet waarop de warme toestand (initHot) in evenwicht is (kiln-uitlaat ~SP met
   // TICS-04002 ~33 % in het extra-luchtgebied); met 20/h liep de kiln naar 1055 °C bij maximale primaire lucht
@@ -265,7 +265,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   let fgtu!: FgtUnit;
   const seqRef = (): BurnerSequence => rk.seq;
 
-  // P&ID 0001 – voeding
+  // P&ID – voeding
   ai('LIAS-01001', 'Feeding chute C-01005 level (LT-01001)', U.CHUTE, '%', 0, 100, [W('WARNING', 'HI_ALM', 80), W('CRITICAL', 'HI_HI_ALM', 90)], () => feed.topLevel, 0, 2);
   ai('WIAS-01001', 'Feeding chute C-01005 weight (WT-01001)', U.CHUTE, 'kg', 0, 3000, [W('WARNING', 'HI_ALM', 1500), W('CRITICAL', 'HI_HI_ALM', 2000)], () => (feed.wt01001Fail ? 0 : feed.topKg), 0, 2);
   const tiaA = ai('TIAS-01001A', 'Feeding chute temperature A (SPLC)', U.CHUTE, 'degC', 0, 400, [W('WARNING', 'HI_ALM', 80), W('CRITICAL', 'HI_HI_ALM', 120)], () => feed.chuteT, 0, 10);
@@ -278,7 +278,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     .limits.gate = () => feed.pumpA || feed.pumpB;
   ai('TIAS-01003', 'Hydraulic oil temperature', U.HYD, 'degC', 0, 100, [W('WARNING', 'HI_ALM', 60), W('CRITICAL', 'HI_HI_ALM', 70)], () => feed.oilT, 0, 5);
 
-  // P&ID 0002 – kiln
+  // P&ID – kiln
   const piA = ai('PI-02001A', 'Rotary kiln pressure A', U.KILN, 'mbarg', -10, 10, [], () => k.num('145PT-2204'), 2);
   const piB = ai('PI-02001B', 'Rotary kiln pressure B', U.KILN, 'mbarg', -10, 10, [], () => k.num('145PT-2205'), 2);
   const piC = ai('PI-02001C', 'Rotary kiln pressure C', U.KILN, 'mbarg', -10, 10, [], () => k.num('145PT-2206'), 2);
@@ -312,7 +312,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   ai('SAL-02001', 'Rotary kiln rotation (SS-02001)', U.KILN, 'rpm', 0, 1.5, [W('WARNING', 'LO_ALM', 0.05)], () => (k.read('145SS-2210') ? k.drive.rpm : k.drive.rpm > 0.02 ? 0 : 0), 2, 3)
     .limits.gate = () => plant.dc('M-02003').sp === 1 || plant.dc('M-02004').sp === 1;
   ai('GA-02001', 'Rotary kiln misalignment (GS-02001)', U.KILN, '-', 0, 1, [W('WARNING', 'HI_ALM', 0.5)], () => (k.read('145GS-2208') || k.read('145GS-2209') ? 1 : 0), 0, 0.1);
-  ai('AIAS-08004', 'O2 boiler outlet (PID 0008, wet)', U.KILN, 'vol%', 0, 25, [W('WARNING', 'LO_ALM', 4), W('CRITICAL', 'LO_LO_ALM', 2)], () => k.num('145QT-2321'), 1)
+  ai('AIAS-08004', 'O2 boiler outlet (wet)', U.KILN, 'vol%', 0, 25, [W('WARNING', 'LO_ALM', 4), W('CRITICAL', 'LO_LO_ALM', 2)], () => k.num('145QT-2321'), 1)
     .limits.gate = () => seqRef().released;
 
   // ── SCC, branders, lansen ──────────────────────────────────────────────────────────────────────────────────────────
@@ -335,7 +335,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     rkSeqReleased: () => rk.seq.released,
     boilerTrip: () => bu?.trip() ?? fgtu?.trip() ?? null,
   });
-  // ── ketel (PID 0008) en voedingswater (PID 0007) ──
+  // ── ketel en voedingswater ──
   const bfwu = buildBfwUnit(plant, ws);
   bu = buildBoilerUnit(plant, k, ws);
   fgtu = buildFgtUnit(plant, fgt, { idfRunning: () => k.fIdf.running });
@@ -385,7 +385,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   cond(hatch, 'FLAPS', 'Lower flaps not closed', () => hatch.sp === 0 && !f.lowerClosed);
   cond(hatch, 'PERM', 'Feeding permissive: kiln at temperature (SEQ-02001 RUN, TIA-02001 ≥ 850 °C)', () => hatch.sp === 0 && !io.out.wasteRelease);
   cond(hatch, 'PHH', 'Kiln pressure high (PICS-02001)', () => hatch.sp === 0 && io.pChamberHH);
-  cond(hatch, 'FGT', 'Reject feed not released by the flue gas treatment (C&E CL-03.1)', () => hatch.sp === 0 && !!fgtu.releaseBlock());
+  cond(hatch, 'FGT', 'Reject feed not released by the flue gas treatment (C&E)', () => hatch.sp === 0 && !!fgtu.releaseBlock());
   const door = dc('XV-01013', 'Drum loading sliding door (ZSO-01013 / ZC-01014)', U.DRUM, 'VALVE', { ...CYL_CFG, transitTime: 6 }, 0);
   cond(door, 'HATCH', 'Kiln hatch not closed (ZC-01012)', () => door.sp === 0 && !f.hatchClosed);
   cond(door, 'RAM', 'Pusher not retracted (ZSO-01009)', () => door.sp === 0 && !f.ramRetracted);
@@ -416,11 +416,11 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   ficas.limits.gate = () => rk.seq.step >= 40 && rk.seq.step < 150;
   const sic02 = kit.pid('SIC-02002', 'F-02001 fan speed (VSD, ST-02002)', U.PAF, '%', 0, 100, () => ({ pv: 100 * k.fKca.speed, status: 'GOOD' }), [], { kp: 0.6, ti: 2, direct: false }, { sp: 0, out: 0, mode: 'CAS' });
   const sic01 = kit.pid('SIC-02001', 'F-02002 blower speed (VSD, ST-02001)', U.SEAL, '%', 0, 100, () => ({ pv: 100 * k.fSeal.speed, status: 'GOOD' }), [], { kp: 0.6, ti: 2, direct: false }, { sp: 100, out: 100, mode: 'MAN' });
-  const pic06 = kit.pid('PIC-02006', 'Rotary kiln pressure → ID fan (PID 0014)', U.KILN, 'mbarg', -10, 10, () => ({ pv: k.num('145PT-2204'), status: 'GOOD' }), [W('WARNING', 'HI_ALM', 0)], { kp: 0.6, ti: 8, direct: true }, { sp: -1, out: 45, mode: 'AUTO' });
+  const pic06 = kit.pid('PIC-02006', 'Rotary kiln pressure → ID fan', U.KILN, 'mbarg', -10, 10, () => ({ pv: k.num('145PT-2204'), status: 'GOOD' }), [W('WARNING', 'HI_ALM', 0)], { kp: 0.6, ti: 8, direct: true }, { sp: -1, out: 45, mode: 'AUTO' });
   const sicKiln = kit.pid('SIC-02003', 'Rotary kiln speed (drive M-02003/M-02004)', U.KILN, 'rpm', 0, DESIGN.kiln.rpmMax, () => ({ pv: k.drive.rpm, status: 'GOOD' }), [], { kp: 1, ti: 30, direct: false }, { sp: 0.4, out: 40, mode: 'MAN' });
   const KILN = { start: 200, norm: 500, stop: 300, sp1: 0.2, sp2: 0.3, sp3: 0.4, ramp: 0.05 }; // °C / rpm / rpm per min (FD 02.2 §2.5)
-  // ── kilnaandrijving: sequentie EM-02001 + toerentalprogramma (FD 2181-439-CL-02.2 §2.1/§2.2) ────────────────────────────
-  const xaKiln = dc('XA-02001', 'Warning light "kiln starts rotating" (OTS tag; FD: 145XA-2215)', U.KILN, 'VALVE', IGN_CFG, 0, 'Operated by EM-02001');
+  // ── kilnaandrijving: sequentie EM-02001 + toerentalprogramma (FD 02.2 §2.1/§2.2) ────────────────────────────
+  const xaKiln = dc('XA-02001', 'Warning light "kiln starts rotating" (OTS tag)', U.KILN, 'VALVE', IGN_CFG, 0, 'Operated by EM-02001');
   const kilnHotT = (): number => Math.min(tia.pv, tic.pv);
   const kilnStartOk = (): string | null => {
     const bad = [mSeal, ...drive].find((d) => d.failActive || d.blockOn);
@@ -465,6 +465,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   const almOneDrive = kilnAlmDef('ONE_DRIVE', 'WARNING');
   const almRotLost = kilnAlmDef('ROT_LOST', 'CRITICAL');
   let rotLostT = 0;
+  let coldRunAct = false;
   const sicApron = kit.pid('SIC-01001', 'Apron feeder C-01002 speed (VSD M-01001)', U.APRON, '%', 0, 100, () => ({ pv: 100 * (f.apronRun ? f.apronSpeed : 0), status: 'GOOD' }), [], { kp: 1, ti: 5, direct: false }, { sp: 50, out: 50, mode: 'MAN' });
   /*
    * TIC-02001 (OTS-tag): ondergrens kilnfront. TICS-04002 regelt op de kiln-uitlaat; na een voedingsstop blijft die nog
@@ -497,7 +498,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
    * ketel. 25 % toerental ≈ 25 % van het maximale gasdebiet door de ketel (gangbare minimale spoellucht). PIC-02006 volgt
    * (mode LO) en neemt na het resetten van de noodschoorsteen stootvrij over. De kilndruk wordt dan licht positief.
    */
-  // ID-fan F-14001: HS-motor M-14001 met VSD (SIC-14001 in cascade van PIC-02006), schouw-CEMS (PID 0014)
+  // ID-fan F-14001: HS-motor M-14001 met VSD (SIC-14001 in cascade van PIC-02006), schouw-CEMS
   const hvIdf = new HvMotor(IDF_MOTOR, k.d.ambientT);
   k.extraMalf.push(hvIdf, fgt.ggh);
   const idfu = buildIdFanUnit(plant, k, fgt, hvIdf, pic06);
@@ -509,7 +510,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
 
   // ── steunbranders ─────────────────────────────────────────────────────────────────────────────────────────────────────
   const release = (): boolean => sccu.release.latched;
-  // vergrendelingen van beide branders (FD 2181-439-CL-02.10 §2.5/§3.5 SIS + DCS, M&S BPS §2.1): Struga-equivalenten
+  // vergrendelingen van beide branders (FD 02.10 §2.5/§3.5 SIS + DCS, BMS-beschrijving BPS §2.1): equivalenten
   let notRunningHotT = 0;
   /** SIF-02001 status voor het HMI: kiln draait niet terwijl heet → brandertrip (SIS, 60 s) */
   const notes: Record<string, number | boolean> = { sifHot: false, sifT: 0 };
@@ -519,7 +520,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     { id: 'SCCPHH', text: 'SCC-druk hoog-hoog PI-04001A/B/C (2oo3)', active: sccPHH },
     { id: 'WACLL', text: 'Waterniveau ontslakker C-04001 laag-laag LIAS-04001 (SLL)', active: () => plant.ai('LIAS-04001').pv < 20 },
     { id: 'KNRH', text: 'SIS SIF-02001: kiln draait niet terwijl heet (SAL-02001, TIA-02001/TICS-04002 > 500 °C, 60 s)', active: kilnNotRunningHot },
-    { id: 'IDF', text: 'ID-ventilator gestopt (PID 0014)', active: () => !k.fIdf.running },
+    { id: 'IDF', text: 'ID-ventilator gestopt', active: () => !k.fIdf.running },
   ];
   rk = buildBurnerUnit({
     plant, k, skid: rkSkid, n: '05', unit: 'B-02001', fanUnit: 'F-05001', fan: k.fKbu, fanIo: '145M005.1', damper: k.oKbuReg, airTag: 'FICAS-05004',
@@ -549,18 +550,18 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     trips: [
       { id: 'KOUTHH', text: 'Temperatuur uitlaat kiln hoog-hoog TIA-04002A/B/C (2oo3)', active: () => sccu.tChamberHH() },
       { id: 'KFRHH', text: 'Kilntemperatuur hoog-hoog TIA-02001', active: () => tia.pv > KILN_SEQ_CFG.tStackHH },
-      // FD 02.10 DCS-interlock PT-2212.LL (druk primaire lucht): Struga-equivalent = primaire lucht weg terwijl de kiln-BMS loopt
+      // FD 02.10 DCS-interlock PT-2212.LL (druk primaire lucht): equivalent = primaire lucht weg terwijl de kiln-BMS loopt
       { id: 'PALL', text: 'Primaire lucht kiln laag-laag (FICAS-02001 SLL / F-02001 gestopt)', active: () => rk.seq.step >= 40 && rk.seq.step < 150 && (ficas.pv < KILN_SEQ_CFG.fsll || !k.fKca.running) },
       ...commonTrips,
     ],
   });
   const seq = rk.seq;
   // DCS-startvoorwaarde branders: water in de ketel (trommelniveau boven AL); de rest van "ketel klaar" is operatorkennis
-  for (const b of [rk, scc]) b.seq.extraPermissives.push({ text: 'Steam drum level above AL (LICAS-08001 / LT-08002, PID 0008)', ok: bu.startPermit });
+  for (const b of [rk, scc]) b.seq.extraPermissives.push({ text: 'Steam drum level above AL (LICAS-08001 / LT-08002)', ok: bu.startPermit });
   // geen vuur zonder trek en zonder gekoelde FRP-scrubber: ID-fan in dienst en een quenchpomp van de scrubber in bedrijf
   for (const b of [rk, scc]) b.seq.extraPermissives.push(
-    { text: 'ID fan F-14001 in service (M-14001, PID 0014)', ok: () => idfu.running() },
-    { text: 'Scrubber quench pump running (P-12002-A/B, PID 0012)', ok: () => fgtu.scrub.quenchPumps.some((d) => d.position > 0.9 && !d.blockOn) },
+    { text: 'ID fan F-14001 in service (M-14001)', ok: () => idfu.running() },
+    { text: 'Scrubber quench pump running (P-12002-A/B)', ok: () => fgtu.scrub.quenchPumps.some((d) => d.position > 0.9 && !d.blockOn) },
   );
   const io = rk.io;
   tic.casSpProvider = () => io.out.ticSp ?? tic.sp;
@@ -592,18 +593,18 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   const sccFlame = (): string | null => (scc.seq.step >= 80 && scc.seq.step <= 110 && !scc.seq.tripped && scc.io.flameA >= 20 ? null : 'Burner B-04001 main flame not in operation (SEQ-04001 080–110, BI-06001)');
   const cool = (out: () => number, span: number) => (max: number) => () => max * Math.min(1, Math.max(0, (span - out()) / span));
   const heat = (out: () => number) => (max: number) => () => max * Math.min(1, Math.max(0, (out() - 50) / 50));
-  const mkLine = (id: string, name: string, pidNo: LanceLine['pid'], tags: LanceLine['tags'], em: string, permissive: () => string | null, casSp: (max: number) => () => number, atom?: LanceLine['atom']): LanceLine => {
+  const mkLine = (id: string, name: string, tags: LanceLine['tags'], em: string, permissive: () => string | null, casSp: (max: number) => () => number, atom?: LanceLine['atom']): LanceLine => {
     const lo = lanceObj(id);
-    return { id, lance: id.replace(/[AB]$/, ''), name, pid: pidNo, lanceObj: lo, tags, atom, em, permissive, casSp: casSp(lo.cfg.maxKgh), eStop: eStopAny };
+    return { id, lance: id.replace(/[AB]$/, ''), name, lanceObj: lo, tags, atom, em, permissive, casSp: casSp(lo.cfg.maxKgh), eStop: eStopAny };
   };
   const tg = (piaSup: string, xvA: string, xvB: string, fica: string, fcv: string, piaLance: string): LanceLine['tags'] => ({ piaSup, xvA, xvB, fica, ft: fica.replace(/^FICA/, 'FT'), fcv, piaLance });
-  const l02001 = buildLanceUnit(plant, mkLine('L-02001', 'RK LCV waste', '0003', tg('PIA-03001', 'XV-03001', 'XV-03002', 'FICA-03002', 'FCV-03001', 'PIA-03002'), 'EM-03001', rkHot, cool(() => tic.out, 50), { xv: 'XV-03008', fic: 'FICAS-03003', ft: 'FT-03003', fcv: 'FCV-03002', pias: 'PIAS-03003', nomNm3h: 120 }));
-  const l02002 = buildLanceUnit(plant, mkLine('L-02002', 'RK pasty waste', '0003', tg('PIA-03007', 'XV-03006', 'XV-03007', 'FICA-03008', 'FCV-03005', 'PIA-03008'), 'EM-03002', rkHot, cool(() => tic.out, 50)));
-  const l04001 = buildLanceUnit(plant, mkLine('L-04001', 'SCC LCV waste', '0003', tg('PIA-03004', 'XV-03003', 'XV-03004', 'FICA-03005', 'FCV-03003', 'PIA-03005'), 'EM-03003', sccHot, cool(() => ticas.out, 20), { xv: 'XV-03005', fic: 'FICAS-03006', ft: 'FT-03006', fcv: 'FCV-03004', pias: 'PIAS-03006', nomNm3h: 100 }));
-  const l02003a = buildLanceUnit(plant, mkLine('L-02003A', 'RK HCV waste', '0005', tg('PIA-05001', 'XV-05001', 'XV-05002', 'FICA-05001', 'FCV-05001', 'PIA-05002'), 'EM-05001', rkFlame, heat(() => tic.out), { xv: 'XV-05009', fic: 'FIAS-05005', ft: 'FT-05005', nomNm3h: 90 }));
-  const l02003b = buildLanceUnit(plant, { ...mkLine('L-02003B', 'RK HCV halogen waste', '0005', tg('PIA-05003', 'XV-05003', 'XV-05004', 'FICA-05002', 'FCV-05002', 'PIA-05004'), 'EM-05002', halo(rkFlame), heat(() => tic.out)), atom: { xv: 'XV-05009', fic: 'FIAS-05005', ft: 'FT-05005', nomNm3h: 90, shared: l02003a.line } }, l02003a);
-  const l04002a = buildLanceUnit(plant, mkLine('L-04002A', 'SCC HCV waste', '0006', tg('PIA-06001', 'XV-06001', 'XV-06002', 'FICA-06001', 'FCV-06001', 'PIA-06002'), 'EM-06001', sccFlame, heat(() => ticas.out), { xv: 'XV-06009', fic: 'FIAS-06005', ft: 'FT-06005', nomNm3h: 90 }));
-  const l04002b = buildLanceUnit(plant, { ...mkLine('L-04002B', 'SCC HCV halogen waste', '0006', tg('PIA-06003', 'XV-06003', 'XV-06004', 'FICA-06002', 'FCV-06002', 'PIA-06004'), 'EM-06002', halo(sccFlame), heat(() => ticas.out)), atom: { xv: 'XV-06009', fic: 'FIAS-06005', ft: 'FT-06005', nomNm3h: 90, shared: l04002a.line } }, l04002a);
+  const l02001 = buildLanceUnit(plant, mkLine('L-02001', 'RK LCV waste', tg('PIA-03001', 'XV-03001', 'XV-03002', 'FICA-03002', 'FCV-03001', 'PIA-03002'), 'EM-03001', rkHot, cool(() => tic.out, 50), { xv: 'XV-03008', fic: 'FICAS-03003', ft: 'FT-03003', fcv: 'FCV-03002', pias: 'PIAS-03003', nomNm3h: 120 }));
+  const l02002 = buildLanceUnit(plant, mkLine('L-02002', 'RK pasty waste', tg('PIA-03007', 'XV-03006', 'XV-03007', 'FICA-03008', 'FCV-03005', 'PIA-03008'), 'EM-03002', rkHot, cool(() => tic.out, 50)));
+  const l04001 = buildLanceUnit(plant, mkLine('L-04001', 'SCC LCV waste', tg('PIA-03004', 'XV-03003', 'XV-03004', 'FICA-03005', 'FCV-03003', 'PIA-03005'), 'EM-03003', sccHot, cool(() => ticas.out, 20), { xv: 'XV-03005', fic: 'FICAS-03006', ft: 'FT-03006', fcv: 'FCV-03004', pias: 'PIAS-03006', nomNm3h: 100 }));
+  const l02003a = buildLanceUnit(plant, mkLine('L-02003A', 'RK HCV waste', tg('PIA-05001', 'XV-05001', 'XV-05002', 'FICA-05001', 'FCV-05001', 'PIA-05002'), 'EM-05001', rkFlame, heat(() => tic.out), { xv: 'XV-05009', fic: 'FIAS-05005', ft: 'FT-05005', nomNm3h: 90 }));
+  const l02003b = buildLanceUnit(plant, { ...mkLine('L-02003B', 'RK HCV halogen waste', tg('PIA-05003', 'XV-05003', 'XV-05004', 'FICA-05002', 'FCV-05002', 'PIA-05004'), 'EM-05002', halo(rkFlame), heat(() => tic.out)), atom: { xv: 'XV-05009', fic: 'FIAS-05005', ft: 'FT-05005', nomNm3h: 90, shared: l02003a.line } }, l02003a);
+  const l04002a = buildLanceUnit(plant, mkLine('L-04002A', 'SCC HCV waste', tg('PIA-06001', 'XV-06001', 'XV-06002', 'FICA-06001', 'FCV-06001', 'PIA-06002'), 'EM-06001', sccFlame, heat(() => ticas.out), { xv: 'XV-06009', fic: 'FIAS-06005', ft: 'FT-06005', nomNm3h: 90 }));
+  const l04002b = buildLanceUnit(plant, { ...mkLine('L-04002B', 'SCC HCV halogen waste', tg('PIA-06003', 'XV-06003', 'XV-06004', 'FICA-06002', 'FCV-06002', 'PIA-06004'), 'EM-06002', halo(sccFlame), heat(() => ticas.out)), atom: { xv: 'XV-06009', fic: 'FIAS-06005', ft: 'FT-06005', nomNm3h: 90, shared: l04002a.line } }, l04002a);
   const lances = [l02001, l02002, l02003a, l02003b, l04001, l04002a, l04002b];
 
   /** waarom het kiln-luik niet open mag: noodstop, BMS-trip, BMS niet in RUN of kiln/SCC niet op temperatuur */
@@ -619,13 +620,13 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     // SCC-steunbrander uit bedrijf: de 1100 °C (halogeenhoudend afval > 1 % Cl, IED art. 50) is niet meer gegarandeerd
     if (scc.seq.tripped) return `SEQ-04001 tripped (first-out: ${scc.seq.firstOut ?? '?'}) – SCC support burner needed for 1100 °C; restart B-04001`;
     if (hardOnly) return null; // tijdelijke blokkeringen: de cyclus wacht in stap 8
-    // C&E 2181-439-CL-03.1: oorzaken in de rookgasreiniging die "reject feed released" op 0 zetten
+    // C&E 03.1: oorzaken in de rookgasreiniging die "reject feed released" op 0 zetten
     { const fb = fgtu.releaseBlock(); if (fb) return `Flue gas treatment: ${fb}`; }
     if (!io.out.wasteRelease) return `Kiln not at temperature (TICS-04002 ${tic.pv.toFixed(0)} °C, release ≥ ${KILN_SEQ_CFG.heat.sp - 50} °C)`;
     if (kilnFrontCold) return `Kiln front too cold for ignition (TIA-02001 ${tia.pv.toFixed(0)} °C < ${KILN_FRONT.block} °C, release ≥ ${KILN_FRONT.release} °C) – waste would accumulate and flash; TIC-02001 is heating up`;
     if (ticas.pv < 850) return `SCC below 850 °C (TICAS-04001 ${ticas.pv.toFixed(0)} °C) – start / raise the SCC burner B-04001`;
     if (io.pChamberHH) return 'Kiln pressure high (PICS-02001)';
-    // FD 2181-439-CL-02.0 §3.6 "reject feed released" (Struga-equivalenten)
+    // FD 02.0 §3.6 "reject feed released" (equivalenten)
     if (!k.fIdf.running) return 'ID fan not running';
     if (k.fIdf.speed > 0.95) return `ID fan at maximum speed (${(100 * k.fIdf.speed).toFixed(0)} %) – no draught reserve`;
     if (mPaf.pv !== 1) return 'Primary air fan F-02001 (M-02001) not running';
@@ -706,31 +707,31 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     { tag: U.KILN, description: 'Rotary kiln H-02001', area: 'RK_AREA', modules: ['PI-02001A', 'PI-02001B', 'PI-02001C', 'PICS-02001', 'TI-02001A', 'TI-02001B', 'TI-02001C', 'TIA-02001', 'PIC-02006', 'SAL-02001', 'GA-02001', 'M-02003', 'M-02004', 'SIC-02003', 'EM-02001', 'XA-02001', 'TICS-04002', 'TIC-02001', 'TIC-02002', 'AIC-08004', 'AIAS-08004'] },
     { tag: U.PAF, description: 'RK primary combustion air fan F-02001', area: 'RK_AREA', modules: ['M-02001', 'SIC-02002', 'FICAS-02001', 'PIAS-02003', 'PICAS-02004', 'PIA-02005', 'VIA-02002', 'TIAS-02003'] },
     { tag: U.SEAL, description: 'RK sealing cooling air blower F-02002', area: 'RK_AREA', modules: ['M-02002', 'SIC-02001', 'PIA-02002', 'VIA-02001', 'TIAS-02002'] },
-    { tag: 'B-02001', description: 'RK support burner B-02001 + LFO skid 1 (PID 0005)', area: 'RK_AREA', modules: rk.modules },
-    { tag: 'F-05001', description: 'RK burner combustion air fan F-05001 (PID 0005)', area: 'RK_AREA', modules: rk.fanModules },
-    { tag: 'B-04001', description: 'SCC support burner B-04001 + LFO skid 2 (PID 0006)', area: 'RK_AREA', modules: scc.modules },
-    { tag: 'F-06001', description: 'SCC burner combustion air fan F-06001 (PID 0006)', area: 'RK_AREA', modules: scc.fanModules },
-    { tag: 'I-04001', description: 'Secondary combustion chamber I-04001 (PID 0004)', area: 'RK_AREA', modules: sccu.units.scc },
-    { tag: 'F-04001', description: 'SCC combustion air fan F-04001 (PID 0004)', area: 'RK_AREA', modules: sccu.units.fan },
-    { tag: 'C-04001', description: 'Submerged ash conveyor C-04001 (PID 0004)', area: 'RK_AREA', modules: sccu.units.wac },
-    { tag: 'G-08001', description: 'Steam drum G-08001 (PID 0008)', area: 'RK_AREA', modules: bu.units.drum },
-    { tag: 'B-08001', description: 'Waste heat boiler B-08001 + export steam (PID 0008)', area: 'RK_AREA', modules: bu.units.boiler },
-    { tag: 'T-08001', description: 'Blowdown vessel T-08001 (PID 0008)', area: 'RK_AREA', modules: bu.units.bdv },
-    { tag: 'T-07001', description: 'Water buffer tank T-07001 + water pumps P-07001A/B (PID 0007)', area: 'RK_AREA', modules: bfwu.units.buffer },
-    { tag: 'DA-07001', description: 'Deaerator DA-07001 (PID 0007)', area: 'RK_AREA', modules: bfwu.units.da },
-    { tag: 'P-07005', description: 'Boiler feed water pumps P-07005A/B (PID 0007)', area: 'RK_AREA', modules: bfwu.units.pumps },
-    { tag: 'T-09001', description: 'Quench column / EV cooler T-09001 (PID 0009)', area: 'RK_AREA', modules: fgtu.units.gct },
-    { tag: 'T-09002', description: 'Blowdown water holding tank T-09002 + scrubber quench pumps P-09001-A/B (PID 0009)', area: 'RK_AREA', modules: fgtu.units.qw },
-    { tag: 'R-10001', description: 'Dry reactor R-10001 (PID 0010) – reagent dosing lime, bicarbonate, activated carbon (PID 0016)', area: 'RK_AREA', modules: fgtu.units.reactor },
-    { tag: 'T-10001', description: 'Baghouse bottom ash hopper T-10001 + recirculation F-10001 / transport F-10002 (PID 0010)', area: 'RK_AREA', modules: fgtu.units.residue },
-    { tag: 'T-10002', description: 'Fly ash storage silo T-10002 (PID 0010)', area: 'RK_AREA', modules: fgtu.units.silo },
-    { tag: 'T-16001', description: 'Lime storage and dosing LSD – silo T-16001, dosing lines A/B (FD 02.9; PID 0016 provisional)', area: 'RK_AREA', modules: fgtu.lime.units.lsd },
-    { tag: 'LSF-16', description: 'Lime silo filling LSF (FD 02.9)', area: 'RK_AREA', modules: fgtu.lime.units.lsf },
-    { tag: 'S-11001', description: 'Bag house filter S-11001 – flue gas side and cleaning (PID 0011a/b)', area: 'RK_AREA', modules: fgtu.units.bhf },
-    { tag: 'C-11009', description: 'Bag filter ash removal – screw conveyors C-11001…C-11009 (PID 0011b)', area: 'RK_AREA', modules: fgtu.units.ash },
-    { tag: 'R-12001', description: 'GGH1 E-12001, scrubber quench T-12002, caustic scrubber R-12001, emergency water tank T-12001 (PID 0012)', area: 'RK_AREA', modules: fgtu.units.scrubber },
-    { tag: 'F-14001', description: 'ID fan F-14001 – HV motor M-14001 with VSD (PID 0014)', area: 'RK_AREA', modules: idfu.modules.idf },
-    { tag: 'T-14001', description: 'Stack T-14001 – emission monitoring (PID 0014)', area: 'RK_AREA', modules: idfu.modules.stack },
+    { tag: 'B-02001', description: 'RK support burner B-02001 + LFO skid 1', area: 'RK_AREA', modules: rk.modules },
+    { tag: 'F-05001', description: 'RK burner combustion air fan F-05001', area: 'RK_AREA', modules: rk.fanModules },
+    { tag: 'B-04001', description: 'SCC support burner B-04001 + LFO skid 2', area: 'RK_AREA', modules: scc.modules },
+    { tag: 'F-06001', description: 'SCC burner combustion air fan F-06001', area: 'RK_AREA', modules: scc.fanModules },
+    { tag: 'I-04001', description: 'Secondary combustion chamber I-04001', area: 'RK_AREA', modules: sccu.units.scc },
+    { tag: 'F-04001', description: 'SCC combustion air fan F-04001', area: 'RK_AREA', modules: sccu.units.fan },
+    { tag: 'C-04001', description: 'Submerged ash conveyor C-04001', area: 'RK_AREA', modules: sccu.units.wac },
+    { tag: 'G-08001', description: 'Steam drum G-08001', area: 'RK_AREA', modules: bu.units.drum },
+    { tag: 'B-08001', description: 'Waste heat boiler B-08001 + export steam', area: 'RK_AREA', modules: bu.units.boiler },
+    { tag: 'T-08001', description: 'Blowdown vessel T-08001', area: 'RK_AREA', modules: bu.units.bdv },
+    { tag: 'T-07001', description: 'Water buffer tank T-07001 + water pumps P-07001A/B', area: 'RK_AREA', modules: bfwu.units.buffer },
+    { tag: 'DA-07001', description: 'Deaerator DA-07001', area: 'RK_AREA', modules: bfwu.units.da },
+    { tag: 'P-07005', description: 'Boiler feed water pumps P-07005A/B', area: 'RK_AREA', modules: bfwu.units.pumps },
+    { tag: 'T-09001', description: 'Quench column / EV cooler T-09001', area: 'RK_AREA', modules: fgtu.units.gct },
+    { tag: 'T-09002', description: 'Blowdown water holding tank T-09002 + scrubber quench pumps P-09001-A/B', area: 'RK_AREA', modules: fgtu.units.qw },
+    { tag: 'R-10001', description: 'Dry reactor R-10001 – reagent dosing lime, bicarbonate, activated carbon', area: 'RK_AREA', modules: fgtu.units.reactor },
+    { tag: 'T-10001', description: 'Baghouse bottom ash hopper T-10001 + recirculation F-10001 / transport F-10002', area: 'RK_AREA', modules: fgtu.units.residue },
+    { tag: 'T-10002', description: 'Fly ash storage silo T-10002', area: 'RK_AREA', modules: fgtu.units.silo },
+    { tag: 'T-16001', description: 'Lime storage and dosing LSD – silo T-16001, dosing lines A/B', area: 'RK_AREA', modules: fgtu.lime.units.lsd },
+    { tag: 'LSF-16', description: 'Lime silo filling LSF', area: 'RK_AREA', modules: fgtu.lime.units.lsf },
+    { tag: 'S-11001', description: 'Bag house filter S-11001 – flue gas side and cleaning', area: 'RK_AREA', modules: fgtu.units.bhf },
+    { tag: 'C-11009', description: 'Bag filter ash removal – screw conveyors C-11001…C-11009', area: 'RK_AREA', modules: fgtu.units.ash },
+    { tag: 'R-12001', description: 'GGH1 E-12001, scrubber quench T-12002, caustic scrubber R-12001, emergency water tank T-12001', area: 'RK_AREA', modules: fgtu.units.scrubber },
+    { tag: 'F-14001', description: 'ID fan F-14001 – HV motor M-14001 with VSD', area: 'RK_AREA', modules: idfu.modules.idf },
+    { tag: 'T-14001', description: 'Stack T-14001 – emission monitoring', area: 'RK_AREA', modules: idfu.modules.stack },
     { tag: 'METEO', description: 'Weather station (OTS): wind and outside temperature', area: 'RK_AREA', modules: ['SI-09001', 'ZI-09001', 'TI-09001'] },
     { tag: 'QT-ANALYSERS', description: 'Gas analysers QT-04010 (kiln outlet) / QT-04030 (SCC outlet) – OTS', area: 'RK_AREA', modules: analysers.modules },
     ...(['L-02001', 'L-02002', 'L-02003', 'L-04001', 'L-04002'].map((tag) => ({
@@ -792,7 +793,10 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     notRunningHotT = hot && k.drive.rpm < 0.05 ? notRunningHotT + dt : 0;
     notes.sifHot = hot; notes.sifT = notRunningHotT;
     plant.alarms.set(almHotStill, notRunningHotT > 0, 'SIS SIF-02001: kiln not rotating while hot – burners trip after 60 s', null);
-    plant.alarms.set(almColdRun, tia.pv < KILN.start && tic.pv < KILN.start && k.drive.rpm > 0.02 && kilnEm.state !== 'Running', 'Kiln running while cold', null);
+    // hysterese 10 °C: rond de 200 °C-grens zou het alarm anders bij elke meetruis aan/uit gaan (chattering)
+    const coldLim = KILN.start + (coldRunAct ? 10 : 0);
+    coldRunAct = tia.pv < coldLim && tic.pv < coldLim && k.drive.rpm > 0.02 && kilnEm.state !== 'Running';
+    plant.alarms.set(almColdRun, coldRunAct, 'Kiln running while cold', null);
     void kilnHotT;
     // SCC, ketel, voedingswater, lansen
     sccu.pre(dt);
@@ -987,7 +991,7 @@ function clearHistory(w: KilnWorld): void {
   if (keep > 0) { hist.times.splice(0, keep); for (const ser of hist.series.values()) ser.splice(0, keep); }
 }
 
-/** koude toestand: alles op omgevingstemperatuur; ID-fan in bedrijf (PID 0014), hydrauliek uit, BMS'en gereed (010) */
+/** koude toestand: alles op omgevingstemperatuur; ID-fan in bedrijf, hydrauliek uit, BMS'en gereed (010) */
 export function initColdKiln(w: KilnWorld): void {
   const { plant } = w;
   w.fgtu.initCold(w.k.d.ambientT);

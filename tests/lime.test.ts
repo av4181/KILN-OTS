@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildKilnWorld } from '../src/controller/kilnWorld';
 
-describe('Kalkopslag en -dosering LSD/LSF volgens FD 2181-439-CL-02.9', () => {
+describe('Kalkopslag en -dosering LSD/LSF volgens FD 02.9', () => {
   it('warme plant: lijn A doseert in stap 7, FIC-16021 in CAS van theoretische behoefte + HCl-correctie', () => {
     const w = buildKilnWorld('hot'); const p = w.plant, l = w.fgtu.lime;
     for (let t = 0; t < 600; t++) p.tick(1);

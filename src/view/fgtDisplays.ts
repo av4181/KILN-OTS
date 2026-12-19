@@ -1,11 +1,11 @@
 /**
- * L2-displays van de rookgasreiniging, getekend naar de Struga-P&ID's:
- *   QUENCH – B14.10980-ENG-PRO-PD-0009 rev.02 "Quench column": EV cooler T-09001 (rookgas van de ketel bovenaan via de
+ * L2-displays van de rookgasreiniging, getekend naar de P&ID's:
+ *   QUENCH – "Quench column": EV cooler T-09001 (rookgas van de ketel bovenaan via de
  *            kegel, vier spray guns die door de kegelwand steken en naar beneden sproeien, uitlaat zijdelings naar de
  *            droge reactor), lanswater per lans (TCV/FICA/PIA) en verstuivingslucht (FIA/PI) achter PCV-09002,
  *            bodemkegel met draaischuif M-09001, blowdown water holding tank T-09002 met P-09001-A/B, SIS TIAS-09008.
- *   REACTOR – PD-0010 rev.02 "Reactor and residue": venturireactor R-10001 (rookgas van de EV cooler onderaan, reagentia
- *            uit het doseersysteem PID 0016 via V-10101, recirculatie via V-10102, uitlaat naar het doekenfilter),
+ *   REACTOR – P&ID "Reactor and residue": venturireactor R-10001 (rookgas van de EV cooler onderaan, reagentia
+ *            uit het doseersysteem P&ID via V-10101, recirculatie via V-10102, uitlaat naar het doekenfilter),
  *            baghouse bottom ash hopper T-10001, recirculatie F-10002/V-10002, transport F-10001/V-10001 naar de
  *            vliegassilo T-10002 met uitlaad naar de vrachtwagen; lijnpanelen START/STOP/FORCE STOP/RESET.
  * Nog niet in het homescherm (de blokjes van de rookgasreiniging komen er pas als alle units er zijn).
@@ -31,16 +31,16 @@ function stageOf() {
   return { outer, stage, svg, gems, add, box };
 }
 
-// ======================================================================================= QUENCH (P&ID 0009)
+// ======================================================================================= QUENCH
 export const quenchDisplay: DisplayDef = {
-  id: 'QUENCH', nav: 'Quench', title: 'QUENCH COLUMN T-09001 (EV COOLER) – BLOWDOWN WATER TANK T-09002 – PUMPS P-09001-A/B', revisions: ['P&ID B14.10980-ENG-PRO-PD-0009 rev.02'], level: 2, parent: 'HOME',
+  id: 'QUENCH', nav: 'Quench', title: 'QUENCH COLUMN T-09001 (EV COOLER) – BLOWDOWN WATER TANK T-09002 – PUMPS P-09001-A/B', level: 2, parent: 'HOME',
   units: ['T-09001', 'T-09002'],
   build(app) {
     const { outer, stage, svg, gems, add, box } = stageOf();
     const w = app.cat, f = w.fgt, g = f.gct, qw = f.qw, fu = w.fgtu;
     svg.append(
       area(20, 40, 980, 850, 'T-09001 QUENCH COLUMN / EV COOLER – SPRAY GUNS 1…4'),
-      area(1010, 40, 570, 430, 'SIS (PID 0009 rev.02) – TO SCC EMERGENCY STACK (PID 0004) / SHUTDOWN'),
+      area(1010, 40, 570, 430, 'SIS – TO SCC EMERGENCY STACK / SHUTDOWN'),
       area(1010, 480, 570, 410, 'T-09002 BLOWDOWN WATER HOLDING TANK + P-09001-A/B'),
     );
 
@@ -61,8 +61,8 @@ export const quenchDisplay: DisplayDef = {
       s('path', { d: `M${CX - rTop} ${yCone} L${CX - R} ${yCyl} L${CX - R} ${yBot} L${CX - 14} ${yApex} L${CX + 14} ${yApex} L${CX + R} ${yBot} L${CX + R} ${yCyl} L${CX + rTop} ${yCone}`, class: 'k-shell', style: 'fill:none' }),
       s('polygon', { points: `${CX - R},${yBot} ${CX + R},${yBot} ${CX + 14},${yApex} ${CX - 14},${yApex}`, class: 'vessel' }),
       text(CX, 500, 'T-09001', 'k-label', 'middle'), text(CX, 520, 'EV COOLER', 'glabel dim', 'middle'),
-      // rookgas van de ketel (PID 0008) bovenaan in het midden
-      line([CX, 40, CX, yCone], 'flue', true), text(CX - 8, 82, 'FROM WASTE HEAT BOILER (PID 0008)', 'glabel b', 'end'),
+      // rookgas van de ketel bovenaan in het midden
+      line([CX, 40, CX, yCone], 'flue', true), text(CX - 8, 82, 'FROM WASTE HEAT BOILER', 'glabel b', 'end'),
       // uitlaat zijdelings onderaan naar de droge reactor
       line([CX + R, 680, 1000, 680], 'flue', true),
       // draaischuif V-09001 en afvoer naar de bak
@@ -82,11 +82,11 @@ export const quenchDisplay: DisplayDef = {
     const tcvTag = (k: number): string => `TCV-0900${k + 1} FO`;
     // persleiding van de pompen: links (x=40) en rechts (x=980) omhoog naar de lansen
     svg.append(line([1060, 870, 40, 870, 40, LY[0]], 'water'), line([980, 870, 980, LY[0]], 'water'));
-    // verstuivingslucht: utility (PID 0019) → PCV-09002 → luchtcollector bovenaan, valpijpen naar elke lans
+    // verstuivingslucht: utility → PCV-09002 → luchtcollector bovenaan, valpijpen naar elke lans
     const xAirL = 405, xAirR = 635;
     svg.append(
       line([1000, 95, xAirL, 95, xAirL, LY[1]], 'air'), line([xAirR, 95, xAirR, LY[1]], 'air'),
-      text(995, 88, 'AIR PID 0019', 'glabel dim', 'end'),
+      text(995, 88, 'COMPRESSED AIR', 'glabel dim', 'end'),
       s('path', { d: 'M850 85 L850 105 L870 95 Z M890 85 L890 105 L870 95 Z', class: 'vbody' }),
       s('path', { d: 'M870 95 L870 80 M860 80 L880 80', class: 'vstem' }), text(870, 122, 'PCV-09002 (self-acting)', 'glabel dim', 'middle'),
     );
@@ -142,8 +142,8 @@ export const quenchDisplay: DisplayDef = {
     svg.append(
       s('rect', { x: TX, y: TY, width: TW, height: TH, class: 'vessel' }), text(TX + TW / 2, TY + TH / 2, 'T-09002', 'glabel b', 'middle'),
       // inlaten bovenaan
-      line([1580, 515, 1290, 515, 1290, TY], 'water', true), text(1575, 509, 'BLOWDOWN FROM SCRUBBER (PID 0012)', 'glabel dim', 'end'),
-      line([1580, 555, 1350, 555, 1350, TY], 'water', true), text(1575, 573, 'IND. WATER (PID 0018)', 'glabel dim', 'end'),
+      line([1580, 515, 1290, 515, 1290, TY], 'water', true), text(1575, 509, 'BLOWDOWN FROM SCRUBBER', 'glabel dim', 'end'),
+      line([1580, 555, 1350, 555, 1350, TY], 'water', true), text(1575, 573, 'IND. WATER', 'glabel dim', 'end'),
       // overloop
       line([TX + TW, 610, 1580, 610], 'water', true), text(1575, 628, 'OVERFLOW → IPW', 'glabel dim', 'end'),
       // zuigleiding → P-09001-A/B (parallel) → persleiding naar de lansen
@@ -179,7 +179,7 @@ export const quenchDisplay: DisplayDef = {
   },
 };
 
-// ======================================================================================= REACTOR (P&ID 0010)
+// ======================================================================================= REACTOR
 /** eenvoudige handklep (vlinder) in een leiding, met tag eronder */
 function handValve(x: number, y: number, tag: string): SVGElement[] {
   return [s('path', { d: `M${x - 10} ${y - 7} L${x - 10} ${y + 7} L${x} ${y} Z M${x + 10} ${y - 7} L${x + 10} ${y + 7} L${x} ${y} Z`, class: 'vbody' }), text(x, y + 22, tag, 'glabel dim', 'middle')];
@@ -190,13 +190,13 @@ function rotaryValve(x: number, y: number): SVGElement[] {
 }
 
 export const reactorDisplay: DisplayDef = {
-  id: 'REACTOR', nav: 'Reactor', title: 'DRY REACTOR R-10001 – BAGHOUSE ASH HOPPER T-10001 – FLY ASH SILO T-10002', revisions: ['P&ID B14.10980-ENG-PRO-PD-0010 rev.02'], level: 2, parent: 'HOME',
+  id: 'REACTOR', nav: 'Reactor', title: 'DRY REACTOR R-10001 – BAGHOUSE ASH HOPPER T-10001 – FLY ASH SILO T-10002', level: 2, parent: 'HOME',
   units: ['R-10001', 'T-10001', 'T-10002'],
   build(app) {
     const { outer, stage, svg, gems, add, box } = stageOf();
     const w = app.cat, f = w.fgt, r = f.reactor, res = f.residue, fu = w.fgtu;
     svg.append(
-      area(20, 40, 540, 850, 'R-10001 DRY REACTOR – REAGENTS (dosing system PID 0016)'),
+      area(20, 40, 540, 850, 'R-10001 DRY REACTOR – REAGENTS'),
       area(570, 40, 510, 620, 'T-10001 BAGHOUSE BOTTOM ASH HOPPER – F-10001 / F-10002'),
       area(1090, 40, 490, 620, 'T-10002 FLY ASH STORAGE SILO'),
       area(570, 670, 1010, 220, 'LINE SEQUENCES (DCS)'),
@@ -211,11 +211,11 @@ export const reactorDisplay: DisplayDef = {
       s('line', { x1: 380, y1: 140, x2: 380, y2: 540, class: 'k-shell' }), s('line', { x1: 420, y1: 140, x2: 420, y2: 540, class: 'k-shell' }),
       text(400, 110, 'R-10001', 'k-label', 'middle'), text(450, 330, '↓', 'glabel dim', 'middle'), text(350, 330, '↓', 'glabel dim', 'middle'), text(400, 300, '↑', 'glabel b', 'middle'),
       // rookgas van de EV cooler onderaan
-      line([400, 862, 400, 770], 'flue', true), text(392, 820, 'FROM EV COOLER (PID 0009)', 'glabel b', 'end'),
+      line([400, 862, 400, 770], 'flue', true), text(392, 820, 'FROM EV COOLER', 'glabel b', 'end'),
       // uitlaat naar het filter
       line([470, 480, 556, 480], 'flue', true),
-      // reagentia (PID 0016) links in de hals, recirculatie rechts
-      line([20, neckY, 388, neckY], 'conveyorl', true), text(25, neckY - 8, 'FROM DOSING SYSTEM PAC & LIME (PID 0016)', 'glabel dim'),
+      // reagentia links in de hals, recirculatie rechts
+      line([20, neckY, 388, neckY], 'conveyorl', true), text(25, neckY - 8, 'FROM DOSING SYSTEM PAC & LIME', 'glabel dim'),
       ...handValve(300, neckY, 'V-10101'),
       line([1030, neckY, 412, neckY], 'conveyorl', true), ...handValve(500, neckY, 'V-10102'),
     );
@@ -229,13 +229,13 @@ export const reactorDisplay: DisplayDef = {
     box(30, 440, 290, 'SR lime · NSR bicarb', () => `${fmt(r.out.sr.lime, 2)} · ${fmt(r.out.sr.soda, 2)}`);
     box(30, 475, 290, 'Recirculated residue', () => `${fmt(3.6 * r.out.recirc, 2)} t/h`);
     add(aiGem(app, 'TI-46034', 190, 520)); svg.append(sig([308, 538, 330, 538]));
-    svg.append(text(30, 700, 'Lime: LSD (FD 02.9) – OTS tags until P&ID 0016; bicarbonate/AC provisional (SANO style).', 'glabel dim'),
+    svg.append(text(30, 700, 'Lime: dosing system LSD; bicarbonate and activated carbon are provisional.', 'glabel dim'),
       connector(app, 30, 720, 290, 'LIME STORAGE & DOSING (LSD) ►', 'LIME'));
 
     // ── T-10001 ──
     const HX0 = 700, HX1 = 900, HY0 = 210, HY1 = 300, HYA = 400;
     svg.append(
-      line([800, 60, 800, HY0], 'conveyorl', true), text(810, 84, 'FROM BHF CONVEYORS (PID 0011b)', 'glabel dim'),
+      line([800, 60, 800, HY0], 'conveyorl', true), text(810, 84, 'FROM BHF CONVEYORS', 'glabel dim'),
       ...rotaryValve(800, 140),
       s('polygon', { points: `${HX0},${HY0} ${HX1},${HY0} ${HX1},${HY1} 840,${HYA} 760,${HYA} ${HX0},${HY1}`, class: 'vessel' }),
       s('line', { x1: 800, y1: HY0, x2: 800, y2: HYA, class: 'sig' }), text(845, 280, 'T-10001', 'glabel b', 'middle'),
@@ -265,7 +265,7 @@ export const reactorDisplay: DisplayDef = {
       s('polygon', { points: `${SX0},${SY1} ${SX1},${SY1} 1360,520 1320,520`, class: 'vessel' }),
       s('rect', { x: 1300, y: 115, width: 80, height: 45, class: 'vessel' }), ...[0, 1, 2, 3, 4, 5].map((k) => s('line', { x1: 1308 + k * 13, y1: 120, x2: 1308 + k * 13, y2: 155, class: 'tube' })),
       text(1340, 300, 'T-10002', 'k-label', 'middle'), text(1340, 108, 'bin vent filter · PSV-10001', 'glabel dim', 'middle'),
-      line([1100, 90, 1340, 90, 1340, 115], 'air'), text(1105, 84, 'COMPRESSED AIR (PID 0019) V-10103', 'glabel dim'),
+      line([1100, 90, 1340, 90, 1340, 115], 'air'), text(1105, 84, 'COMPRESSED AIR V-10103', 'glabel dim'),
       s('rect', { x: 1450, y: 60, width: 120, height: 40, class: 'vessel' }), text(1510, 85, 'Cleaning controller', 'glabel dim', 'middle'),
       sig([1380, 130, 1450, 80]),
       line([1340, 520, 1340, 600], 'conveyorl', true), text(1345, 534, 'V-10501', 'glabel dim'),
@@ -319,7 +319,7 @@ export const reactorDisplay: DisplayDef = {
   },
 };
 
-// ======================================================================================= BAG FILTER (P&ID 0011a / 0011b)
+// ======================================================================================= BAG FILTER
 const COMP_X = [345, 745, 1145];
 /** statuslampje (svg) met tekst; set(kleur | null) */
 function lampSvg(x: number, y: number, w: number, label: string): { g: SVGElement; set(fill: string | null): void } {
@@ -334,7 +334,7 @@ function cmdButtons(stage: HTMLElement, x: number, y: number, width: number, but
 }
 
 export const bagFilterDisplay: DisplayDef = {
-  id: 'BHF', nav: 'Bag filter', title: 'BAG HOUSE FILTER S-11001 – FLUE GAS SIDE', revisions: ['P&ID B14.10980-ENG-PRO-PD-0011a rev.02'], level: 2, parent: 'HOME',
+  id: 'BHF', nav: 'Bag filter', title: 'BAG HOUSE FILTER S-11001 – FLUE GAS SIDE', level: 2, parent: 'HOME',
   units: ['S-11001', 'C-11009'],
   build(app) {
     const { outer, stage, svg, gems, add, box } = stageOf();
@@ -349,8 +349,8 @@ export const bagFilterDisplay: DisplayDef = {
       s('polygon', { points: `340,${yb(340)} 1480,${yb(1480)} 1480,520 340,520`, class: 'k-cell', style: 'fill:#d8d2c4' }),
       s('rect', { x: 340, y: 380, width: 1140, height: 140, class: 'k-shell', style: 'fill:none' }),
       text(360, 400, 'CLEAN GAS', 'glabel dim'), text(360, 510, 'RAW GAS', 'glabel dim'),
-      line([20, 490, 340, 490], 'flue', true), text(25, 482, 'FROM REACTOR (PID 0010)', 'glabel b'),
-      line([1480, 420, 1590, 420], 'flue', true), text(1576, 412, 'TO GGH1 (PID 0012)', 'glabel b', 'end'),
+      line([20, 490, 340, 490], 'flue', true), text(25, 482, 'FROM REACTOR', 'glabel b'),
+      line([1480, 420, 1590, 420], 'flue', true), text(1576, 412, 'TO GGH1', 'glabel b', 'end'),
     );
     const lamps: { c: ReturnType<typeof lampSvg>; o: ReturnType<typeof lampSvg>; i: ReturnType<typeof lampSvg> }[] = [];
     const bagCells: SVGElement[] = [];
@@ -396,7 +396,7 @@ export const bagFilterDisplay: DisplayDef = {
     svg.append(text(30, 66, 'HOT GAS FILTER SEQUENCE (HGF)', 'glabel b'));
     box(30, 72, 290, 'Step', () => `${fu.hgf.step} ${fu.hgf.stepName}`, () => fu.hgf.message !== '');
     cmdButtons(stage, 30, 106, 290, [
-      ['START HGF', 'Start ash evacuation, open the outlet dampers, enable filter cleaning (FD 02.6 §2.1)', () => fu.hgfStart()],
+      ['START HGF', 'Start ash evacuation, open the outlet dampers, enable filter cleaning', () => fu.hgfStart()],
       ['STOP HGF', 'Stop filter cleaning – only once the ID fan is stopped (C5)', () => fu.hgf.stop()],
       ['FORCED STOP HGF', 'All HGF sequences to step 0, stop all rotating equipment', () => { fu.hgf.forcedStop(); }],
     ]);
@@ -437,7 +437,7 @@ export const bagFilterDisplay: DisplayDef = {
 };
 
 export const bagCleaningDisplay: DisplayDef = {
-  id: 'BHFCLEAN', nav: 'Filter cleaning', title: 'BAG HOUSE FILTER S-11001 – CLEANING & ASH REMOVAL', revisions: ['P&ID B14.10980-ENG-PRO-PD-0011b rev.02'], level: 3, parent: 'BHF',
+  id: 'BHFCLEAN', nav: 'Filter cleaning', title: 'BAG HOUSE FILTER S-11001 – CLEANING & ASH REMOVAL', level: 3, parent: 'BHF',
   units: ['S-11001', 'C-11009'],
   build(app) {
     const { outer, stage, svg, gems, add, box } = stageOf();
@@ -446,7 +446,7 @@ export const bagCleaningDisplay: DisplayDef = {
     const X = [60, 245, 430, 640, 825, 1010];
     svg.append(area(20, 40, 1180, 850, 'FILTER CLEANING (XSOV pulse valves) – HOPPERS – ASH REMOVAL'), area(1210, 40, 370, 850, 'LOCAL CONTROL PANEL FILTER CLEANING – SEQUENCES'));
     // perslucht
-    svg.append(line([20, 60, 1190, 60], 'air'), text(560, 54, 'COMPRESSED AIR (PID 0019) – L1904', 'glabel dim'));
+    svg.append(line([20, 60, 1190, 60], 'air'), text(560, 54, 'COMPRESSED AIR – L1904', 'glabel dim'));
     add(aiGem(app, 'PI-11001', 300, 68)); add(aiGem(app, 'PAL-11009', 430, 68));
     const tankTxt: SVGElement[] = [];
     for (const [g, x] of [[0, 45], [1, 625]] as const) {
@@ -507,7 +507,7 @@ export const bagCleaningDisplay: DisplayDef = {
       return l;
     });
     // sequenties
-    svg.append(text(1225, 310, 'FILTER CLEANING (HGF.FC) – FD 2181-439-CL-02.6', 'glabel b'));
+    svg.append(text(1225, 310, 'FILTER CLEANING (HGF.FC)', 'glabel b'));
     box(1225, 318, 345, 'Status', () => fu.cleaning.stateText, () => fu.cleaning.hold);
     cmdButtons(stage, 1225, 354, 345, [
       ['ΔP BASED', 'Delta P based filter cleaning (HGF.FC.DP): start > SP1, clean until < SP2', () => { fu.cleaning.mode = 'DP'; }],
@@ -558,7 +558,7 @@ export const bagCleaningDisplay: DisplayDef = {
 
 // ======================================================================================= LIME (FD 02.9 LSD/LSF)
 export const limeDisplay: DisplayDef = {
-  id: 'LIME', nav: 'Lime', title: 'LIME STORAGE & DOSING (LSD) – LIME SILO FILLING (LSF)', revisions: ['FD 2181-439-CL-02.9 rev.4 – OTS tags (Struga P&ID 0016 pending)'], level: 2, parent: 'HOME',
+  id: 'LIME', nav: 'Lime', title: 'LIME STORAGE & DOSING (LSD) – LIME SILO FILLING (LSF)', level: 2, parent: 'HOME',
   units: ['T-16001', 'LSF-16'],
   build(app) {
     const { outer, stage, svg, gems, add, box } = stageOf();

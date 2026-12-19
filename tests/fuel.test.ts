@@ -10,7 +10,7 @@ describe('brandstoffen met instelbare samenstelling', () => {
     expect(ng.airStoichNm3PerNm3).toBeLessThan(9.75);
     expect(ng.lhvNm3 / 1000).toBeCloseTo(36.2, 0);
   });
-  it('"copy composition": papierrejet 14,35 MJ/kg bij 37 % vocht (Blue Paper)', () => {
+  it('"copy composition": papierrejet 14,35 MJ/kg bij 37 % vocht', () => {
     const c = compositionFromLHV(14.35, 37, 9);
     const f = resolveFuel({ id: 'x', name: 'x', phase: 'solid', basis: 'ultimate', ultimate: c.ultimate });
     expect(f.lhv / 1000).toBeCloseTo(14.35, 1);

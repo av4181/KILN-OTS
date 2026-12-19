@@ -14,7 +14,7 @@ const W = 1600, H = 900;
 const MG_KEYS = new Set(['CO', 'NO', 'NO2', 'SO2', 'HCl', 'HF']);
 
 export const analysisDisplay: DisplayDef = {
-  id: 'ANALYSIS', nav: 'Analysis', title: 'GAS ANALYSIS KILN / SCC OUTLET – BOTTOM ASH ESTIMATE', revisions: ['OTS'], level: 2,
+  id: 'ANALYSIS', nav: 'Analysis', title: 'GAS ANALYSIS KILN / SCC OUTLET – BOTTOM ASH ESTIMATE', level: 2,
   units: ['QT-ANALYSERS'],
   build(app) {
     const { outer, stage } = makeStage(W, H);

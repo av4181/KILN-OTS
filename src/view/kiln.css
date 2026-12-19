@@ -159,7 +159,7 @@ table.comp td.num { text-align: right; font-family: Consolas, monospace; }
 .bms-step.hold { border-color: #d4a800; background: #fff6cc; color: #7a5a00; }
 .gem-seq.hold { border-color: #d4a800; background: #fff6cc; }
 
-/* ── rotary kiln Struga: voeding (P&ID 0001) en kiln (P&ID 0002) ── */
+/* ── rotary kiln voeding en kiln ── */
 .pl.water polyline { stroke: #3b7fd0; }
 .pl.steam polyline { stroke: #9a6fbf; stroke-dasharray: 8 3; }
 .pl.oil polyline { stroke: #8a6a2c; }
@@ -262,7 +262,7 @@ table.comp td.num { text-align: right; font-family: Consolas, monospace; }
 /* ketel: buizenbundels */
 .pid-svg .tube { stroke: #5d6878; stroke-width: 1.4; fill: none; }
 
-/* ── ID-fan HS-motor: elektrische gegevens (PD-0014) ── */
+/* ── ID-fan HS-motor: elektrische gegevens ── */
 .el-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 2px 0; border-bottom: 1px dotted #c7cfdb; }
 .el-row .el-k { color: var(--ink-2); }
 .el-row .vb-v { font-family: var(--mono, monospace); text-align: right; }

@@ -1,6 +1,6 @@
 /**
  * Voedingssysteem vast afval: bandtransporteur → vultrechter (chute) met 2 hydraulische valdeuren → RAM-feeder (pusher)
- * → kiln-deur → kiln. Process Description 2181-439-CL-01 §2 en FD part 1 (RAM).
+ * → kiln-deur → kiln. Process Description 01 §2 en FD part 1 (RAM).
  *
  * Fysica, geen sequentie (die zit later in de DCS-laag):
  *  - band: inventaris op de band, leegloop bij stilstaande redlers (RAM TIMER1 "belt empty"), weging WT-2111, snelheid ST-2112
@@ -16,7 +16,7 @@ import type { MalfunctionDef, Malfunctional } from '../gas/network';
 
 export interface RamCfg {
   chuteVolume: number; // m³ tot HH
-  zoneVolume: number; // m³ pusherkamer (max. lading, Blue Paper ≈ 1,7 m³)
+  zoneVolume: number; // m³ pusherkamer (max. lading, referentie ≈ 1,7 m³)
   doorTime: number; // s valdeuren open/dicht
   pusherTime: number; // s uit (en terug)
   kilnDoorTime: number; // s
@@ -66,7 +66,7 @@ export class RamFeeder implements Malfunctional {
   pump1 = false;
   pump2 = false;
   fireValve = false; // HV-2115
-  // instelling van de klant (Vecotrade): debiet en samenstelling van de aanvoer
+  // instelling van de klant: debiet en samenstelling van de aanvoer
   feedKgh = 4000;
   blend: Record<string, number> = { SW1: 1 };
   // toestand

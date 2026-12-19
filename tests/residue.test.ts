@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildKilnWorld } from '../src/controller/kilnWorld';
-import { SANO_FGT } from '../src/model/process/fgt/projects';
+import { PLANT_FGT } from '../src/model/process/fgt/projects';
 
-describe('PD-0010 reststoffen: T-10001, recirculatie F-10002, transport F-10001, silo T-10002', () => {
+describe('P&ID reststoffen: T-10001, recirculatie F-10002, transport F-10001, silo T-10002', () => {
   it('warme plant: recirculatie volgt de kalkdosering (FD 02.5 ARE), geen lijnfout, filterstof < 10 mg/Nm³', () => {
     const w = buildKilnWorld('hot'); const p = w.plant, u = w.fgtu, r = w.fgt.residue;
     let rec = 0;
@@ -70,7 +70,7 @@ describe('PD-0010 reststoffen: T-10001, recirculatie F-10002, transport F-10001,
     expect(r.out.transfer).toBe(0);
     expect(p.dc('M-10003').sp).toBe(0);
     expect(r.out.inflow).toBe(0);
-    expect(SANO_FGT.residue.lsHigh).toBeLessThan(90);
+    expect(PLANT_FGT.residue.lsHigh).toBeLessThan(90);
   }, 300000);
 
   it('vrachtwagen laden tot vol (LSH-10008), daarna stopt alles', () => {
@@ -79,7 +79,7 @@ describe('PD-0010 reststoffen: T-10001, recirculatie F-10002, transport F-10001,
     const before = r.out.siloKg;
     for (let t = 0; t < 4800 && w.fgtu.loading.state === 'LOADING'; t++) p.tick(1);
     expect(w.fgtu.loading.state).toBe('TRUCK FULL');
-    expect(r.out.truckKg).toBeCloseTo(SANO_FGT.residue.truck, -2);
+    expect(r.out.truckKg).toBeCloseTo(PLANT_FGT.residue.truck, -2);
     expect(before - r.out.siloKg).toBeGreaterThan(20000);
     for (let t = 0; t < 30; t++) p.tick(1);
     expect(p.dc('XV-10001').pv).toBe(0);

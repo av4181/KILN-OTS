@@ -1,6 +1,6 @@
 /**
- * Doekenfilter S-11001 volgens Europem FD 2181-439-CL-02.6 "Hot Gas Filter (HGF)" (Blue Circle, rev. 4 na eFAT, met de
- * verduidelijkingen CL-02.20 en de sequentieschema's "Sequence_BP_BC"), vertaald naar de Struga-tags van PD-0011a/b.
+ * Doekenfilter S-11001 volgens FD 02.6 "Hot Gas Filter (HGF)" (de referentie-installatie, rev. 4 na eFAT, met de
+ * verduidelijkingen CL-02.20 en de sequentieschema's "Sequence_BP_BC"), vertaald naar de tags van P&ID.
  *
  *  HgfSequence – hoofdsequentie HGF (START / STOP / FORCED STOP)
  *    0 init → 1 startvoorwaarden ok → [START] 2 asafvoer starten (HGF.AE) → [AE.RUN] 3 uitlaatkleppen open (behalve

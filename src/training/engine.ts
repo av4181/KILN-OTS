@@ -1,6 +1,6 @@
 import { buildKilnWorld, type KilnWorld } from '../controller/kilnWorld';
 
-/** De wereld waarop scenario's draaien: rotary kiln Struga (procesmodel + DCS + SEQ-02001). */
+/** De wereld waarop scenario's draaien: rotary kiln (procesmodel + DCS + SEQ-02001). */
 export type World = KilnWorld;
 
 /**

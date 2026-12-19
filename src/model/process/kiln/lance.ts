@@ -1,6 +1,6 @@
 /**
- * Vloeistoflans (HiCal/LoCal vloeibaar afval naar kiln of SCC, slib naar de kiln) – Cleanco-opstelling
- * (Training Cleanco Part III: subsystemen LHK, LLK, LSK, LHS, LLS).
+ * Vloeistoflans (HiCal/LoCal vloeibaar afval naar kiln of SCC, slib naar de kiln) – standaardopstelling
+ * (trainingsdocument vloeistofsysteem: subsystemen LHK, LLK, LSK, LHS, LLS).
  *
  *   tank ─ pomp ─ FT ─ FV (regelklep) ─ HV (afsluiter) ─ lans/nozzle ─ kamer        verneveling: perslucht/stoom (PT)
  *
@@ -22,7 +22,7 @@ export interface LanceCfg {
   pAtomNomBarg?: number;
   density: number;
   strokeTime?: number;
-  /** Struga (P&ID 0003/0005/0006): twee blokkleppen in serie (XV-a, XV-b), elk met ZSO/ZSC */
+  /** twee blokkleppen in serie (XV-a, XV-b), elk met ZSO/ZSC */
   doubleBlock?: boolean;
   /** vernevelingslucht met eigen afsluiter en debietregelklep (FICAS): maximaal debiet [Nm³/h]; zonder = oude aan/uit-lucht */
   atomMaxNm3h?: number;
@@ -41,7 +41,7 @@ export class LiquidLance implements Malfunctional {
   fvCmd = 0; // 0..1
   fvPos = 0;
   atomCmd = false; // vernevelingslucht open
-  /** Struga: tweede blokklep en geregelde vernevelingslucht */
+  /** tweede blokklep en geregelde vernevelingslucht */
   hv2Cmd = false;
   hv2Pos = 0;
   atomXvCmd = false;

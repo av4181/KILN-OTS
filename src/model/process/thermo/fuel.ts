@@ -1,7 +1,7 @@
 /**
  * Brandstoffen met door de gebruiker instelbare samenstelling: vast afval, vloeibaar afval / slib en gasvormige brandstoffen.
  *
- * Twee manieren om een samenstelling op te geven (zoals in de EFW-sheet, zie LEIDDRAAD_SEGHERS_SHEETS):
+ * Twee manieren om een samenstelling op te geven (zoals in de EFW-sheet, zie de leiddraad bij de ontwerpsheets):
  *  1. basis 'ultimate'  : elementaire analyse "as received" (massa-%): C, H, O, N, S, Cl, F, H2O, as  → LHV berekend
  *     (Channiwala-Parikh). Wijkt die sterk af van de gekende waarde → `hhvOverride` invullen (HHV as received, MJ/kg).
  *  2. basis 'components': moleculaire componenten (vloeistof: massa-%, gas: mol-%), bv. C7H8 35 %, H2O 10 %.
@@ -410,7 +410,7 @@ export function compositionFromLHV(lhvMJ: number, moisturePct: number, ashPct: n
 // ── bibliotheek ─────────────────────────────────────────────────────────────────
 /** Standaardbrandstoffen. Alle waarden zijn OTS-aannames tenzij anders vermeld; de gebruiker past ze aan via FuelLibrary.set/update. */
 export function defaultFuels(): FuelSpec[] {
-  const paper = compositionFromLHV(14.35, 37, 9); // Blue Paper: 14,35 MJ/kg @ 37 % vocht (Operator Training, dia 5)
+  const paper = compositionFromLHV(14.35, 37, 9); // referentie: 14,35 MJ/kg @ 37 % vocht (Operator Training, dia 5)
   return [
     {
       id: 'SW1',
@@ -425,7 +425,7 @@ export function defaultFuels(): FuelSpec[] {
     },
     {
       id: 'SW2',
-      name: 'Papierrejet (Blue Paper, uit LHV)',
+      name: 'Papierrejet (uit LHV)',
       phase: 'solid',
       basis: 'ultimate',
       ultimate: paper.ultimate,
@@ -457,7 +457,7 @@ export function defaultFuels(): FuelSpec[] {
       pyro: DEFAULT_PYRO.fast,
     },
     {
-      // Struga: medisch afval via de bakkenliften C-01003/C-01004 (OTS-aanname: kunststof + textiel + vocht, PVC-chloor)
+      // medisch afval via de bakkenliften C-01003/C-01004 (OTS-aanname: kunststof + textiel + vocht, PVC-chloor)
       id: 'MED',
       name: 'Medisch afval (bakken EN 840)',
       phase: 'solid',
@@ -502,7 +502,7 @@ export function defaultFuels(): FuelSpec[] {
     },
     {
       id: 'LHX',
-      name: 'Hoogcalorisch vloeibaar afval, gehalogeneerd (HCV halogen, Struga P&ID 0005/0006)',
+      name: 'Hoogcalorisch vloeibaar afval, gehalogeneerd (HCV halogen)',
       phase: 'liquid',
       basis: 'components',
       components: [
@@ -519,7 +519,7 @@ export function defaultFuels(): FuelSpec[] {
     },
     {
       id: 'LFO',
-      name: 'Lichte stookolie (LFO, steunbranders Struga, P&ID 0018)',
+      name: 'Lichte stookolie (LFO, steunbranders)',
       phase: 'liquid',
       basis: 'ultimate',
       ultimate: { C: 86.1, H: 13.4, O: 0.2, N: 0.02, S: 0.1, Cl: 0, F: 0, H2O: 0.05, ash: 0.13 },
@@ -538,7 +538,7 @@ export function defaultFuels(): FuelSpec[] {
     },
     {
       id: 'NG',
-      name: 'Aardgas (stoich. lucht ≈ 9,6 Nm³/Nm³ zoals FD part 10)',
+      name: 'Aardgas (stoich. lucht ≈ 9,6 Nm³/Nm³)',
       phase: 'gas',
       basis: 'components',
       components: [

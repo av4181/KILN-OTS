@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildKilnWorld } from '../src/controller/kilnWorld';
 
-describe('Struga kiln world (DCS + BMS + feed)', () => {
+describe('kiln world (DCS + BMS + feed)', () => {
   it('hot start: burner in RUN, kiln outlet near setpoint, feeding cycles running', () => {
     const w = buildKilnWorld('hot');
     const p0 = w.feed.pushes;
@@ -46,7 +46,7 @@ describe('Struga kiln world (DCS + BMS + feed)', () => {
   });
 });
 
-describe('SCC-brander, lansen en noodschoorsteen (P&ID 0003–0006)', () => {
+describe('SCC-brander, lansen en noodschoorsteen', () => {
   it('hot start: SCC-brander in RUN, SCC boven 1000 °C, geen trips', () => {
     const w = buildKilnWorld('hot');
     for (let i = 0; i < 1200; i++) w.plant.tick(1);
@@ -103,7 +103,7 @@ describe('SCC-brander, lansen en noodschoorsteen (P&ID 0003–0006)', () => {
   });
 });
 
-describe('BMS-uitbreidingen (FD 02.10, M&S BMS, Lanxess SRS) en vergrendelingen', () => {
+describe('BMS-uitbreidingen (FD 02.10, BMS-beschrijving, SRS) en vergrendelingen', () => {
   it('ontsteker defect: 3 ontstekingspogingen met wachttijd, daarna TRIP + lock-out', () => {
     const w = buildKilnWorld('cold');
     w.plant.dc('M-04001').setSp(1);

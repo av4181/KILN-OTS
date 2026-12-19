@@ -9,7 +9,7 @@
  * → aandrijving → transmitters. De debieten uit het netwerk van de vorige stap voeden de verbranding (één stap vertraging,
  * dt ≤ 1 s); de massaproductie door verbranding gaat als bron terug naar de drukknopen.
  *
- * De operator/DCS praat uitsluitend via de tag-IO (`io`): AI/DI lezen, AO/DO schrijven – tags volgens de Blue Paper FD's.
+ * De operator/DCS praat uitsluitend via de tag-IO (`io`): AI/DI lezen, AO/DO schrijven – tags volgens de FD's van de referentie-installatie.
  */
 import { Emissions } from './emissions';
 import { FuelLibrary, gasKgsToNm3h, gasNm3hToKgs, type FuelSpec, type ResolvedFuel, DEFAULT_PYRO } from '../thermo/fuel';
@@ -66,13 +66,13 @@ const norm = (v: Vec): Vec => {
   return t > 0 ? scaleVec(v, 1 / t) : airVec(1);
 };
 
-/** voedingsbron voor de kiln (RAM-feeder van de referentie-installatie of het Struga-voedingssysteem) */
+/** voedingsbron voor de kiln (RAM-feeder van de referentie-installatie of het voedingssysteem) */
 export interface FeedSource {
   delivered: Map<string, number>;
   deliveredWater: number;
   airAv: number;
 }
-/** externe steunbrander die de KBU of SBU vervangt (Struga B-02001 / B-04001, LFO-skid P&ID 0005/0006).
+/** externe steunbrander die de KBU of SBU vervangt (B-02001 / B-04001, LFO-skid P&ID).
  *  airKgs = verbrandingslucht door de registerklep (FCV-05003 / FCV-06003) uit het gasnetwerk; het resultaat bevat
  *  brandstof + alle lucht, al verbrand. pilotAirKgs = perslucht (reiniging/waakvlam) die niet uit het netwerk komt. */
 export interface FrontBurner {
@@ -80,7 +80,7 @@ export interface FrontBurner {
 }
 
 export class RotaryKilnPlant {
-  /** externe modules (Struga-configuratie); stap() roept ext.feed NIET aan – de eigenaar doet dat vóór plant.step */
+  /** externe modules (configuratie); stap() roept ext.feed NIET aan – de eigenaar doet dat vóór plant.step */
   readonly ext: { feed?: FeedSource; burner?: FrontBurner; sccBurner?: FrontBurner } = {};
   readonly d: Design;
   readonly fuels: FuelLibrary;
@@ -131,12 +131,12 @@ export class RotaryKilnPlant {
   readonly oSealOut: Opening;
   readonly oRam: Opening;
   readonly oKiln: Opening;
-  /** secundaire lucht naar de nozzles van de SCC (Struga TCV-04001, FO) */
+  /** secundaire lucht naar de nozzles van de SCC (TCV-04001, FO) */
   readonly oScaNz: Damper;
-  /** noodschoorsteen bovenaan de SCC (Struga XV-04001, emergency release) */
+  /** noodschoorsteen bovenaan de SCC (XV-04001, emergency release) */
   readonly xvRelease: Damper;
   readonly oSealAir: Opening;
-  /** registerkleppen verbrandingslucht steunbranders (Struga FCV-05003 / FCV-06003, FO) */
+  /** registerkleppen verbrandingslucht steunbranders (FCV-05003 / FCV-06003, FO) */
   readonly oKbuReg: Damper;
   readonly oSbuReg: Damper;
   readonly oWac: Opening;
@@ -154,7 +154,7 @@ export class RotaryKilnPlant {
   /** samenstelling van het rookgas stroomafwaarts (genormaliseerd) – voor FGR */
   private fgComp: Vec = airVec(1);
   noseT = 20; // °C temperatuur kiln-neus/afdichting (malfunctie: geen afdichtingslucht)
-  /** rookgastemperatuur na de ketel [°C]: standaard het ontwerpgetal; met een gekoppeld ketelmodel (Struga) zet de
+  /** rookgastemperatuur na de ketel [°C]: standaard het ontwerpgetal; met een gekoppeld ketelmodel  zet de
    *  eigenaar dit na elke ketelstap (één stap vertraging) */
   boilerOutT: number;
   /** samenstelling van het rookgas naar de ketel (genormaliseerd, eerste orde) */
@@ -166,7 +166,7 @@ export class RotaryKilnPlant {
   /** energie-audit [kJ] sinds resetAudit(): in = LHV brandstoffen + voelbare warmte lucht/stoom/FGR, uit = SCC-uitlaat
    *  (voelbaar + chemisch) + mantelverliezen + as (voelbaar + chemisch) + straling naar de WAC; opslag = wanden + bed */
   readonly audit = { in: 0, out: 0, store0: 0, t0: 0 };
-  /** thermisch vermogen van de ingaande brandstoffen [kW], 20-min-gemiddelde (Blue Paper REJECTFEED_20MINAVERAGE) */
+  /** thermisch vermogen van de ingaande brandstoffen [kW], 20-min-gemiddelde (REJECTFEED_20MINAVERAGE) */
   thermalInput = 0;
   thermalInputAvg = 0;
   solidFeedAvg = 0; // kg/h
@@ -283,7 +283,7 @@ export class RotaryKilnPlant {
   step(dt: number): void {
     const d = this.d;
     const tA = d.ambientT;
-    // ── 1. RAM-voeding (of extern voedingssysteem, bv. Struga) ──
+    // ── 1. RAM-voeding (of extern voedingssysteem, bv. deze installatie) ──
     const feed: FeedSource = this.ext.feed ?? this.ram;
     if (!this.ext.feed) this.ram.step(dt);
     let solidKg = 0;
@@ -368,7 +368,7 @@ export class RotaryKilnPlant {
     const ng = this.fuels.get(d.burners.fuelId);
     let kbuFuel = ng;
     if (this.ext.burner) {
-      // externe frontbrander (Struga B-02001): eigen ventilator F-05001, lucht door FCV-05003 (zit al in o.gas);
+      // externe frontbrander (B-02001): eigen ventilator F-05001, lucht door FCV-05003 (zit al in o.gas);
       // perslucht van reiniging/waakvlam zit ook in o.gas → via kilnGen in de massaproductie
       const kbuT = tA + this.fanHeat(this.fKbu);
       const o = this.ext.burner.step(dt, { tFront: this.kiln.Tg[0], tWall: this.kiln.walls[0].tFace, pKiln: this.nKiln.p, airKgs: Math.max(0, this.oKbuReg.m), airT: kbuT });

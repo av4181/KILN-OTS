@@ -46,7 +46,7 @@ export function buildFuelEditor(app: App, start?: string): View {
       h('table', { class: 'fe-tab' }, h('tbody', null, ...rows.map((r) => r.row))), apply,
       h('div', { class: 'fe-row' }, h('span', { class: 'fe-k' }, 'Drums C-01001'), sel(() => f.drumFuel, (v) => (f.drumFuel = v), 'DRUM_FUEL')),
       h('div', { class: 'fe-row' }, h('span', { class: 'fe-k' }, 'Bins C-01003/C-01004'), sel(() => f.binFuel, (v) => (f.binFuel = v), 'BIN_FUEL')),
-      h('div', { class: 'fe-note' }, 'Liquid lances (P&ID 0003) and the burner fuel train (P&ID 0005) are not yet on the HMI; their fuels (LHC, LLC, SLU, NG) can be edited below.'),
+      h('div', { class: 'fe-note' }, 'Liquid lances and the burner fuel train are not yet on the HMI; their fuels (LHC, LLC, SLU, NG) can be edited below.'),
     );
   };
 

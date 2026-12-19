@@ -1,9 +1,9 @@
 /**
- * L3-displays (DeltaV Live-stijl) voor de Struga P&ID's 0003–0006:
- *   LANCES     – B14.10980-ENG-PRO-PD-0003 "RK & SCC lances feeding": L-02001 (RK LCV), L-04001 (SCC LCV), L-02002 (RK pasteus)
- *   SCC        – -0004 "SCC + deashing": I-04001, F-04001, noodschoorsteen XV-04001, C-04001 natte ontslakker
- *   RKBURNER   – -0005 "RK burners": L-02003 (HCV + HCV halogeen), LFO-skid 1, B-02001, F-05001
- *   SCCBURNER  – -0006 "SCC burners": L-04002, LFO-skid 2, B-04001, F-06001
+ * L3-displays (DeltaV Live-stijl) voor de P&ID:
+ *   LANCES     – "RK & SCC lances feeding": L-02001 (RK LCV), L-04001 (SCC LCV), L-02002 (RK pasteus)
+ *   SCC        – "SCC + deashing": I-04001, F-04001, noodschoorsteen XV-04001, C-04001 natte ontslakker
+ *   RKBURNER   – "RK burners": L-02003 (HCV + HCV halogeen), LFO-skid 1, B-02001, F-05001
+ *   SCCBURNER  – "SCC burners": L-04002, LFO-skid 2, B-04001, F-06001
  * Alleen DCS/SPLC-signalen (vierkante bubbels) staan op het scherm; lokale meters (PI/FI/PCV in een cirkel) als dunne tekst.
  * Eindschakelaars ZSO/ZSC staan als terugmeldlampje (groen = actief) bij hun klep.
  */
@@ -94,15 +94,15 @@ function lanceSymbol(svg: SVGElement, x: number, y: number, tag: string, sub: st
   );
 }
 
-// ======================================================================================= LANCES (P&ID 0003)
+// ======================================================================================= LANCES
 interface LanceRowDef { id: string; area: string; from: string; to: string; cool: string; conns: [string, string][] }
 const LANCE_ROWS: LanceRowDef[] = [
-  { id: 'L-02001', area: 'L-02001 RK LCV WASTE LANCE  –  cascade SP from TICS-04002 (RK outlet, PID 0004)', from: 'LCV LIQUID (TIALOC / CLIENT)', to: '→ RK front (H-02001)', cool: 'Cooling air F-05001 (PID 0005) – FT-03001 local', conns: [['ROTARY KILN ►', 'KILN'], ['RK BURNER ►', 'RKBURNER']] },
-  { id: 'L-02002', area: 'L-02002 RK PASTY WASTE LANCE  –  cascade SP from TICS-04002', from: 'PASTY WASTE (TIALOC / CLIENT)', to: '→ RK front (H-02001)', cool: 'Cooling air F-05001 (PID 0005) – FT-03007 local', conns: [['ROTARY KILN ►', 'KILN'], ['RK BURNER ►', 'RKBURNER']] },
-  { id: 'L-04001', area: 'L-04001 SCC LCV WASTE LANCE  –  cascade SP from TICAS-04001 (SCC outlet, PID 0004)', from: 'LCV LIQUID (TIALOC / CLIENT)', to: '→ SCC burner zone (I-04001)', cool: 'Cooling air F-06001 (PID 0006) – FT-03004 local', conns: [['SCC ►', 'SCC'], ['SCC BURNER ►', 'SCCBURNER']] },
+  { id: 'L-02001', area: 'L-02001 RK LCV WASTE LANCE  –  cascade SP from TICS-04002 (RK outlet)', from: 'LCV LIQUID (TIALOC / CLIENT)', to: '→ RK front (H-02001)', cool: 'Cooling air F-05001 – FT-03001 local', conns: [['ROTARY KILN ►', 'KILN'], ['RK BURNER ►', 'RKBURNER']] },
+  { id: 'L-02002', area: 'L-02002 RK PASTY WASTE LANCE  –  cascade SP from TICS-04002', from: 'PASTY WASTE (TIALOC / CLIENT)', to: '→ RK front (H-02001)', cool: 'Cooling air F-05001 – FT-03007 local', conns: [['ROTARY KILN ►', 'KILN'], ['RK BURNER ►', 'RKBURNER']] },
+  { id: 'L-04001', area: 'L-04001 SCC LCV WASTE LANCE  –  cascade SP from TICAS-04001 (SCC outlet)', from: 'LCV LIQUID (TIALOC / CLIENT)', to: '→ SCC burner zone (I-04001)', cool: 'Cooling air F-06001 – FT-03004 local', conns: [['SCC ►', 'SCC'], ['SCC BURNER ►', 'SCCBURNER']] },
 ];
 
-/** lansen-display: alle P&ID 0003-lansen (L2) of enkel die van de kiln / de SCC (L3) */
+/** lansen-display: alle P&ID-lansen (L2) of enkel die van de kiln / de SCC (L3) */
 function makeLancesDisplay(scope: 'all' | 'rk' | 'scc'): DisplayDef {
   const rows = LANCE_ROWS.filter((r) => scope === 'all' || (scope === 'rk' ? r.id.startsWith('L-02') : r.id.startsWith('L-04')));
   const ids = rows.map((r) => r.id);
@@ -110,7 +110,6 @@ function makeLancesDisplay(scope: 'all' | 'rk' | 'scc'): DisplayDef {
     id: scope === 'all' ? 'LANCES' : scope === 'rk' ? 'RKLANCES' : 'SCCLANCES',
     nav: scope === 'all' ? 'RK SCC Lances' : scope === 'rk' ? 'RK lances' : 'SCC lances',
     title: `${scope === 'all' ? 'RK & SCC' : scope === 'rk' ? 'ROTARY KILN' : 'SCC'} LIQUID LANCES FEEDING – ${ids.join(' / ')}`,
-    revisions: ['P&ID B14.10980-ENG-PRO-PD-0003 rev.02'],
     level: scope === 'all' ? 2 : 3, parent: scope === 'all' ? 'HOME' : scope === 'rk' ? 'KILN' : 'SCC',
     units: ids,
     build(app) {
@@ -131,7 +130,7 @@ function makeLancesDisplay(scope: 'all' | 'rk' | 'scc'): DisplayDef {
       });
       if (scope !== 'all') {
         const yN = 40 + 285 * rows.length + 10;
-        const others = scope === 'rk' ? 'L-02003 (HCV / HCV halogen) is on the RK burner display (P&ID 0005).' : 'L-04002 (HCV / HCV halogen) is on the SCC burner display (P&ID 0006).';
+        const others = scope === 'rk' ? 'L-02003 (HCV / HCV halogen) is on the RK burner display.' : 'L-04002 (HCV / HCV halogen) is on the SCC burner display.';
         svg.append(text(40, yN + 16, others, 'glabel dim'), connector(app, 40, yN + 30, 170, 'ALL LANCES ►', 'LANCES'));
       }
       stage.prepend(svg);
@@ -144,9 +143,9 @@ export const lancesDisplay = makeLancesDisplay('all');
 export const rkLancesDisplay = makeLancesDisplay('rk');
 export const sccLancesDisplay = makeLancesDisplay('scc');
 
-// ======================================================================================= SCC (P&ID 0004)
+// ======================================================================================= SCC
 export const sccDisplay: DisplayDef = {
-  id: 'SCC', nav: 'SCC', title: 'SECONDARY COMBUSTION CHAMBER I-04001 + DEASHING C-04001 – F-04001', revisions: ['P&ID B14.10980-ENG-PRO-PD-0004 rev.01'], level: 2, parent: 'HOME',
+  id: 'SCC', nav: 'SCC', title: 'SECONDARY COMBUSTION CHAMBER I-04001 + DEASHING C-04001 – F-04001', level: 2, parent: 'HOME',
   units: ['I-04001', 'F-04001', 'C-04001', 'B-04001', 'F-06001'],
   build(app) {
     const { outer, stage } = makeStage(W, H);
@@ -172,19 +171,19 @@ export const sccDisplay: DisplayDef = {
       text(680, 270, 'I-04001', 'k-label', 'middle'), text(680, 290, 'effective zone (> 2 s)', 'glabel dim', 'middle'),
       text(680, 505, 'burner zone', 'glabel dim', 'middle'), text(680, 655, 'kiln zone', 'glabel dim', 'middle'),
       // uitlaat naar de ketel
-      line([X1, 140, 900, 140, 900, 90, 1560, 90], 'flue', true), text(1555, 82, 'TO BOILER FLUE GAS (PID 0008)', 'glabel dim', 'end'),
+      line([X1, 140, 900, 140, 900, 90, 1560, 90], 'flue', true), text(1555, 82, 'TO BOILER FLUE GAS', 'glabel dim', 'end'),
       // noodschoorsteen
       s('rect', { x: 660, y: 64, width: 40, height: 46, class: 'vessel' }), text(706, 90, 'emergency stack', 'glabel dim'),
       // ingang kiln
-      line([40, 650, X0, 650], 'flue', true), text(45, 642, 'FROM RK FLUE GAS (PID 0002)', 'glabel b'),
+      line([40, 650, X0, 650], 'flue', true), text(45, 642, 'FROM RK FLUE GAS', 'glabel b'),
       // as naar de ontslakker
       line([680, 730, 680, 800], 'ash', true),
     );
     const sccFlame = s('path', { class: 'flame', d: '' });
     svg.append(sccFlame);
     // brander en lans (connectors naar de detailschermen)
-    svg.append(line([40, 500, X0, 500], 'oil', true), text(45, 492, 'B-04001 SCC support burner (LFO + HCV, PID 0006)', 'glabel b'));
-    svg.append(line([40, 460, X0, 460], 'liq', true), text(45, 452, 'L-04001 SCC LCV lance (PID 0003)', 'glabel b'));
+    svg.append(line([40, 500, X0, 500], 'oil', true), text(45, 492, 'B-04001 SCC support burner (LFO + HCV)', 'glabel b'));
+    svg.append(line([40, 460, X0, 460], 'liq', true), text(45, 452, 'L-04001 SCC LCV lance', 'glabel b'));
     svg.append(connector(app, 300, 510, 130, 'SCC BURNER ►', 'SCCBURNER'), connector(app, 300, 420, 140, 'SCC LANCES ►', 'SCCLANCES'), connector(app, 300, 660, 140, '◄ ROTARY KILN', 'KILN'));
     add(seqGem(app, 40, 540, 250, 'scc'));
     svg.append(connector(app, 300, 545, 140, 'BMS SCC ►', 'BMS2'), connector(app, 1300, 46, 140, 'ANALYSIS ►', 'ANALYSIS'), connector(app, 1450, 46, 130, 'BOILER ►', 'BOILER'));
@@ -192,16 +191,16 @@ export const sccDisplay: DisplayDef = {
     // ── kiln-uitlaat (onderste zone) ──
     add(aiGem(app, 'TIA-04002A', 800, 590)); add(aiGem(app, 'TIA-04002B', 800, 628)); add(aiGem(app, 'TIA-04002C', 800, 666));
     add(pidGem(app, 'TICS-04002', 40, 260));
-    svg.append(sig([800, 625, 790, 625]), text(40, 250, '→ SIC-02002 (PID 0002) / TCV-05001 (PID 0005)', 'glabel dim'));
+    svg.append(sig([800, 625, 790, 625]), text(40, 250, '→ SIC-02002 / TCV-05001', 'glabel dim'));
     // ── SCC uitlaat ──
     add(aiGem(app, 'TI-04001A', 920, 130)); add(aiGem(app, 'TI-04001B', 920, 168)); add(aiGem(app, 'TI-04001C', 920, 206));
     add(pidGem(app, 'TICAS-04001', 1070, 150));
-    svg.append(sig([1038, 147, 1050, 147, 1050, 185, 1070, 185]), sig([1038, 223, 1050, 223, 1050, 185]), text(1230, 180, '→ B-04001 TCV-06001 / SIC-06001 (PID 0006)', 'glabel dim'));
+    svg.append(sig([1038, 147, 1050, 147, 1050, 185, 1070, 185]), sig([1038, 223, 1050, 223, 1050, 185]), text(1230, 180, '→ B-04001 TCV-06001 / SIC-06001', 'glabel dim'));
     add(aiGem(app, 'TI-04001', 920, 260));
     add(aiGem(app, 'PI-04001A', 920, 300)); add(aiGem(app, 'PI-04001B', 920, 338)); add(aiGem(app, 'PI-04001C', 920, 376));
     add(aiGem(app, 'PICA-04001', 1070, 336));
     add(aiGem(app, 'AIAS-08004', 1300, 260));
-    svg.append(text(1300, 252, 'O2 boiler outlet (PID 0008, SIS)', 'glabel dim'));
+    svg.append(text(1300, 252, 'O2 boiler outlet (SIS)', 'glabel dim'));
     const resid = valueBox(1260, 320, 300, 'Residence > 850 °C', () => `${fmt(k.scc.residence, 1)} s · ${fmt(k.scc.T, 0)} °C`, { alarm: () => k.scc.T < 850 || k.scc.residence < 2 });
     stage.append(resid.el); gems.push(resid);
     // ── F-04001 ──
@@ -241,7 +240,7 @@ export const sccDisplay: DisplayDef = {
       s('polygon', { points: '500,800 900,800 950,880 500,880', class: 'vessel' }), water,
       line([520, 870, 880, 870, 940, 810], 'conveyorl'),
       text(560, 812, 'C-04001', 'glabel b'),
-      line([1580, 880, 960, 880, 960, 850], 'water', true), text(1300, 784, 'industrial water make-up (PID 0018) via XV-04002', 'glabel dim'),
+      line([1580, 880, 960, 880, 960, 850], 'water', true), text(1300, 784, 'industrial water make-up via XV-04002', 'glabel dim'),
       line([940, 806, 1000, 790], 'ash', true), text(1005, 795, 'ash container', 'glabel dim'),
     );
     add(motorGem(app, 'M-04002', 1000, 800, 'motor'));
@@ -268,7 +267,7 @@ export const sccDisplay: DisplayDef = {
   },
 };
 
-// ======================================================================================= BRANDERS (P&ID 0005 / 0006)
+// ======================================================================================= BRANDERS
 function burnerDisplay(which: 'rk' | 'scc'): DisplayDef {
   const n = which === 'rk' ? '05' : '06';
   const burner = which === 'rk' ? 'B-02001' : 'B-04001';
@@ -280,7 +279,7 @@ function burnerDisplay(which: 'rk' | 'scc'): DisplayDef {
   return {
     id: which === 'rk' ? 'RKBURNER' : 'SCCBURNER', nav: which === 'rk' ? 'RK burner' : 'SCC burner',
     title: `${which === 'rk' ? 'RK' : 'SCC'} BURNER ${burner} – HCV LANCE ${lance} – LFO SKID ${which === 'rk' ? 1 : 2} – ${fanTag}`,
-    revisions: [`P&ID B14.10980-ENG-PRO-PD-000${which === 'rk' ? 5 : 6} rev.02`], level: 3, parent: which === 'rk' ? 'KILN' : 'SCC',
+    level: 3, parent: which === 'rk' ? 'KILN' : 'SCC',
     units: [burner, fanTag, lance],
     build(app) {
       const { outer, stage } = makeStage(W, H);
@@ -299,18 +298,18 @@ function burnerDisplay(which: 'rk' | 'scc'): DisplayDef {
       );
       // ── HCV-lijnen ──
       const xB = 1240; // windkast
-      lanceRow(app, svg, stage, add, lines[0], 40, 140, xB, { from: `HCV LIQUID (${which === 'rk' ? 'TIALOC / CLIENT' : 'PID 0005'})`, emX: 1000, atomRow: false });
-      lanceRow(app, svg, stage, add, lines[1], 40, 260, xB, { from: `HCV LIQUID HALOGEN (${which === 'rk' ? 'TIALOC / CLIENT' : 'PID 0005'})`, emX: 1000, atomRow: false });
+      lanceRow(app, svg, stage, add, lines[0], 40, 140, xB, { from: `HCV LIQUID (${which === 'rk' ? 'TIALOC / CLIENT' : 'RK HCV SUPPLY'})`, emX: 1000, atomRow: false });
+      lanceRow(app, svg, stage, add, lines[1], 40, 260, xB, { from: `HCV LIQUID HALOGEN (${which === 'rk' ? 'TIALOC / CLIENT' : 'RK HCV SUPPLY'})`, emX: 1000, atomRow: false });
       const a = lines[0].line.atom!;
       const ya = 345;
-      svg.append(line([40, ya, xB, ya], 'air', true), text(40, ya - 8, `Atomizing air ${lance} – PCV-${n}004 local (compressed air PID 0003)`, 'glabel dim'));
+      svg.append(line([40, ya, xB, ya], 'air', true), text(40, ya - 8, `Atomizing air ${lance} – PCV-${n}004 local (compressed air)`, 'glabel dim'));
       add(lineValveGem(app, a.xv, 900, ya, false));
       limitLamps(add, a.xv, 940, ya - 30, () => lines[0].line.lanceObj.atomXvPos);
       add(aiGem(app, a.fic, 640, ya - 22));
       if (a.pias) add(aiGem(app, a.pias, 480, ya - 22));
       // ── skid ──
       const yIn = 455;
-      svg.append(line([40, yIn, 1000, yIn], 'air', true), text(40, yIn - 8, 'COMPRESSED AIR (PID 0003)', 'glabel b'));
+      svg.append(line([40, yIn, 1000, yIn], 'air', true), text(40, yIn - 8, 'COMPRESSED AIR', 'glabel b'));
       add(lineValveGem(app, `XV-${n}010`, 230, yIn, false));
       limitLamps(add, `XV-${n}010`, 202, yIn + 26, () => sk.airSup.vsp);
       // reinigingslucht
@@ -329,7 +328,7 @@ function burnerDisplay(which: 'rk' | 'scc'): DisplayDef {
       add(lineControlValveGem(app, `FICAS-${n}006`, 700, yP, false, `FCV-${n}005`, () => 100 * sk.pilotAirFcv.vsp));
       // LFO
       const yO = 800, yPi = 690;
-      svg.append(line([40, yO, xB, yO], 'oil', true), text(40, yO - 8, 'FROM LIGHT FUEL OIL DISTRIBUTION (PID 0018)', 'glabel b'), text(40, yO + 18, `PCV-${n}003 local · LFO`, 'glabel dim'));
+      svg.append(line([40, yO, xB, yO], 'oil', true), text(40, yO - 8, 'FROM LIGHT FUEL OIL DISTRIBUTION', 'glabel b'), text(40, yO + 18, `PCV-${n}003 local · LFO`, 'glabel dim'));
       add(aiGem(app, `FIA-${n}003`, 150, yO - 64));
       add(aiGem(app, `PIAS-${n}005`, 300, yO - 64));
       add(lineValveGem(app, `XV-${n}007`, 430, yO, false));

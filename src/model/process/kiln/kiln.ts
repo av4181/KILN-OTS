@@ -579,7 +579,7 @@ export class RotaryKiln {
     }
     return q;
   }
-  /** gemiddelde O2 (nat, vol-%) aan de uitgang en CO (ppm nat) – intern, niet gemeten in Blue Paper */
+  /** gemiddelde O2 (nat, vol-%) aan de uitgang en CO (ppm nat) – intern, niet gemeten in de referentie-installatie */
   get o2Out(): number {
     const t = total(this.gasOut);
     return t > 0 ? (100 * this.gasOut[I.O2]) / t : 0;

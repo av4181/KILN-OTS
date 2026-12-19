@@ -1,5 +1,5 @@
 /**
- * Noodwatertank T-12001 (Struga PD-0012): staat onder persluchtdruk (via V-12101, PIAS-12011) en hoog genoeg boven de
+ * Noodwatertank T-12001: staat onder persluchtdruk (via V-12101, PIAS-12011) en hoog genoeg boven de
  * quench (noot 2) zodat het water zonder pomp naar T-12002 loopt via XV-12001 / XV-12002 (beide FC). Vullen met
  * industriewater (V-12401). PSV-12001 begrenst de druk.
  *

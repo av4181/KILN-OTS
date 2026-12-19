@@ -1,6 +1,6 @@
 /**
- * Reststoffen achter het doekenfilter (Struga PD-0010 rev.02 "Reactor and residue"):
- *   T-10001 baghouse bottom ash hopper – ontvangt het filterstof van de BHF-transporteurs (PID 0011b) via draaischuif
+ * Reststoffen achter het doekenfilter (P&ID "Reactor and residue"):
+ *   T-10001 baghouse bottom ash hopper – ontvangt het filterstof van de BHF-transporteurs via draaischuif
  *           V-10003; LS-10001 (hoog) en LS-10002 (laag); elektrische verwarming E met TS-10001.
  *   F-10002 + V-10002: blaast residu (met onverbruikte kalk/soda) terug in R-10001 (via V-10102).
  *   F-10001 + V-10001: pneumatisch transport naar T-10002 fly ash storage silo.

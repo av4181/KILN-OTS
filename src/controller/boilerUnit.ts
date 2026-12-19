@@ -1,11 +1,11 @@
 /**
- * DCS/SIS-configuratie van de afgassenketel B-08001 met stoomtrommel G-08001 en spuivat T-08001 volgens de Struga P&ID
- * B14.10980-ENG-PRO-PD-0008 rev.02 "Boiler flue gas side". Geen sequentie: de ketelbeveiliging zit in de SIS (trips naar
+ * DCS/SIS-configuratie van de afgassenketel B-08001 met stoomtrommel G-08001 en spuivat T-08001 volgens de P&ID
+ * "Boiler flue gas side". Geen sequentie: de ketelbeveiliging zit in de SIS (trips naar
  * de noodschoorsteen van de SCC en de shutdown), de rest zijn regelkringen. Dat de ketel klaar moet zijn vóór de kiln en de
  * SCC starten is operatorkennis (scenario), afgezien van één DCS-startvoorwaarde voor de branders (trommelniveau).
  *
  * Regelingen (interpretatie van de signaallijnen):
- *   LICAS-08002 (LT-08002)  trommelniveau, driepuntsregeling: niveau (primair) → FIC-07001 (OTS-tag, FT-07001 PID 0007)
+ *   LICAS-08002 (LT-08002)  trommelniveau, driepuntsregeling: niveau (primair) → FIC-07001 (OTS-tag, FT-07001 P&ID)
  *                           in CAS met SP = FY-08001 (stoomdebiet) + niveaucorrectie → FCV-08001 (FO). Onder 25 % last
  *                           éénpuntsregeling (SP = niveau-uitgang × 20 t/h), stootvrij omgeschakeld met hysterese.
  *                           P&ID: LICAS-08002 + FY-08001 gaan naar "waste heat recovery system control valve" → hier FCV-08001.
@@ -19,7 +19,7 @@
  *   HC-08224                CBD-handklep V-08224/V-08225 (P&ID noot 8: "manual controlled valve"; OTS: veldbediening)
  *   XV-08004 (FC)           intermitterende spui (IBD) uit de onderste collectoren
  *   XV-08005 (FC)           stoom naar de roetblazers (noot 6: sequentie volgt later; hier: 60 s open = één roetblaasbeurt)
- *   XV-08001 / XV-08002 (FC) stoom naar de rendering plant / naar de stoomvoorverwarmer (PID 0013)
+ *   XV-08001 / XV-08002 (FC) stoom naar de rendering plant / naar de stoomvoorverwarmer
  *
  * SIS (P&ID rev.02 → "TO SCC EMERGENCY STACK" + "SHUT DOWN"):
  *   PIAS-08001  1oo2 PT-08001A / PT-08001B   trommeldruk SHH
@@ -100,7 +100,7 @@ export function buildBoilerUnit(plant: Plant, k: RotaryKilnPlant, ws: WaterSteam
 
   // driepuntsregeling
   const fy = kit.ai('FY-08001', 'Export steam mass flow (FT-08001, P/T compensated)', U.BOILER, 't/h', 0, 25, [], () => 3.6 * b.out.steam.main, 2, 2);
-  const fi = kit.ai('FI-07001', 'Boiler feedwater flow (FT-07001, PID 0007)', U.DRUM, 't/h', 0, 25, [], () => 3.6 * b.out.feedwater.m, 2, 1);
+  const fi = kit.ai('FI-07001', 'Boiler feedwater flow (FT-07001)', U.DRUM, 't/h', 0, 25, [], () => 3.6 * b.out.feedwater.m, 2, 1);
   const licas = kit.pid('LICAS-08002', 'Steam drum level control (LT-08002) → FIC-07001', U.DRUM, 'mm', -400, 400, () => ok(lt2), lvlSpecs, { kp: 4, ti: 600, direct: false }, { sp: 0, out: 50, mode: 'AUTO' });
   const fic = kit.pid('FIC-07001', 'Boiler feedwater flow (FT-07001) → FCV-08001 (OTS tag)', U.DRUM, 't/h', 0, 25, () => ok(fi), [], { kp: 0.4, ti: 8, direct: false }, { sp: 0, out: 30, mode: 'CAS' });
   let three = false;
@@ -123,7 +123,7 @@ export function buildBoilerUnit(plant: Plant, k: RotaryKilnPlant, ws: WaterSteam
   kit.ai('FQI-08001', 'Export steam flow (FT-08001)', U.BOILER, 't/h', 0, 25, [], () => 3.6 * ws.flows.export, 2, 2);
   kit.ai('TIC-08013', 'Export steam temperature (TT-08013, to FY-08001)', U.BOILER, 'degC', 0, 400, [], () => (ws.flows.export > 0.05 ? b.out.steam.t - 1 : Math.max(20, b.out.steam.t - 30)), 1, 10);
   const xvRendering = kit.dc('XV-08001', 'Steam to existing rendering plant (FC)', U.BOILER, 'VALVE', VALVE_CFG, 0);
-  const xvPreheater = kit.dc('XV-08002', 'Steam to flue gas steam preheater (FC, PID 0013)', U.BOILER, 'VALVE', VALVE_CFG, 0);
+  const xvPreheater = kit.dc('XV-08002', 'Steam to flue gas steam preheater (FC)', U.BOILER, 'VALVE', VALVE_CFG, 0);
   // ── rookgaszijde ──
   const secs = (): typeof b.out.sections => b.out.sections;
   const gasT = (f: () => number): (() => number) => () => f();

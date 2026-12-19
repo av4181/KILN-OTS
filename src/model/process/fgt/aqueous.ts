@@ -1,6 +1,6 @@
 /**
  * Waterchemie van de wasvloeistof (polishing scrubber + verzadigingsquench): ideale oplossing (geen activiteits-
- * coëfficiënten; bij de SANO-zoutgehaltes ≤ 5 % een aanvaardbare OTS-benadering).
+ * coëfficiënten; bij de referentie-zoutgehaltes ≤ 5 % een aanvaardbare OTS-benadering).
  *
  * Totalen [mol/kg water]: Na (NaOH, NaHSO3), Cl, Br, F, S(IV) (SO2 + HSO3⁻ + SO3²⁻), S(VI) (HSO4⁻ + SO4²⁻),
  * C (CO2(aq) + HCO3⁻ + CO3²⁻).

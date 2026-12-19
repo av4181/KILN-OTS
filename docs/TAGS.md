@@ -1,7 +1,7 @@
 # Tag-IO van het procesmodel
 
 Gegenereerd met `npm run tags`. AI/DI = lezen (wat de DCS ziet), AO/DO = schrijven (commando's).
-Tags volgen de Blue Paper FD's (2181-439-CL-02.x); tags met "(OTS-tag)" of 145-32xx (lansen) zijn OTS-toewijzingen.
+Tags volgen de FD's van de referentie-installatie (02.x); tags met "(OTS-tag)" of 145-32xx (lansen) zijn OTS-toewijzingen.
 
 ## AI
 

@@ -5,7 +5,7 @@
  *    ontgasser (warmteterugwinning), het resterende water naar het spuivat
  *  - spuivat (blowdown vessel, atmosferisch): ontvangt het water van de flash tank, de intermitterende spui (IBD,
  *    bodemspui trommel/collectoren) en afvoeren; flashstoom via de ontluchting naar buiten; koelwaterinspuiting houdt
- *    de afvoer onder de lozingstemperatuur; overloop naar de goot (procesbeschrijving B14: naar de askoeling)
+ *    de afvoer onder de lozingstemperatuur; overloop naar de goot (procesbeschrijving: naar de askoeling)
  *
  * Bronnen:
  *  - Orifice_continuous_BlowDown.xlsm (HP Valves, Th. Breuls 1997): massastroomdichtheid door de orifice als functie
@@ -109,9 +109,9 @@ export interface BlowdownVesselCfg {
   coolingT: number;
   /** lozingstemperatuur (alarmgrens) [°C] */
   dischargeLimit?: number;
-  /** niveaugeregelde afvoerklep (B14: TCV-08003 via LICA-08007): debiet volledig open bij vol vat [kg/s]; zonder → stuw */
+  /** niveaugeregelde afvoerklep (TCV-08003 via LICA-08007): debiet volledig open bij vol vat [kg/s]; zonder → stuw */
   drainMax?: number;
-  /** indirecte koelspiraal (B14: industriewater, handkleppen V-08104/V-08105): UA volledig open [kW/K]; zonder → koelwater
+  /** indirecte koelspiraal (industriewater, handkleppen V-08104/V-08105): UA volledig open [kW/K]; zonder → koelwater
    *  wordt bijgemengd (coolingMax) */
   coilUA?: number;
 }

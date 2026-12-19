@@ -465,7 +465,7 @@ export class App {
     const blendSel = h('select', { onchange: () => { f.blend = { [blendSel.value]: 1 }; this.logInstructor('Bunker waste', blendSel.value); } },
       ...fuelIds.map((id) => h('option', { value: id, selected: !!f.blend[id] }, `${id} – ${w.k.fuels.get(id).spec.name}`)));
     return h('aside', { class: 'inst-drawer' },
-      h('div', { class: 'watch-head' }, 'INSTRUCTOR STATION – STRUGA ROTARY KILN'),
+      h('div', { class: 'watch-head' }, 'INSTRUCTOR STATION – ROTARY KILN'),
       h('div', { class: 'inst-body' },
         h('div', { class: 'watch-head' }, 'Aanvoer afval (klant / veld)'),
         h('div', { class: 'kv' }, h('span', { class: 'k' }, 'Bunkerafval (kraan)'), blendSel),

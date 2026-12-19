@@ -1,5 +1,5 @@
 /**
- * B-02001 – steunbrander kiln (Struga P&ID 0002) met brandstoftrein en BMS-veldinstrumenten, volledig overgenomen uit
+ * B-02001 – steunbrander kiln met brandstoftrein en BMS-veldinstrumenten, volledig overgenomen uit
  * thermal-oxidizer-ots (TO-101): dubbele blokkleppen met ontluchting (double block & bleed), regelklep, waakvlam met eigen
  * blokkleppen, HEI-ontsteker, twee vlamscanners en het tussenvolume voor de valve proving (EN 746-2).
  *
@@ -7,9 +7,9 @@
  *                                 └─ XV-05001C (vent)   PT-05004 = tussendruk (VPS)
  *   pilot: XV-05002A ─┬─ XV-05002B ─► waakvlam (+ instrumentlucht PT-05003) ; XMR-05011 ; BE-05011A/B
  *
- * VOORLOPIGE TAGS: P&ID 0005 (RK burner fuel feeding) is niet aangeleverd. De 05xxx-nummers volgen de nummering van de
- * kiln-P&ID's maar zijn OTS-toewijzingen. Struga stookt de steunbranders op lichte stookolie (LFO, P&ID 0018); dit
- * model gebruikt – zoals TO-101 – aardgas tot P&ID 0005/0018 beschikbaar zijn.
+ * VOORLOPIGE TAGS: P&ID (RK burner fuel feeding) is niet aangeleverd. De 05xxx-nummers volgen de nummering van de
+ * kiln-P&ID's maar zijn OTS-toewijzingen. stookt de steunbranders op lichte stookolie (LFO); dit
+ * model gebruikt – zoals TO-101 – aardgas tot P&ID beschikbaar zijn.
  *
  * Verbrandingslucht: de brander neemt een deel van de primaire lucht van F-02001 (na TCV-02001 / FT-02001) door het
  * branderregister in het frontpaneel (aanname: in verhouding met het gas, λ ≈ 1,3, minimaal koellucht, maximaal
@@ -46,7 +46,7 @@ export interface BurnerSkidCfg {
 }
 
 export const B02001_CFG: BurnerSkidCfg = {
-  designKW: 6000, // Struga PD: steunbrander kiln 6 MW
+  designKW: 6000, // PD: steunbrander kiln 6 MW
   pSupply: psig(120),
   pcvSet: psig(20),
   xvCv: 160,
@@ -191,7 +191,7 @@ export class BurnerSkid implements Malfunctional {
     {
       const p1 = this.iaLoss ? P_ATM : Math.min(this.cfg.pilot.airPcvSet, this.iaPressure);
       const mw = this.airMw;
-      // waakvlamlucht enkel als het waakvlamgas open staat (menger, Zeeco)
+      // waakvlamlucht enkel als het waakvlamgas open staat (menger)
       this.pilotAirK = this.pilotXvB.vsp > 0.02 ? gasFlowCv(this.cfg.pilot.airOrificeCv, p1, Pf, (p1 * mw) / (RJ * 293.15)) / mw : 0;
     }
     // branderlucht: deel van de primaire lucht door het register

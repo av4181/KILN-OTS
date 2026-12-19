@@ -36,7 +36,7 @@ describe('geleide scenario\'s', () => {
       if (n.f && !n.f2 && p.dc('M-02003').pv === 1 && p.pid('SIC-02003').setOut(40).ok) n.f2 = true;
       if (done(e, 'drive') && !n.g) { n.g = true; w.rk.seq.start(); }
     }, 4 * 3600);
-    expect(blockedBefore).toEqual(expect.arrayContaining(['ID fan F-14001 in service (M-14001, PID 0014)', 'Scrubber quench pump running (P-12002-A/B, PID 0012)']));
+    expect(blockedBefore).toEqual(expect.arrayContaining(['ID fan F-14001 in service (M-14001)', 'Scrubber quench pump running (P-12002-A/B)']));
     const upTo = e.def.actions.findIndex((a) => a.id === 'flame');
     expect(e.results.slice(0, upTo + 1).map((r) => [r.id, r.doneAt !== null])).toEqual(e.def.actions.slice(0, upTo + 1).map((a) => [a.id, true]));
     expect([...e.penaltyHits.keys()]).toEqual([]);

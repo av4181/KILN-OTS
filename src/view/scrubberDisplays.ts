@@ -1,10 +1,10 @@
 /**
- * L2-displays van de natte rookgasreiniging en de trek, naar de Struga-P&ID's:
- *   SCRUBBER – B14.10980-ENG-PRO-PD-0012 rev.02 "GGH, quench and polishing scrubber": GGH1 E-12001 (ruw gas van het
+ * L2-displays van de natte rookgasreiniging en de trek, naar de P&ID's:
+ *   SCRUBBER – "GGH, quench and polishing scrubber": GGH1 E-12001 (ruw gas van het
  *              doekenfilter bovenaan in, naar de quench; schoon gas van de scrubber onderaan in, naar GGH2), scrubber quench
  *              T-12002 met de noodwatertank T-12001 (XV-12001/12002), caustic scrubber R-12001 met demister, sproeikrans en
  *              sump, P-12002-A/B (quench) en P-12001-A/B (caustic) met pH-, geleidbaarheids- en spuiregeling.
- *   IDF      – PD-0014 rev.02 "Chimney": ID-fan F-14001 met de HS-motor M-14001 (elektrische gegevens, lagers, trillingen,
+ *   IDF      – P&ID "Chimney": ID-fan F-14001 met de HS-motor M-14001 (elektrische gegevens, lagers, trillingen,
  *              wikkeling, startregel) en de schouw T-14001 met de emissiemetingen.
  */
 import type { App } from './app';
@@ -30,9 +30,9 @@ function stageOf() {
   return { outer, stage, svg, gems, add, box };
 }
 
-// ======================================================================================= SCRUBBER (P&ID 0012)
+// ======================================================================================= SCRUBBER
 export const scrubberDisplay: DisplayDef = {
-  id: 'SCRUBBER', nav: 'Scrubber', title: 'GGH1 E-12001 – SCRUBBER QUENCH T-12002 – CAUSTIC SCRUBBER R-12001 – EMERGENCY WATER TANK T-12001', revisions: ['P&ID B14.10980-ENG-PRO-PD-0012 rev.02'], level: 2, parent: 'HOME',
+  id: 'SCRUBBER', nav: 'Scrubber', title: 'GGH1 E-12001 – SCRUBBER QUENCH T-12002 – CAUSTIC SCRUBBER R-12001 – EMERGENCY WATER TANK T-12001', level: 2, parent: 'HOME',
   units: ['R-12001'],
   build(app) {
     const { outer, stage, svg, gems, add, box } = stageOf();
@@ -52,11 +52,11 @@ export const scrubberDisplay: DisplayDef = {
     svg.append(
       text(GX + GW + 8, GY + GH + 4, 'E-12001', 'k-label'), text(GX + GW + 8, GY + GH + 20, 'GGH1', 'glabel dim'),
       // ruw gas: van het doekenfilter bovenaan in, onderaan uit naar de quench
-      line([20, 62, GX + GW / 2, 62, GX + GW / 2, GY], 'flue', true), text(160, 56, 'FROM BHF (PID 0011a)', 'glabel b'),
+      line([20, 62, GX + GW / 2, 62, GX + GW / 2, GY], 'flue', true), text(160, 56, 'FROM BHF', 'glabel b'),
       line([GX + GW / 2, GY + GH, GX + GW / 2, 330, 640, 330, 640, 360], 'flue', true),
       // schoon gas: van de kolom onderaan rechts in, bovenaan rechts uit naar GGH2
       line([990, 200, 990, 175, 360, 175, 360, GY + GH - 40, GX + GW, GY + GH - 40], 'flue', true),
-      line([GX + GW, GY + 40, 1590, GY + 40], 'flue', true), text(1585, GY + 32, 'CLEAN GAS → GGH2 (PID 0013) → ID FAN', 'glabel b', 'end'),
+      line([GX + GW, GY + 40, 1590, GY + 40], 'flue', true), text(1585, GY + 32, 'CLEAN GAS → GGH2 → ID FAN', 'glabel b', 'end'),
     );
     svg.append(connector(app, 1440, 50, 140, 'ID FAN / STACK ►', 'IDF'), connector(app, 1290, 50, 140, '◄ BAG FILTER', 'BHF'));
     add(aiGem(app, 'TIA-12005', 420, GY + 6)); add(aiGem(app, 'PIAS-12010', 560, GY + 6));
@@ -156,9 +156,9 @@ export const scrubberDisplay: DisplayDef = {
       line([1300, 800, 1300, 860], 'water'), line([1300, 800, 1340, 800], 'water'), line([1300, 860, 1340, 860], 'water'),
       line([1410, 800, 1460, 800, 1460, 860, 1410, 860], 'water'),
       line([1460, 800, 1460, 540, 1230, 540, 1230, 310, CX + CW, 310], 'water', true),
-      // NaOH (PID 0019) in de persleiding
+      // NaOH in de persleiding
       line([1590, 600, 1460, 600], 'liq', true), text(1588, 592, 'NaOH (0019)', 'glabel dim', 'end'),
-      // spui → T-09002 (PID 0009)
+      // spui → T-09002
       line([1460, 720, 1590, 720], 'water', true), text(1588, 712, 'TO T-09002', 'glabel dim', 'end'),
     );
     add(lineMachineGem(app, 'P-12001-A', 1375, 800, 'pump', 'right', { label: 'above' }));
@@ -190,9 +190,9 @@ export const scrubberDisplay: DisplayDef = {
   },
 };
 
-// ======================================================================================= ID FAN + STACK (P&ID 0014)
+// ======================================================================================= ID FAN + STACK
 export const idfDisplay: DisplayDef = {
-  id: 'IDF', nav: 'ID fan / Stack', title: 'ID FAN F-14001 (HV MOTOR M-14001) – STACK T-14001', revisions: ['P&ID B14.10980-ENG-PRO-PD-0014 rev.02'], level: 2, parent: 'HOME',
+  id: 'IDF', nav: 'ID fan / Stack', title: 'ID FAN F-14001 (HV MOTOR M-14001) – STACK T-14001', level: 2, parent: 'HOME',
   units: ['F-14001', 'T-14001'],
   build(app) {
     const { outer, stage, svg, gems, add, box } = stageOf();
@@ -205,7 +205,7 @@ export const idfDisplay: DisplayDef = {
     const FY = 640, FX = 520;
     svg.append(
       line([20, FY, FX - 26, FY], 'flue'), line([FX + 26, FY, 1395, FY], 'flue', true),
-      text(26, FY + 22, 'FROM GGH2 (PID 0013)', 'glabel b'),
+      text(26, FY + 22, 'FROM GGH2', 'glabel b'),
       text(FX - 34, FY + 50, 'F-14001 ID FAN', 'glabel b', 'end'),
       line([FX, FY + 30, FX, 760], 'water'), text(FX + 8, 770, 'drain V-14103 → IPW', 'glabel dim'),
     );
@@ -253,8 +253,8 @@ export const idfDisplay: DisplayDef = {
     ae('AI-14009', 420, 'HF'); ae('AI-14010', 460, 'Cd+Tl'); ae('AI-14011', 500, 'Hg'); ae('AI-14012', 540, 'metals');
     svg.append(text(1000, 252, 'mg/Nm³ dry @', 'glabel dim'), text(1000, 268, `${fmt(100 * f.cfg.inlet.o2Ref, 0)} % O2 (FGT model)`, 'glabel dim'));
     box(1000, 600, 360, 'PCDD/F sampling (semi-cont.)', () => `${fmt(f.emissions('stack').PCDD, 3)} ng/Nm³`);
-    box(1000, 690, 360, 'deNOx NH3 (PID 0015)', () => 'not modelled');
-    svg.append(text(1000, 300, 'AICA-14007 → NH3 (PID 0015)', 'glabel dim'));
+    box(1000, 690, 360, 'deNOx NH3', () => 'not modelled');
+    svg.append(text(1000, 300, 'AICA-14007 → NH3', 'glabel dim'));
 
     stage.prepend(svg);
     stage.append(title(this.title, W));

@@ -6,7 +6,7 @@
  * telkens naast als controle of alternatief.
  *
  * Bronnen (de spreadsheets die bij de opdracht zaten):
- *  - Worley_Heat_Transfer_Calculation.xlsm, VBA-module FDBR: FDBRALFAc (convectie bundel), FDBRALFAi (binnenzijde),
+ *  - Heat_Transfer_Calculation.xlsm, VBA-module FDBR: FDBRALFAc (convectie bundel), FDBRALFAi (binnenzijde),
  *    FDBRALFAs (gasstraling, zelfde coëfficiënten als thermo/radiation.ts)
  *  - 507.MAST.01_01 Heat_transfer_coeff STEAM-WATER-SPHSTEAM: bladen arook / awater / a oververh stoom met
  *    Schack, Hell, FDBR (Brandt en Handbuch) en VDI naast elkaar
@@ -31,7 +31,7 @@
  *  Gasstraling FDBR 7.1.3: α_s = σ·(ε_w + 1)/2 · (ε_g·Tg⁴ − α_g·Tw⁴)/(Tg − Tw).
  *
  * Verschillen met de bronnen (bewust):
- *  - De Worley-VBA legde de ondergrens fe* ≥ 1,58 ook op fluchtende bundels; de ECO-sheets alleen op versetzt met
+ *  - De VBA legde de ondergrens fe* ≥ 1,58 ook op fluchtende bundels; de ECO-sheets alleen op versetzt met
  *    f1 < 3,04. Dat laatste is overgenomen.
  *  - De straallengte van een bundel met eindige buislengte had in de VBA een dimensiefout (t²/(2L) i.p.v. X/(2L));
  *    hier S = 0,85·X/(1 + X/(2L)) met X = 4·sl·sq/(π·d) − d (4V/A inclusief de eindwanden).

@@ -1,9 +1,8 @@
 # Rookgasreiniging (FGT) – fysica
 
-Referentie: **SANO Complex Waste Treatment Facility** (SUEZ, 2021): SANOCW-46-SPC-0063 (specificatie FGT-pakket),
-DTS-0051 (quench), DTS-0052 (polishing scrubber), Dry_Reactor_Sizing, Baghouse_Filter_Sizing. Rekenvoorbeelden:
-Calculation_quenchwater (energiebalans quench), Rookgassen_MF (RRA-tool: stoichiometrie kalkhydraat), TRADEBE_SEGHERS_FGC
-(Seghers-ketenrekening: NTU-wassers, rendementen per apparaat). `design_degasser_tool` is een flasher voor een PP-proces en
+Referentie: de technische specificatie van een FGT-pakket (quench, polishing scrubber), Dry_Reactor_Sizing, Baghouse_Filter_Sizing. Rekenvoorbeelden:
+Calculation_quenchwater (energiebalans quench), Rookgassen_MF (RRA-tool: stoichiometrie kalkhydraat), FGC-ketenrekening
+(Ketenrekening: NTU-wassers, rendementen per apparaat). `design_degasser_tool` is een flasher voor een PP-proces en
 hoort niet bij de rookgasreiniging.
 
 Code: `src/model/process/fgt/`, tests: `tests/fgt.test.ts`. Alleen fysica: regelaars, sequenties en interlocks komen later
@@ -15,21 +14,21 @@ pulse-jet-sequencer staat in `src/model/control/pulseSequencer.ts`.
 ```
 ketel (~300–400 °C) → GCT gaskoeltoren (195 °C) → R droge reactor (Ca(OH)2 + NaHCO3) → F doekenfilter (6 compartimenten)
    → GGH1 E-12001 ruwe zijde (~135 °C) → T-12002 quench (~64 °C) → R-12001 caustic scrubber (NaOH)
-   → GGH1 schone zijde (~105 °C) → [GGH2/SCR PID 0013/0015 niet in het model] → ID-fan F-14001 → schouw T-14001
+   → GGH1 schone zijde (~105 °C) → [GGH2/SCR P&ID niet in het model] → ID-fan F-14001 → schouw T-14001
         ↑                                                   │ spui (geleidbaarheid)
         └──────── buffertank ← industriewater ──────────────┘
 ```
 
 Bewust weggelaten: de gas/gas-warmtewisselaar en de DeNOx/SCR.
 
-**Actieve kool** (FIC-46033, standaard 5 kg/h zoals SANO) adsorbeert dioxines en kwik. Dat gebeurt in vlucht en vooral
+**Actieve kool** (FIC-46033, standaard 5 kg/h zoals referentie) adsorbeert dioxines en kwik. Dat gebeurt in vlucht en vooral
 op de koek: NTU = k·m_kool/Q, met k = 20 (PCDD), 12 (Hg2+) en 6 (Hg0) m³/(kg·s).
 - Met 5 kg/h: dioxines 2 → ~0,01 ng I-TEQ/Nm³ en Hg 0,2 → ~0,01 mg/Nm³.
 - Zonder kool: dioxines ~0,6 ng, boven de grens van 0,1 ng.
 - Het brand- en hotspotrisico van kool in het filter is nog niet gemodelleerd.
 
-Ons rookgasdebiet (~34 000 Nm³/h, warme plant) valt binnen het SANO-werkgebied (27 000–50 000 Nm³/h); de afmetingen zijn
-dus ongewijzigd uit SANO overgenomen.
+Ons rookgasdebiet (~34 000 Nm³/h, warme plant) valt binnen het werkgebied van de referentie (27 000–50 000 Nm³/h); de afmetingen zijn
+dus ongewijzigd uit referentie overgenomen.
 
 ## Rookgasstroom (`stream.ts`)
 
@@ -38,12 +37,12 @@ Gasvector zoals overal in het model (O2, N2, CO2, H2O, SO2, HCl, HF, … in kmol
 | spoor | eenheid | bron aan de inlaat (`fgtInlet`) |
 |---|---|---|
 | SO3 | kmol/s | 2 % van het SO2 |
-| HBr | kmol/s | 139 mg/Nm³ (SANO tabel 6) |
+| HBr | kmol/s | 139 mg/Nm³ (referentie tabel 6) |
 | Hg0 / Hg2+ | kg/s | 0,2 mg/Nm³, 80 % geoxideerd |
 | PCDD/F | ng I-TEQ/s | 2 ng/Nm³ |
 | stof | kg/s per soort | vliegas 3000 mg/Nm³ + reactieproducten + sorbens + zouten |
 
-Emissies in mg/Nm³ droog bij 7 % O2 (SANO; instelbaar, EU 2010/75 gebruikt 11 %).
+Emissies in mg/Nm³ droog bij 7 % O2 (referentie; instelbaar, EU 2010/75 gebruikt 11 %).
 
 ## Gaskoeltoren (`gct.ts`)
 
@@ -76,8 +75,8 @@ Kinetiek per zuur j: NTU_j = Σ k_sj·φ_s(X)·B_s·E en η_j = 1 − e^(−NTU_
 | Xmax | 0,6 | 0,9 |
 | temperatuur/vocht | beter bij lage T en meer H2O | activering Arrhenius (t½ ≈ 1 s bij 190 °C) |
 
-Gekalibreerd op 190 °C, SANO-gas:
-- bicarbonaat NSR ≈ 1,15 geeft ≥ 90 % HCl en SO2 (SANO: de droge trap haalt 90 %);
+Gekalibreerd op 190 °C, referentie-gas:
+- bicarbonaat NSR ≈ 1,15 geeft ≥ 90 % HCl en SO2 (referentie: de droge trap haalt 90 %);
 - kalk SR 1,5 geeft HCl 94 % en SO2 ~40 %; SR 3 geeft HCl > 99 % en SO2 ~70 %.
 
 Venturireactor Ø 1,6 m (binnen) / 2,6 m (buiten), 17,5 m hoog: verblijftijd ≈ 3,5 s (≥ 2 s).
@@ -111,7 +110,7 @@ en 1 mmol/kg S(IV), −40 mV per pH-eenheid en −60 mV per decade S(IV). Toetse
 
 - **Quench** (Ø 1,5 m, Δp ~5 mbar): het gas koelt naar de vloeistoftemperatuur met rendement
   1 − e^(−3·√(L/L_ref)) en neemt vocht op tot verzadiging. De vloeistoftemperatuur zakt vanzelf naar de adiabatische
-  verzadiging: ~64 °C bij 185 °C inlaat. SANO meldt 61 °C, maar met een warmtewisselaar ervoor die tot 119 °C koelt.
+  verzadiging: ~64 °C bij 185 °C inlaat. referentie meldt 61 °C, maar met een warmtewisselaar ervoor die tot 119 °C koelt.
   **Recirculatie weg → > 95 °C op de FRP-scrubber.**
 - **Kolom** (Ø 3,6 m, 4 m pakking van 2", 1,8 m/s, 20 m³/m²h, L/G ≈ 3, ~67 % flooding):
   y_uit = y* + (y_in − y*)·e^(−NTU_j), met NTU_ref 6 en schaling met (G)^−0,3 en (L)^0,4.
@@ -127,7 +126,7 @@ en 1 mmol/kg S(IV), −40 mV per pH-eenheid en −60 mV per decade S(IV). Toetse
 `FgtTrain.stepGas(dt, rookgas uit de ketel)` voegt de sporen toe en stapt alle apparaten. De spui gaat met één stap
 vertraging naar de koeltoren.
 
-**SANO-nominaal, met eenvoudige lussen:**
+**referentie-nominaal, met eenvoudige lussen:**
 - GCT 195 °C;
 - bicarbonaat geregeld op SOx na het filter;
 - pH 7, niveau, geleidbaarheid en redox geregeld;
@@ -138,9 +137,9 @@ vertraging naar de koeltoren.
 | na doekenfilter [mg/Nm³ 7 %] | 0–50 | 200–700 | < 5 | 3–5 | ~0,015 | ~0,01 ng |
 | schouw | < 0,1 | 1–5 | < 0,01 | ~0,6 | ~0,007 | ~0,01 ng |
 | zonder actieve kool, schouw | | | | | 0,04 | ~0,6 ng |
-| SANO-grens | 10 | 50 | 1 | 10 | | 0,1 ng |
+| referentie-grens | 10 | 50 | 1 | 10 | | 0,1 ng |
 
-Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa bij het SANO-debiet (zit nu in het gasnetwerk, zie hieronder).
+Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa bij het referentie-debiet (zit nu in het gasnetwerk, zie hieronder).
 
 **Met het echte rookgas van onze warme plant** (386 °C, ~34 000 Nm³/h, HCl ~3400 / SOx ~1600 mg/Nm³ bij 7 %):
 - GCT: ~3,1 t/h water;
@@ -157,7 +156,7 @@ Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa bij het SANO-debiet (zit 
 - **ID-fan:** zuigt het natte, koude gas na de scrubber aan (~67 °C, dichter). De massa die de FGT toevoegt (~2 kg/s
   verdampt water en lucht) gaat als bron `FGT.GAIN` naar de ID-fan.
 - **FGR:** zuigt nu aan bij de ketelui­tlaat (`BOIL.OUT`), dus droog en heet gas, zoals vroeger.
-- **DCS-regelingen**. De quench volgt de Struga-P&ID PD-0009 rev.02. De andere delen hebben nog SANO-stijl tags
+- **DCS-regelingen**. De quench volgt de P&ID. De andere delen hebben nog tags in generieke stijl
   (sectie 46), tot hun P&ID's er zijn.
 
   | Deel | Regelingen en tags |
@@ -165,13 +164,13 @@ Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa bij het SANO-debiet (zit 
   | EV cooler T-09001 | TICA-09006 (feedforward op inlaatgas) → TCV-09001…09004 (FO); per lans FICA/PIA/FIA/PI; PCV-09002 lucht (4 barg); M-09001 draaischuif, LAH-09002 |
   | T-09002 + P-09001-A/B | LIAS-09001: XV-09001 industriewater (OSBL) aan < 40 %, dicht > 70 %; PICAS-09014 → spillback PCV-09001 (7 barg); SLL stopt de pompen, lage persdruk start de reservepomp |
   | Droge reactor | FIC-46030 kalk, FIC-46031 bicarbonaat in CAS van AIC-46032 (SOx na het filter), FIC-46033 kool |
-  | Doekenfilter S-11001 | PD-0011a/b: PDIS-11007, compartimentkleppen, offline reiniging, asafvoer C-11001…09 (zie onder) |
-  | GGH / quench / scrubber | PD-0012, zie § GGH, quench en scrubber hieronder |
+  | Doekenfilter S-11001 | P&ID: PDIS-11007, compartimentkleppen, offline reiniging, asafvoer C-11001…09 (zie onder) |
+  | GGH / quench / scrubber | P&ID, zie § GGH, quench en scrubber hieronder |
   | Spui | scrubberspui → T-09002 (lanswater van de EV cooler), overloop → IPW |
-  | ID-fan + schouw | PD-0014, zie § ID-fan en schouw hieronder |
+  | ID-fan + schouw | P&ID, zie § ID-fan en schouw hieronder |
 
 - **Noodwater:**
-  - EV cooler: geen noodwater op PD-0009; de bescherming is de SIS.
+  - EV cooler: geen noodwater op P&ID; de bescherming is de SIS.
   - Quench: UIC-12001 opent XV-12001/XV-12002 (noodwatertank T-12001) boven 85 °C (UY-12001), bij FSA-12003 SLL of zodra geen quenchpomp meer loopt.
 - **SIS → noodschoorsteen** (via de SCC-vrijgave, zoals de ketelbeveiliging): TIAS-09008 uitlaat EV cooler
   > 260 °C (2oo3 TIA-09005A/B/C, 5 s) en quenchuitlaat > 95 °C (2oo3, 10 s).
@@ -180,9 +179,9 @@ Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa bij het SANO-debiet (zit 
   - koud: alles op omgevingstemperatuur, pompen en regelingen in bedrijf.
 - **Trendgroepen** QUENCH en FGT. **Display** QUENCH (L2, `view/fgtDisplays.ts`), nog niet op het overzicht.
 - **Waterbalans T-09002:** de scrubberspui (~1,5 kg/s) is groter dan het lanswater (~0,8–1,1 kg/s). Het vat staat
-  daarom normaal op de overloop (92 %) en XV-09001 blijft dicht. Na de scrubber-P&ID (PD-0012) controleren. Tests: `tests/fgtWorld.test.ts`.
+  daarom normaal op de overloop (92 %) en XV-09001 blijft dicht. Na de scrubber-P&ID controleren. Tests: `tests/fgtWorld.test.ts`.
 
-## Reactor en reststoffen (Struga PD-0010, `residue.ts`, `controller/conveyLine.ts`)
+## Reactor en reststoffen (P&ID, `residue.ts`, `controller/conveyLine.ts`)
 
 - **T-10001 baghouse bottom ash hopper:** ontvangt het filterstof via V-10003 (M-10003). De filtertrechters lossen alleen
   als V-10003 draait. LSH-10001 stopt V-10003 en de BHF-transporteurs. Verder LSL-10002, verwarming E met TS-10001 en
@@ -206,13 +205,13 @@ Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa bij het SANO-debiet (zit 
   in het instructeurspaneel.
 - **Display** REACTOR (L2), trendgroep RESIDUE. Tests: `tests/residue.test.ts`.
 
-## Doekenfilter S-11001 (Struga PD-0011a/b, `controller/filterCleaning.ts`)
+## Doekenfilter S-11001 (P&ID, `controller/filterCleaning.ts`)
 
 - **Rookgaskant (0011a):**
   - PT-11008 (inlaat), PDIS-11007 (ΔP → lokaal paneel filterreiniging), PIAS-11009 (uitlaat, H/L).
   - Per compartiment: uitlaatpoppet XV-11001/2/3/53/54/55 en inlaatklep XV-11004/5/6/56/57/58 (FO, ZSO/ZSC),
     PDI-1100n, trechterverwarming EH-1100n via TS-1100n (SL 130 / SH 150 °C).
-  - TI-46042 en AIA-46043 blijven voorlopig staan tot PID 0012.
+  - TI-46042 en AIA-46043 blijven voorlopig staan tot P&ID.
 - **Compartimentstand (operator):** IN / OUT (uitlaat dicht) / ISO (beide dicht, onderhoud). Met rookgas mag maar
   één compartiment buiten dienst (filtratiesnelheid).
 - **Reiniging (0011b):**
@@ -234,7 +233,7 @@ Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa bij het SANO-debiet (zit 
   - Interlocks: een schroef loopt enkel als de volgende loopt; C-11009 enkel als V-10003 (T-10001) loopt. Zo zet
     "T-10001 vol" de asafvoer stil en vullen de filtertrechters (LIAS-1100n H/SHH).
 - **Aannames:**
-  - Op PD-0011b staat bij comp. 1 "XSOV 11007~11028" (22 stuks), terwijl er "(12x)" bij staat; de OTS gebruikt 12 per
+  - Op P&ID staat bij comp. 1 "XSOV 11007~11028" (22 stuks), terwijl er "(12x)" bij staat; de OTS gebruikt 12 per
     compartiment.
   - PT-11009 komt zowel op 0011a (uitlaatdruk) als op 0011b (persluchtdruk) voor; de OTS noemt de tweede PAL-11009.
   - SHH van LIAS-1100n is enkel een alarm (de P&ID toont geen actie).
@@ -242,7 +241,7 @@ Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa bij het SANO-debiet (zit 
 - **Displays:** BHF (L2, rookgaskant) en BHFCLEAN (L3, reiniging en asafvoer).
 - **Tests:** `tests/bagFilter.test.ts`. Instructeur: `fgtu.setAirLoss(true)` (persluchtuitval).
 
-## GGH, quench en scrubber (Struga PD-0012, `ggh.ts`, `emergencyTank.ts`, `controller/scrubberUnit.ts`)
+## GGH, quench en scrubber (P&ID, `ggh.ts`, `emergencyTank.ts`, `controller/scrubberUnit.ts`)
 
 - **GGH1 E-12001:** gas/gas-warmtewisselaar met de wand als buffer (NTU per zijde ∝ m^−0,2, wandcapaciteit 9 MJ/K).
   - Het ruwe gas (~185 °C) koelt tot ~135 °C vóór de quench; het schone gas (~61 °C) warmt op tot ~105 °C.
@@ -258,13 +257,13 @@ Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa bij het SANO-debiet (zit 
   - Niet beschikbaar (SLL) blokkeert de afvalvoeding (C&E).
 - **R-12001:**
   - Pompen: P-12002-A/B (quench, FSA-12003, PIAS-12003) en P-12001-A/B (caustic, FIA-12004). De standby-pomp start als de draaiende pomp uitvalt. LICAS-12004 SLL stopt alle pompen.
-  - pH: AT-12001/AT-12004 (gemiddelde) → AICA-12004 → NaOH (FIA-12002, PID 0019). Geen redoxregeling op deze P&ID.
+  - pH: AT-12001/AT-12004 (gemiddelde) → AICA-12004 → NaOH (FIA-12002, P&ID). Geen redoxregeling op deze P&ID.
   - Spui: AIC-12002 geleidbaarheid → FIC-12005 in cascade, tussen 0,5 en 5 m³/h (noot 3) → T-09002.
   - Make-up: LICAS-12004 → XV-12004 aan < 62 %, dicht > 72 %.
   - Demister: de aanslag groeit in ~8 h. PDIAS-12006 > 3 mbar (S) of elke 4 h start de spoeling XV-12003 (120 s).
-- De lokale manometers PI-12001A/B / PI-12002A/B staan niet in de DCS (PI-12001A/B bestaat al op PD-0009).
+- De lokale manometers PI-12001A/B / PI-12002A/B staan niet in de DCS (PI-12001A/B bestaat al op P&ID).
 
-## ID-fan en schouw (Struga PD-0014, `plant/hvMotor.ts`, `controller/idFanUnit.ts`)
+## ID-fan en schouw (P&ID, `plant/hvMotor.ts`, `controller/idFanUnit.ts`)
 
 - **M-14001:** HS-motor 6 kV / 355 kW / 1490 rpm met VSD.
   - Regeling: SIC-14001 (VSD) krijgt het setpunt in cascade van PIC-02006 (kilndruk). Is de motor gestopt, dan volgt PIC-02006 het minimum.
@@ -287,7 +286,7 @@ Totale drukval GCT → scrubberuitlaat: ~3,3–3,9 kPa bij het SANO-debiet (zit 
   - FI-14001, AI-14001 stof, TI-14001, PI-14001, AI-14002 TOC (≈ 0,8 + 0,03·CO);
   - AI-14003 O2, AI-14004 CO, AI-14005 SO2, AI-14006 HCl, AI-14008 H2O, AI-14009 HF, AI-14011 Hg;
   - AI-14010 Cd+Tl en AI-14012 overige zware metalen (als fractie van het stof);
-  - AICA-14007 NOx uit het NOx-model van de SCC. De NH3-injectie (PID 0015) is niet gemodelleerd: alarm pas bij 800 mg/Nm³.
+  - AICA-14007 NOx uit het NOx-model van de SCC. De NH3-injectie is niet gemodelleerd: alarm pas bij 800 mg/Nm³.
   - De P&ID gebruikt PI-14001 en AI-14011 elk twee keer. Hier is de zuigdruk PIA-14001 en de metalen AI-14012.
 
 ## Kalkdosering (LSD/LSF)
@@ -297,7 +296,7 @@ de theoretische behoefte plus de HCl-correctie. De recirculatie (SIC-10002) volg
 
 ## Volgende stappen
 
-1. FGT-blokken op het overzicht; GGH2 en deNOx (PID 0013/0015) zodra die P&ID's er zijn.
+1. FGT-blokken op het overzicht; GGH2 en deNOx (P&ID) zodra die P&ID's er zijn.
 2. Scenario's en storingen: natte bodem (verstuivingslucht), gescheurde zak, bicarbonaatuitval, verlies van de
    recirculatie, pH-meterfout, compartiment uit dienst.
 3. Koude opstart van de FGT: voorverwarmen van het filter (≥ 140 °C), voorcoating met kalk, en het filter pas op het

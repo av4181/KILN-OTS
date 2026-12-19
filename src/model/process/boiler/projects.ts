@@ -63,7 +63,7 @@ export function evapCircuit(id: string, name: string, o: { h: number; n: number;
   };
 }
 
-// ── B14.10980 (procesbeschrijving CL-0006 rev. 3) ────────────────────────────────────────────────────────────────────
+// ── ketel van deze OTS (procesbeschrijving) ────────────────────────────────────────────────────────────────────
 /*
  * Uit het document: rookgas uit de SCC 1100–1250 °C, ketelui­tlaat ≈ 360–370 °C (afhankelijk van vervuiling);
  * stoom 41 bara, 255–260 °C naar de rendering plant; drie verdampersecties gevolgd door een oververhitter, geen
@@ -73,35 +73,35 @@ export function evapCircuit(id: string, name: string, o: { h: number; n: number;
  * Aanname (interpretatie van "three evaporator sections followed by a superheating section"): in de gasweg na de
  * twee lege trekken EV1 → EV2 → EV3 → SH (de lage oververhitting van ≈ 5 K past bij een oververhitter achteraan).
  * Alle afmetingen zijn OTS-aannames, afgeregeld op het ontwerppunt (9,5 kg/s rookgas, 1150 °C).
- * P&ID PD-0008 rev.02: na de oververhitter een "temperature and pressure reducer" met voedingswaterinspuiting
+ * P&ID: na de oververhitter een "temperature and pressure reducer" met voedingswaterinspuiting
  * (TCV-08012 via TIC-08012) → verzadigde exportstoom; hier als inspuitkoeler na SH1. Temperatuurmeetpunten in de
  * gasweg (interpretatie van de ligging op de P&ID): TT-08001 ingang, TT-08002 na de 1e trek, TT-08003 bovenaan
  * de 2e trek, TT-08004 na de 2e trek, TT-08005/06/07 na EV1/EV2/EV3, TT-08011 (TIAS) ketelui­tlaat.
  */
-const B14_DUCT = { width: 2.2, height: 5.0 };
-const B14_H = 20; // trommelwaterniveau boven de onderste collectoren [m]
-export const B14_10980: BoilerCfg = {
-  name: 'B14.10980 waste heat boiler',
+const WHB_DUCT = { width: 2.2, height: 5.0 };
+const WHB_H = 20; // trommelwaterniveau boven de onderste collectoren [m]
+export const REFERENCE_WHB: BoilerCfg = {
+  name: 'Waste heat boiler',
   ambient: 20,
   gasPath: [
     membranePass({ id: 'P1', name: '1e trek (neerwaarts)', width: 3.0, depth: 2.8, height: 15, direction: 'down', extraWall: 18, tag: 'TT-08002' }),
     membranePass({ id: 'P2', name: '2e trek (opwaarts)', width: 3.0, depth: 2.8, height: 15, direction: 'up', extraWall: 14, tag: 'TT-08004' }),
-    bank('evaporator', { id: 'EV1', name: 'Verdamper 1', rows: 8, duct: B14_DUCT, circuit: 'EV1', wallCircuit: 'W3', tag: 'TT-08005' }),
-    bank('evaporator', { id: 'EV2', name: 'Verdamper 2', rows: 6, duct: B14_DUCT, circuit: 'EV2', wallCircuit: 'W3', tag: 'TT-08006' }),
-    bank('evaporator', { id: 'EV3', name: 'Verdamper 3', rows: 6, duct: B14_DUCT, circuit: 'EV3', wallCircuit: 'W3', tag: 'TT-08007' }),
-    bank('superheater', { id: 'SH1', name: 'Oververhitter', rows: 4, duct: B14_DUCT, wallCircuit: 'W3', flowUnbalance: 5, tag: 'TT-08011' }),
+    bank('evaporator', { id: 'EV1', name: 'Verdamper 1', rows: 8, duct: WHB_DUCT, circuit: 'EV1', wallCircuit: 'W3', tag: 'TT-08005' }),
+    bank('evaporator', { id: 'EV2', name: 'Verdamper 2', rows: 6, duct: WHB_DUCT, circuit: 'EV2', wallCircuit: 'W3', tag: 'TT-08006' }),
+    bank('evaporator', { id: 'EV3', name: 'Verdamper 3', rows: 6, duct: WHB_DUCT, circuit: 'EV3', wallCircuit: 'W3', tag: 'TT-08007' }),
+    bank('superheater', { id: 'SH1', name: 'Oververhitter', rows: 4, duct: WHB_DUCT, wallCircuit: 'W3', flowUnbalance: 5, tag: 'TT-08011' }),
   ],
   // document: 30 min water tussen de bodem en het regelniveau bij nominaal debiet → Ø 1,7 × 8 m (zie tests)
   drum: { diameter: 1.7, length: 8, wall: 0.032, nwl: 0, pDesign: 46, psvSet: 46.5, psvArea: 6e-4 },
   circulation: {
-    downcomer: [{ name: 'valpijpen', dOut: 0.2191, wall: 0.0125, n: 2, length: B14_H + 4, height: -B14_H, zetaIn: 0.5, zetaBend: 1, zetaOut: 1 }],
+    downcomer: [{ name: 'valpijpen', dOut: 0.2191, wall: 0.0125, n: 2, length: WHB_H + 4, height: -WHB_H, zetaIn: 0.5, zetaBend: 1, zetaOut: 1 }],
     circuits: [
-      evapCircuit('P1', 'Wanden 1e trek', { h: B14_H, n: Math.round((2 * (3.0 + 2.8)) / MEMBRANE.pitch), ...MEMBRANE, heatedLength: 15, heatedHeight: 15, feederHeight: 0.5, connectors: 12 }),
-      evapCircuit('P2', 'Wanden 2e trek', { h: B14_H, n: Math.round((2 * (3.0 + 2.8)) / MEMBRANE.pitch), ...MEMBRANE, heatedLength: 15, heatedHeight: 15, feederHeight: 0.5, connectors: 12 }),
-      evapCircuit('W3', 'Wanden horizontaal deel', { h: B14_H, n: 110, ...MEMBRANE, heatedLength: 7, heatedHeight: 5, feederHeight: 8, connectors: 8 }),
-      evapCircuit('EV1', 'Verdamperbundel 1', { h: B14_H, n: 22 * 8, dOut: 0.038, wall: 0.004, heatedLength: 5, heatedHeight: 5, feederHeight: 9, connectors: 6 }),
-      evapCircuit('EV2', 'Verdamperbundel 2', { h: B14_H, n: 22 * 6, dOut: 0.038, wall: 0.004, heatedLength: 5, heatedHeight: 5, feederHeight: 9, connectors: 6 }),
-      evapCircuit('EV3', 'Verdamperbundel 3', { h: B14_H, n: 22 * 6, dOut: 0.038, wall: 0.004, heatedLength: 5, heatedHeight: 5, feederHeight: 9, connectors: 6 }),
+      evapCircuit('P1', 'Wanden 1e trek', { h: WHB_H, n: Math.round((2 * (3.0 + 2.8)) / MEMBRANE.pitch), ...MEMBRANE, heatedLength: 15, heatedHeight: 15, feederHeight: 0.5, connectors: 12 }),
+      evapCircuit('P2', 'Wanden 2e trek', { h: WHB_H, n: Math.round((2 * (3.0 + 2.8)) / MEMBRANE.pitch), ...MEMBRANE, heatedLength: 15, heatedHeight: 15, feederHeight: 0.5, connectors: 12 }),
+      evapCircuit('W3', 'Wanden horizontaal deel', { h: WHB_H, n: 110, ...MEMBRANE, heatedLength: 7, heatedHeight: 5, feederHeight: 8, connectors: 8 }),
+      evapCircuit('EV1', 'Verdamperbundel 1', { h: WHB_H, n: 22 * 8, dOut: 0.038, wall: 0.004, heatedLength: 5, heatedHeight: 5, feederHeight: 9, connectors: 6 }),
+      evapCircuit('EV2', 'Verdamperbundel 2', { h: WHB_H, n: 22 * 6, dOut: 0.038, wall: 0.004, heatedLength: 5, heatedHeight: 5, feederHeight: 9, connectors: 6 }),
+      evapCircuit('EV3', 'Verdamperbundel 3', { h: WHB_H, n: 22 * 6, dOut: 0.038, wall: 0.004, heatedLength: 5, heatedHeight: 5, feederHeight: 9, connectors: 6 }),
     ],
     interval: 5,
   },
@@ -150,4 +150,4 @@ export const GENERIC_WHB: BoilerCfg = {
   blowdown: { cbdOrifice: 0.006, pFlash: 2.8, ibdArea: 2.5e-4 },
 };
 
-export const BOILER_PROJECTS: Record<string, BoilerCfg> = { B14_10980, GENERIC_WHB };
+export const BOILER_PROJECTS: Record<string, BoilerCfg> = { REFERENCE_WHB, GENERIC_WHB };

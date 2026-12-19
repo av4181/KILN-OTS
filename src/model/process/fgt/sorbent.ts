@@ -1,5 +1,5 @@
 /**
- * Droge sorptie van zure gassen op kalkhydraat Ca(OH)2 en natriumbicarbonaat NaHCO3 (SANO: beide in de droge reactor).
+ * Droge sorptie van zure gassen op kalkhydraat Ca(OH)2 en natriumbicarbonaat NaHCO3 (referentie: beide in de droge reactor).
  *
  * Reacties (per mol zuur; eq = basenequivalent)
  *   Ca(OH)2 + 2 HCl → CaCl2 + 2 H2O         (1 eq, 1 H2O)        idem HF → CaF2, HBr → CaBr2
@@ -9,7 +9,7 @@
  *   Na2CO3 + 2 HCl → 2 NaCl + CO2 + H2O     (1 eq, ½ CO2, ½ H2O)  idem HF → NaF, HBr → NaBr
  *   Na2CO3 + SO2 + ½ O2 → Na2SO4 + CO2      (2 eq)                 SO3 → Na2SO4 + CO2
  *
- * Kinetiek (OTS, gekalibreerd op de stoichiometrietabel van Rookgassen_MF en de SANO-reagensbereiken):
+ * Kinetiek (OTS, gekalibreerd op de stoichiometrietabel van Rookgassen_MF en de reagensbereiken van de referentie):
  *   per zuur j: NTU_j = Σ_s k_sj(T, H2O) · φ_s(X_s) · B_s · E,   η_j = 1 − exp(−NTU_j)
  *   B_s = beschikbare equivalenten (in vlucht: eq/s; op de filterkoek: eq), E = blootstelling (in vlucht τ/Q, koek 1/Q)
  *   φ(X) = (1 − X/Xmax)^p: de productlaag remt de reactie; kalk haalt ~50–60 % omzetting, bicarbonaat > 90 %.
@@ -66,8 +66,8 @@ export const DEFAULT_SORBENT: SorbentCfg = {
 };
 
 /**
- * Adsorptie op actieve kool (SANO: ~5 kg/h, constant): NTU = k·m_AC·E met E zoals bij react (vlucht τ/Q, koek 1/Q).
- * Seghers-ketenrekening: 100 mg/Nm³ kool → dioxines 97,5 %, Hg 90 %. De geadsorbeerde massa is verwaarloosbaar en
+ * Adsorptie op actieve kool (referentie: ~5 kg/h, constant): NTU = k·m_AC·E met E zoals bij react (vlucht τ/Q, koek 1/Q).
+ * Ketenrekening: 100 mg/Nm³ kool → dioxines 97,5 %, Hg 90 %. De geadsorbeerde massa is verwaarloosbaar en
  * wordt niet als vaste stof bijgehouden. Kool op de koek is brandbaar (hotspot-risico in het filter): nog niet gemodelleerd.
  */
 export function adsorb(g: FlueStream, s: Solids, mode: 'flight' | 'cake', tau: number, cfg: SorbentCfg = DEFAULT_SORBENT): void {

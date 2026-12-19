@@ -1,5 +1,5 @@
 /**
- * L1 – overzicht (home) van de Struga-lijn: voeding → draaitrommeloven → naverbrander → ketel → rookgasreiniging
+ * L1 – overzicht (home) van de lijn: voeding → draaitrommeloven → naverbrander → ketel → rookgasreiniging
  * (EV-koeler, reactor + kalk, doekenfilter, scrubber, ID-fan, schouw; elk blok opent zijn L2-display), met de kernwaarden
  * en een navigatieblok naar elk display van de display set.
  */
@@ -14,7 +14,7 @@ import { seqGem } from './kilnDisplays';
 const W = 1600, H = 900;
 
 export const homeDisplay: DisplayDef = {
-  id: 'HOME', nav: 'Home', title: 'STRUGA ROTARY KILN LINE – OVERVIEW', revisions: ['P&ID 0001–0016'], level: 1,
+  id: 'HOME', nav: 'Home', title: 'ROTARY KILN LINE – OVERVIEW', level: 1,
   units: ['H-02001', 'I-04001', 'G-08001', 'B-08001', 'T-09001', 'R-10001', 'S-11001', 'R-12001', 'F-14001', 'T-14001'],
   build(app) {
     const { outer, stage } = makeStage(W, H);
@@ -48,7 +48,7 @@ export const homeDisplay: DisplayDef = {
     svg.append(line([1015, 340, 1015, 362], 'ash', true));
     block(960, 362, 110, 20, '', 'SCC', 'deash');
     svg.append(text(954, 377, 'C-04001', 'glabel dim', 'end'));
-    // ── ketel B-08001 (vorm zoals PD-0008, verkleind): trommel boven, 1e/2e trek, horizontaal deel, uitlaatkegel ──
+    // ── ketel B-08001 (vorm zoals P&ID, verkleind): trommel boven, 1e/2e trek, horizontaal deel, uitlaatkegel ──
     // daarachter komt later de quench en de rookgasreiniging (plaats vrijgehouden)
     const bx = 1130, by = 70;
     const boilerCells = {
@@ -128,7 +128,7 @@ export const homeDisplay: DisplayDef = {
     vb(1370, 468, 'Boiler steam', () => `${fmt(3.6 * w.ws.flows.export, 1)} t/h`);
     vb(1370, 505, 'Boiler SIS', () => w.boiler.trip() ? 'TRIP' : 'ok', () => w.boiler.trip() !== null);
 
-    // ── windroos (zoals het overzicht van Lanxess): windrichting = waar de wind vandaan komt, snelheid en buitentemperatuur ──
+    // ── windroos (zoals op een klassiek procesoverzicht): windrichting = waar de wind vandaan komt, snelheid en buitentemperatuur ──
     const cx = 112, cy = 138, R = 40;
     const rose = s('g', { class: 'rose' },
       s('circle', { cx, cy, r: R, class: 'rose-c' }), s('circle', { cx, cy, r: R * 0.55, class: 'rose-c2' }),

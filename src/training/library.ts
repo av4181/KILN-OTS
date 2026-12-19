@@ -1,5 +1,5 @@
 /**
- * Operatortrainingsscenario's rotary kiln Struga (laag 3).
+ * Operatortrainingsscenario's rotary kiln (laag 3).
  *   K1 – Volledige koude opstart (black plant → klaar voor afval): ketel, scrubber, quench, ID-fan, filter, kiln, SEQ-02001/04001, opwarmen, kalk.
  *   K2 – Voeding vast afval in dienst nemen: hydrauliek, apron feeder, batch, één cyclus, automaat.
  *   K3 – Brand in de voedingschute: alarm, voeding stoppen, stoom, herstel.

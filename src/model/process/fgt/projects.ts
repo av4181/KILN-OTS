@@ -1,11 +1,10 @@
 /**
- * Projectconfiguratie rookgasreiniging. Referentie: SANO Complex Waste Treatment Facility (SUEZ, 2021):
- *   SANOCW-46-SPC-0063 Technical Specifications for FGT Package, DTS-0051 Quench, DTS-0052 Polishing Scrubber,
- *   Dry_Reactor_Sizing (venturireactor), Baghouse_Filter_Sizing (Fivemasa-referenties).
- * Struga: de quench is de EV-cooler T-09001 met 4 spray guns (B14.10980-ENG-PRO-PD-0009 rev.02); het lanswater komt
+ * Projectconfiguratie rookgasreiniging. Referentie: de technische specificatie van een FGT-pakket (quench,
+ *   polishing scrubber), Dry_Reactor_Sizing (venturireactor) en Baghouse_Filter_Sizing.
+ * De quench is de EV-cooler T-09001 met 4 spray guns; het lanswater komt
  * uit T-09002 (scrubberspui + industriewater van OSBL) via P-09001-A/B. Er is geen aparte noodwatertank.
- * Ons rookgasdebiet (~34 000 Nm³/h warme plant) ligt binnen het SANO-werkgebied (27 000 … 50 000 Nm³/h), dus de
- * SANO-afmetingen worden ongewijzigd gebruikt. Waar een datasheet ontbreekt (GCT 0048, reactor 0049, filter 0050),
+ * Ons rookgasdebiet (~34 000 Nm³/h warme plant) ligt binnen het werkgebied van de referentie (27 000 … 50 000 Nm³/h), dus de
+ * referentie-afmetingen worden ongewijzigd gebruikt. Waar een datasheet ontbreekt (GCT, reactor, filter),
  * zijn de afmetingen afgeleid uit de eisen van de specificatie (zie per apparaat).
  * De gas/gas-warmtewisselaar en de SCR zijn bewust weggelaten: het doekenfilter voedt rechtstreeks de quench.
  */
@@ -20,7 +19,7 @@ import type { GghCfg } from './ggh';
 import type { EmergencyTankCfg } from './emergencyTank';
 
 export interface FgtInletCfg {
-  /** referentie-O2 voor concentraties (SANO 7 % droog) */
+  /** referentie-O2 voor concentraties (referentie 7 % droog) */
   o2Ref: number;
   /** SO3 als fractie van SO2 */
   so3FromSO2: number;
@@ -40,20 +39,20 @@ export interface FgtCfg {
   reactor: DryReactorCfg;
   baghouse: BaghouseCfg;
   scrubber: ScrubberCfg;
-  /** watersysteem van de quench: T-09002, P-09001-A/B, TCV per lans, perslucht (Struga PD-0009) */
+  /** watersysteem van de quench: T-09002, P-09001-A/B, TCV per lans, perslucht */
   quenchWater: QuenchWaterCfg;
   residue: ResidueCfg;
   lime: LimeCfg;
-  /** GGH1 E-12001 ruw/schoon gas (Struga PD-0012) */
+  /** GGH1 E-12001 ruw/schoon gas */
   ggh: GghCfg;
-  /** noodwatertank T-12001 (Struga PD-0012) */
+  /** noodwatertank T-12001 */
   emergencyTank: EmergencyTankCfg;
-  /** emissiegrenzen aan de schouw [mg/Nm³ droog bij o2Ref] (SANO tabel 10/11, nominaal/maximaal) */
+  /** emissiegrenzen aan de schouw [mg/Nm³ droog bij o2Ref] (referentie tabel 10/11, nominaal/maximaal) */
   limits: { HCl: number; SOx: number; HF: number; HBr: number; dust: number };
 }
 
-export const SANO_FGT: FgtCfg = {
-  name: 'SANO FGT (SANOCW-46)',
+export const PLANT_FGT: FgtCfg = {
+  name: 'Flue gas treatment',
   inlet: { o2Ref: 0.07, so3FromSO2: 0.02, hbr: 139, hg: 0.2, pcdd: 2, dust: 3000, hgOxidized: 0.8 },
   // GCT (DTS-0048 niet beschikbaar): v < 2 m/s bij gemiddelde temperatuur en ≥ 12 s / 14 s verblijftijd (nominaal,
   // 45 337 → 49 875 Nm³/h, 300 → 195 °C) → Ø 4,1 m, 27 m effectieve hoogte. ≥ 4 lansen + 2 reserve, D32 < 50 µm,
@@ -92,24 +91,24 @@ export const SANO_FGT: FgtCfg = {
     dosing: { naohMax: 0.1, naohWt: 0.25, bisulfiteMax: 0.01, bisulfiteWt: 0.38, makeupMax: 3, makeupT: 20, blowdownMax: 1.5, demisterWash: 1 },
     kOx: 3e-4, co2Exchange: 200, uaLoss: 0.5,
   },
-  // Struga PD-0009 (afmetingen niet op de P&ID: OTS-aannames). Persdruk ~7 barg (PICAS-09014), lucht 4 barg (PCV-09002).
+  // Afmetingen niet op de P&ID: OTS-aannames. Persdruk ~7 barg (PICAS-09014), lucht 4 barg (PCV-09002).
   quenchWater: {
     tankArea: 4, tankHeight: 2.5, overflow: 2.3, pumpDp0: 10, pumpQmax: 4, kvLance: 0.25, kvSpill: 2.5,
     makeupFlow: 2, makeupT: 15, airSupply: 7, airNom: 4, airPerLance: 0.075, lances: 4,
   },
-  // Struga PD-0010 (afmetingen niet op de P&ID: OTS-aannames). Recirculatie ~1,3 t/h, transport naar de silo ~3 t/h.
+  // Afmetingen niet op de P&ID: OTS-aannames. Recirculatie ~1,3 t/h, transport naar de silo ~3 t/h.
   residue: {
     hopperVolume: 12, bulkDensity: 600, lsHigh: 85, lsLow: 30, recircRate: 0.35, transferRate: 0.8, airRecirc: 0.1, airTransfer: 0.12,
     pRecirc0: 250, pTransfer0: 350, kLoad: 300, siloVolume: 120, siloBulk: 650, siloHigh: 90, loadRate: 6, truck: 25000,
     heaterSet: 120, uaHopper: 60, heaterPower: 6000,
   },
-  // FD 2181-439-CL-02.9 (LSD/LSF) op het Struga-doseersysteem (PID 0016 ontbreekt: OTS-aannames). Silo 60 m³ kalkhydraat
+  // FD 02.9 (LSD/LSF) op het doseersysteem (P&ID ontbreekt: OTS-aannames). Silo 60 m³ kalkhydraat
   // (~500 kg/m³), doseertrechter 0,8 m³, schroef 0–300 kg/h, vrachtwagen 25 t lossen met ~20 t/h.
   lime: {
     siloCap: 30000, hopperCap: 400, vibRate: 0.4, vibRateDry: 0.1, screwMax: 300 / 3600, p0: 220, kLoad: 2000, pBlock: 600,
     truck: 25000, truckRate: 5.5, lsl: 0.25,
   },
-  // Struga PD-0012 (afmetingen niet op de P&ID: OTS-aannames). GGH1: ruw 180 → ~135 °C, schoon 60 → ~105 °C, Δp ~4,5 mbar per zijde.
+  // Afmetingen niet op de P&ID: OTS-aannames. GGH1: ruw 180 → ~135 °C, schoon 60 → ~105 °C, Δp ~4,5 mbar per zijde.
   ggh: { ntuHot: 1.4, ntuCold: 1.4, mHot: 17, mCold: 18, cWall: 9000, dpHot: 450, qHot: 23, rhoHot: 0.75, dpCold: 450, qCold: 17, rhoCold: 1.05 },
   // T-12001: 15 m³ onder 4 barg perslucht; beide kleppen open ≈ 5 kg/s (= quench.emergencyMax) → ~50 min autonomie.
   emergencyTank: { volume: 15, height: 3.5, pAir: 4, psv: 6, qMax: 5, pRef: 4.3, refill: 3, levelInit: 0.9 },

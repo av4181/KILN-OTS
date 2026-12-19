@@ -1,16 +1,16 @@
-# Toetsing aan de Europem FD's, de SCR/SNCR-sequentie en twee BMS-documenten
+# Toetsing aan functionele ontwerpen (FD), een SCR/SNCR-sequentie en twee BMS-documenten
 
 Bronnen:
-- Europem FD 2181-439-CL-02.0 tot 02.10 (Blue Circle, rev. 31-10-2017);
-- FD 2181-439-CL-02.7 rev. 2b (SCR/SNCR, ureuminjectie);
-- M&S "General description of the BPS and BMS" 1752-17-4-105 rev. 3 (ArcelorMittal Fos);
-- Lanxess "SRS start-up procedure sulphur burner 3" V1.
+- functioneel ontwerp FD 02.0 tot 02.10 van een referentie-installatie;
+- FD 02.7 rev. 2b (SCR/SNCR, ureuminjectie);
+- een BMS-beschrijving "General description of the BPS and BMS" (BMS-leverancier);
+- een SRS-opstartprocedure van een zwavelbrander.
 
-Blue Circle is een gasgestookte installatie met FGR en zonder vloeistoflansen. De logica is naar de Struga-equivalenten vertaald.
+De referentie-installatie is gasgestookt met FGR en zonder vloeistoflansen. De logica is naar de equivalenten vertaald.
 
 ## 1. Vergrendelingen van de branders (FD 02.10 §2.5 / §3.5)
 
-| FD-vergrendeling | Struga in de OTS | Brander |
+| FD-vergrendeling | in de OTS | Brander |
 |---|---|---|
 | T SCC-uitlaat HH 2oo3 (SIS) | TI-04001A/B/C > 1300 °C (2oo3) | beide (nieuw voor B-02001) |
 | T kiln-uitlaat HH 2oo3 | TIA-04002A/B/C > 1300 °C | beide (nieuw voor B-04001) |
@@ -20,9 +20,9 @@ Blue Circle is een gasgestookte installatie met FGR en zonder vloeistoflansen. D
 | SCC-druk HH 2oo3 | PI-04001A/B/C > 3 mbarg (2oo3); PICA-04001 kreeg een HH-alarm | beide |
 | WAC-niveau LL | LIAS-04001 < 20 % | beide |
 | "Kiln not running while hot" | SAL-02001 < 0,05 rpm met TIA-02001 en TICS-04002 > 500 °C, 60 s | beide |
-| ID-fan (M&S BPS: ID fan speed > MIN) | ID-ventilator gestopt | beide |
+| ID-fan (BMS-beschrijving BPS: ID fan speed > MIN) | ID-ventilator gestopt | beide |
 | Terugmeldfout kleppen (FD forced stop) | DC-faalalarm op XV-0n005/06/07/08 | per brander |
-| Lambda-bewaking (M&S) | branderlucht < 0,9 × stoichiometrisch gedurende 10 s, met de brander vrijgegeven | per brander |
+| Lambda-bewaking (BMS-beschrijving) | branderlucht < 0,9 × stoichiometrisch gedurende 10 s, met de brander vrijgegeven | per brander |
 
 De extra vergrendelingen werken als trip zolang de brander loopt (stap ≥ 020). In rust (010) verschijnen ze als startvoorwaarde.
 
@@ -46,11 +46,11 @@ Wat STOP, FORCED_STOP, het toerentalprogramma en de alarmen doen:
   - Het normale toerental is 0,4 rpm (de modelkalibratie, τ ≈ 73 min); de FD vraagt 0,6 rpm.
 - **Alarmen:** "Kiln not running while hot" (CRITICAL, trip na 60 s) en "Kiln running while cold" (ADVISORY).
 
-## 3. Steunbranders (FD 02.10 §2.6, M&S §3, Lanxess SRS §2.2)
+## 3. Steunbranders (FD 02.10 §2.6, BMS-beschrijving §3,  SRS §2.2)
 
-- **Ontstekingspogingen.** Maximaal 3 pogingen met vloeibare brandstof (M&S; SRS: "maximum 3 starts", daarna trip en lock-out).
+- **Ontstekingspogingen.** Maximaal 3 pogingen met vloeibare brandstof (BMS-beschrijving; SRS: "maximum 3 starts", daarna trip en lock-out).
   - Na een mislukte waakvlam-TFI gaat de BMS naar stap 062. Daar blijven de waakvlamkleppen dicht en blaast ontstekingslucht de kamer 60 s door. Daarna volgt een nieuwe poging.
-  - Een nieuwe poging mag alleen binnen de ontstekingsvrijgavetijd van 10 min na het voorspoelen (M&S). Daarna wordt eerst opnieuw voorgespoeld, met valve proving.
+  - Een nieuwe poging mag alleen binnen de ontstekingsvrijgavetijd van 10 min na het voorspoelen (BMS-beschrijving). Daarna wordt eerst opnieuw voorgespoeld, met valve proving.
   - De SRS vraagt 6 min tussen herstarts zonder voorspoelen. Voor gas in een grote kamer is dat logisch. In de OTS is dit de parameter `retryWait`.
 - **Opwarmprofiel** (FD §2.6.1): 300 s op 400 °C (8 h na nieuwe bekleding), 50 °C/h tot 700 °C, 100 °C/h tot het setpoint. Het profiel start vanaf de actuele temperatuur.
 - **Bedrijf MOD / ON/OFF** (FD KBU.MODE / SBU.MODE):
@@ -58,7 +58,7 @@ Wat STOP, FORCED_STOP, het toerentalprogramma en de alarmen doen:
   - Boven de bovengrens volgt: 120 brandstof dicht, 130 naspoelen met de lans doorgeblazen, 160 STANDBY met de ventilator draaiend.
   - Onder de ondergrens herstart de brander via 040 (voorspoelen + VPS), zonder het opwarmprogramma.
   - Grenzen: kiln 950/1025 °C, SCC 1080/1150 °C (parameters).
-- **Lans van de hoofdbrander** (M&S §6.2.2):
+- **Lans van de hoofdbrander** (BMS-beschrijving §6.2.2):
   - Bij een normale stop blaast de reinigingslucht de olielans door.
   - Na een TRIP staat er "oil lance NOT purged" en kan de operator PURGE LANCE geven. Daarvoor moet de brander uit zijn.
 
@@ -72,7 +72,7 @@ Wat STOP, FORCED_STOP, het toerentalprogramma en de alarmen doen:
 | Stap 3 pomp starten, C4 ureumdruk > L | aangepast: dubbele blokklep openen, C4 = ZSO beide en aanvoerdruk > L (aanvoer komt van de klantgrens, er is geen pomp) |
 | Stap 4 debietregeling vrij (AUTO) | ja: FICA vrij (CAS vanuit TICS-04002 / TICAS-04001 of AUTO) |
 | Stap 5 debietregeling MAN 0 + pomp stop | ja, in twee stappen: debiet naar 0 (5), blokkleppen dicht (6) |
-| Stap 6 plantlucht dicht na timer 10 s | aangepast: eerst 30 s doorblazen met vernevelingslucht (7, uit M&S §6.2.2), daarna verneveling dicht (8), tenzij de andere lijn van dezelfde lans ze nog gebruikt |
+| Stap 6 plantlucht dicht na timer 10 s | aangepast: eerst 30 s doorblazen met vernevelingslucht (7, uit BMS-beschrijving §6.2.2), daarna verneveling dicht (8), tenzij de andere lijn van dezelfde lans ze nog gebruikt |
 | Startvoorwaarden: geen druk/debiet-LL, geen apparaatfout | ja: vrijgave kamer/brander, noodstop, kleppen beschikbaar, aanvoerdruk > L, verneveling beschikbaar |
 | Stopvoorwaarden: druk LL / debiet LL | ja: aanvoerdruk LL 10 s, debiet LL bij open kleppen 60 s (verstopte lans) |
 | Forced stop: verneveling LL | ja, plus noodstop, wegvallen van de vrijgave (FD §2.4 temperatuurvenster) en terugmeldfout blokklep |
@@ -86,7 +86,7 @@ Elke lijn heeft een eigen L4-sequentiedisplay (LS-L-02001 … LS-L-04002B). Daar
 - de start- en stopvoorwaarden, de vergrendelingen met first-out;
 - de lijn zelf.
 
-## 5. BMS-toetsing (M&S, Lanxess SRS) – stand na deze versie
+## 5. BMS-toetsing (BMS-beschrijving,  SRS) – stand na deze versie
 
 | Eis | Status |
 |---|---|
@@ -96,7 +96,7 @@ Elke lijn heeft een eigen L4-sequentiedisplay (LS-L-02001 … LS-L-04002B). Daar
 | Voorspoelen ≥ 5 volumes, lucht > 50 %, kleppen dicht, geen vlam | ✓ |
 | Regelklep in ontstekingspositie bewaakt (ZSL) | ✓ ZI-0n001 laagvuur in stap 050 |
 | Ontstekingspogingen en ontstekingsvrijgavetijd | ✓ nieuw |
-| Vlambewaking hoofdvlam 2oo2 (M&S) | ✗ Struga heeft één IR-detector (BI) en ionisatie op de waakvlam |
+| Vlambewaking hoofdvlam 2oo2 (BMS-beschrijving) | ✗ heeft één IR-detector (BI) en ionisatie op de waakvlam |
 | Druk en debiet brandstof MIN/MAX (EN 746-2) | ~ druk LL/HH ✓, debiet MAX ✗ (FIA-0n003 heeft alleen AL) |
 | Verbrandingslucht MIN en MAX (EN 746-2) | ~ MIN ✓, MAX ✗ |
 | Lambda-bewaking | ✓ nieuw |
@@ -114,19 +114,19 @@ Elke lijn heeft een eigen L4-sequentiedisplay (LS-L-02001 … LS-L-04002B). Daar
 ## 7. Rookgasreiniging: FD 02.5 / 02.6 / 02.9, de verduidelijkingen 02.20, de C&E-matrices en de sequentieschema's
 
 Bronnen:
-- FD 2181-439-CL-02.6 rev. 4/6 (HGF), 02.5 rev. 7 draft (ATS, ARE, ASD), 02.9 rev. 4/6 (LSD, LSF), 02.3 rev. 5
+- FD 02.6 rev. 4/6 (HGF), 02.5 rev. 7 draft (ATS, ARE, ASD), 02.9 rev. 4/6 (LSD, LSF), 02.3 rev. 5
   (FGR, SCA, WAC);
 - 02.20 rev. 0 "clarifications";
-- C&E 2181-439-CL-0X rev. 0 en CL-03.1 rev. 1 (met SIL);
+- C&E 0X rev. 0 en CL-03.1 rev. 1 (met SIL);
 - "Sequence_BP_BC_project_20171021.vsdx" (stappenschema's van MAIN, RAM, KILN, FGR, HTB/BAE/SB, ATS, ARE, LSD, LSF,
   HGF, HGF.AE, HGF.FC, KBU/SBU, SCR/SNCR).
 
-Blue Circle heeft een keramisch heetgasfilter met 10 compartimenten, droge kalkdosering zonder natte wasser en een
-tussentrechter voor het filterstof. De logica is vertaald naar de Struga-equivalenten.
+de referentie-installatie heeft een keramisch heetgasfilter met 10 compartimenten, droge kalkdosering zonder natte wasser en een
+tussentrechter voor het filterstof. De logica is vertaald naar de equivalenten.
 
 ### 7.1 HGF → doekenfilter S-11001 (`controller/filterCleaning.ts`)
 
-| FD / C&E | In de OTS (Struga-tags) |
+| FD / C&E | In de OTS (tags) |
 |---|---|
 | HGF START / STOP / FORCED STOP, stappen 0–5, HGF-FLUEGAS.CLEAR | `HgfSequence`. STOP gaat pas door als de ID-fan stilstaat (C5). Knoppen op BHF (L2) en BHFCLEAN (L3) |
 | HGF.AE stappen 1–9 (M082 → M081 → M074/77 → M073/76 → trechterschroeven, stop met AE.TIMER1/2) | `AshEvacuation`: V-10003 (M-10003) → C-11009 → C-11007/C-11008 → C-11001…06; de schroef van een compartiment buiten dienst blijft stil |
@@ -151,13 +151,13 @@ tussentrechter voor het filterstof. De logica is vertaald naar de Struga-equival
   - Toerental V-10002 (SIC-10002) = factor × toerental van de kalkdoseerschroef (145SIC-2550 = 145M084.SP1 × 145M122.1.RV).
   - Zonder kalkdosering geen recirculatie.
 - **Niet overgenomen:**
-  - de transportluchtverwarmers en hun TIC (staan niet op PD-0010);
-  - de alternerende cycli filter-/ketelas (Struga heeft geen ketelas op die lijn);
+  - de transportluchtverwarmers en hun TIC (staan niet op P&ID);
+  - de alternerende cycli filter-/ketelas (heeft geen ketelas op die lijn);
   - de ASD-vrijgave met automatische reset (het lokale paneel loopt al via LOAD TRUCK).
 
 ### 7.3 LSD / LSF → kalkopslag en -dosering (`model/process/fgt/limeSystem.ts`, `controller/limeUnit.ts`, display LIME)
 
-- **Struga-P&ID:** PID 0016 ontbreekt nog, dus de tags zijn OTS-tags in sectie 16 (T-16001, M-16020/22/23/25A/B,
+- **P&ID:** P&ID ontbreekt nog, dus de tags zijn OTS-tags in sectie 16 (T-16001, M-16020/22/23/25A/B,
   HV-16001/06/08/28A/B, PIAS-16029A/B, LS-16010, LT-16003, WT-16005, LSHH-16004).
 - **LSD-stappen per lijn:**
   - blower → ejectorklep + draaischuif → doseerschroef → trechtervulling → doseerregeling;
@@ -198,8 +198,8 @@ in de voedingscyclus (stap "wait for feeding permissive").
 ### 7.5 Wat (nog) niet is overgenomen
 
 - **FD 02.3 FGR/SCA/WAC (rev. 5):**
-  - De Struga-SCC heeft geen FGR-injectiebanken naar de SCC.
-  - De SCA-regeling van Struga (O2 met hoge keuze) bestond al.
+  - De SCC heeft geen FGR-injectiebanken naar de SCC.
+  - De SCA-regeling (O2 met hoge keuze) bestond al.
   - De terugval van de O2-meting naar de CEMS-O2 + 1 %-punt is een mogelijke uitbreiding.
 - **MAIN-sequentie** (stap 0–17, Visio blz. 2/3) en de noodstroomsequentie: zie § 6.
 - **SIL-niveaus:** de C&E vermeldt SIL 2/3 voor de brander-BMS. Dat staat al in de BMS-toetsing (§ 5).

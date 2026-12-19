@@ -1,23 +1,22 @@
 /**
- * Steunbrander op lichte stookolie met brandstofskid – Struga P&ID B14.10980-ENG-PRO-PD-0005 (B-02001, kiln) en -0006
- * (B-04001, SCC). Beide skids zijn identiek opgebouwd; alleen het nummer (05 / 06) verschilt:
+ * Steunbrander op lichte stookolie met brandstofskid – B-02001 (kiln) en B-04001 (SCC). Beide skids zijn identiek opgebouwd; alleen het nummer (05 / 06) verschilt:
  *
- *   LFO (PID 0018) ─ PCV-0x003 ─ FT-0x003 ─ PT-0x005 ─ XV-0x007 ─ PT-0x006 ─ XV-0x008 ─ PT-0x007 ─ TCV-0x001 (FC) ─ oliekop
+ *   LFO ─ PCV-0x003 ─ FT-0x003 ─ PT-0x005 ─ XV-0x007 ─ PT-0x006 ─ XV-0x008 ─ PT-0x007 ─ TCV-0x001 (FC) ─ oliekop
  *                                               └─ waakvlam: XV-0x005 ─ XV-0x006 ─ PI-0x006 ─ pilot (ontsteking)
- *   perslucht (PID 0003) ─ XV-0x010 ─ PCV-0x001 ─ XV-0x011 ─ FT-0x005 ─ FCV-0x004 ─ reinigingslucht (cleaning air)
+ *   perslucht ─ XV-0x010 ─ PCV-0x001 ─ XV-0x011 ─ FT-0x005 ─ FCV-0x004 ─ reinigingslucht (cleaning air)
  *                                   └ PCV-0x002 ─ XV-0x012 ─ FT-0x006 ─ FCV-0x005 ─ verbrandingslucht waakvlam
  *   F-0x001 (M-0x001, VSD) ─ FT-0x004 ─ FCV-0x004/0x003 (FO) ─ windkast  → zit als demper in het gasnetwerk van de plant
  *   vlamdetectie: BT/BI-0x001 hoofdvlam (IR/UV), BS/BA-0x001 waakvlam (ionisatie)
  *
  * Geen ontluchtingskleppen (olie): de valve proving gebeurt met de drukopbouw/-afbouw tussen XV-0x007 en XV-0x008
- * (PT-0x006), zoals de lektest in de Europem FD 2232-444-CL-02.09 (stappen 50–53).
+ * (PT-0x006), zoals de lektest in de FD 02.09 (stappen 50–53).
  *
  * Oliestroming: m = ρ·Q, Q [m³/h] = 0,865·Cv·√(Δp[bar]/SG) over de serieweerstand XV-a, XV-b, TCV en de oliekop.
  * Drukken tussen de kleppen volgen uit dezelfde serieschakeling; het ingesloten volume tussen de blokkleppen heeft een
  * kleine capaciteit (slang + gasbel), zodat een lekkende klep zichtbaar is als drukopbouw of -verlies.
  *
- * Afmetingen (aanname): Struga PD noemt 6 MW voor de kilnbrander; de SCC-brander is niet gespecificeerd en krijgt dezelfde
- * skid (6 MW) – met 4,5 MW (Blue Paper SBU) haalt de SCC geen 1100 °C wanneer de kiln met extra lucht gekoeld wordt.
+ * Afmetingen (aanname): PD noemt 6 MW voor de kilnbrander; de SCC-brander is niet gespecificeerd en krijgt dezelfde
+ * skid (6 MW) – met 4,5 MW (SBU van de referentie-installatie) haalt de SCC geen 1100 °C wanneer de kiln met extra lucht gekoeld wordt.
  */
 import { GasValve, cvSeries } from './gasValve';
 import { Flame } from './flame';

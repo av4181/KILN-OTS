@@ -3,7 +3,7 @@ import { buildKilnWorld } from '../src/controller/kilnWorld';
 
 const OUT = ['XV-11001', 'XV-11002', 'XV-11003', 'XV-11053', 'XV-11054', 'XV-11055'];
 
-describe('Doekenfilter S-11001 volgens FD 2181-439-CL-02.6 (HGF) op PD-0011a/b', () => {
+describe('Doekenfilter S-11001 volgens FD 02.6 (HGF) op P&ID', () => {
   it('warme plant: HGF stap 4, FLUEGAS.CLEAR; INITIATE CLEANING reinigt elk compartiment offline – telkens één uitlaatklep dicht', () => {
     const w = buildKilnWorld('hot'); const p = w.plant, u = w.fgtu;
     expect(u.hgf.step).toBe(4);

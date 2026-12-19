@@ -56,8 +56,8 @@ export function loops(t: FgtTrain): Loops {
   return L;
 }
 
-/** SANO-nominaal rookgas aan de ketelinlaat (tabel 1–3): 45 337 Nm³/h, 300 °C, HCl/SO2/HF volgens tabel 6 */
-export function sanoInlet(t = 300, nm3h = 45337): ReturnType<typeof emptyStream> {
+/** referentie-nominaal rookgas aan de ketelinlaat (tabel 1–3): 45 337 Nm³/h, 300 °C, HCl/SO2/HF volgens tabel 6 */
+export function refInlet(t = 300, nm3h = 45337): ReturnType<typeof emptyStream> {
   const s = emptyStream(t, 0.995);
   const k = nm3h / 3600 / 22.414;
   const x: Record<string, number> = { N2: 0.71, O2: 0.08, CO2: 0.067, H2O: 0.138 };

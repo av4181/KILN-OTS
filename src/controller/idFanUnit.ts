@@ -1,5 +1,5 @@
 /**
- * ID-fan F-14001 en schouw T-14001 (Struga P&ID B14.10980-ENG-PRO-PD-0014):
+ * ID-fan F-14001 en schouw T-14001:
  *
  *   M-14001   HS-motor (6 kV, 355 kW, frequentieregelaar). SIC-14001 = toerentalregeling van de VSD; het setpunt komt in
  *             cascade van PIC-02006 (kilndruk). S/SP/EL/EA-14001: start/stop, toerentalsetpunt, belasting en VSD-alarm.
@@ -11,7 +11,7 @@
  *   PIA-14001 zuigdruk ID-fan (LL).  (De P&ID noemt de zuigdruk en de schouwdruk allebei PI-14001: hier PIA-14001 / PI-14001.)
  *
  *   Schouw    FI-14001 debiet, AI-14001 stof, TI-14001, PI-14001, AI-14002 TOC, AI-14003 O2, AI-14004 CO, AI-14005 SO2,
- *             AI-14006 HCl, AICA-14007 NOx (→ ammoniakinjectie PID 0015, niet in het model), AI-14008 H2O, AI-14009 HF,
+ *             AI-14006 HCl, AICA-14007 NOx (→ ammoniakinjectie P&ID, niet in het model), AI-14008 H2O, AI-14009 HF,
  *             AI-14010 Cd+Tl, AI-14011 Hg, AI-14012 Sb/As/Pb/Cr/Co/Cu/Mn/Ni/V (P&ID: ook AI-14011).
  *             Emissies in mg/Nm³ droog bij de referentie-O2 van het FGT-model.
  */
@@ -85,12 +85,12 @@ export function buildIdFanUnit(plant: Plant, k: ProcessPlant, fgt: FgtTrain, hv:
   ai(stack, 'AI-14004', 'Stack CO (AT-14004)', S, 'mg/Nm3', 0, 500, [W('WARNING', 'HI_ALM', 50)], em('CO'), 1, 30);
   ai(stack, 'AI-14005', 'Stack SO2 (AT-14005)', S, 'mg/Nm3', 0, 200, [W('WARNING', 'HI_ALM', lim.SOx)], em('SOx'), 1, 30);
   ai(stack, 'AI-14006', 'Stack HCl (AT-14006)', S, 'mg/Nm3', 0, 50, [W('WARNING', 'HI_ALM', lim.HCl)], em('HCl'), 2, 30);
-  ai(stack, 'AICA-14007', 'Stack NOx as NO2 (AT-14007) → NH3 injection PID 0015 (not modelled)', S, 'mg/Nm3', 0, 1000, [W('WARNING', 'HI_ALM', 800)], noxMg, 0, 30);
+  ai(stack, 'AICA-14007', 'Stack NOx as NO2 (AT-14007) → NH3 injection (not modelled)', S, 'mg/Nm3', 0, 1000, [W('WARNING', 'HI_ALM', 800)], noxMg, 0, 30);
   ai(stack, 'AI-14008', 'Stack H2O (AT-14008)', S, 'vol%', 0, 40, [], () => 100 * xH2O(st()), 1, 20);
   ai(stack, 'AI-14009', 'Stack HF (AT-14009)', S, 'mg/Nm3', 0, 5, [W('WARNING', 'HI_ALM', lim.HF)], em('HF'), 3, 30);
   ai(stack, 'AI-14010', 'Stack Cd + Tl (AT-14010)', S, 'mg/Nm3', 0, 0.2, [W('WARNING', 'HI_ALM', 0.05)], () => 0.002 * emission(st(), 'dust', o2), 4, 60);
   ai(stack, 'AI-14011', 'Stack Hg (AT-14011)', S, 'mg/Nm3', 0, 0.1, [W('WARNING', 'HI_ALM', 0.05)], em('Hg'), 4, 60);
-  ai(stack, 'AI-14012', 'Stack Sb+As+Pb+Cr+Co+Cu+Mn+Ni+V (P&ID: AI-14011)', S, 'mg/Nm3', 0, 2, [W('WARNING', 'HI_ALM', 0.5)], () => 0.03 * emission(st(), 'dust', o2), 3, 60);
+  ai(stack, 'AI-14012', 'Stack Sb+As+Pb+Cr+Co+Cu+Mn+Ni+V', S, 'mg/Nm3', 0, 2, [W('WARNING', 'HI_ALM', 0.5)], () => 0.03 * emission(st(), 'dust', o2), 3, 60);
 
   // ── beveiliging en startregel ──
   const t = { brg: 0, wdg: 0, vib: 0 };

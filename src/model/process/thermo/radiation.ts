@@ -1,6 +1,6 @@
 /**
- * Straling in vuurhaarden: overgenomen uit de VBA-bibliotheek van de Seghers-ontwerpsheets
- * (TRADEBE_EFW_HMB_Model_Rev0.xls, module met vlem/emalo/emsic/emslak/kslak/krw/absgas/epsgas/epsstof).
+ * Straling in vuurhaarden: overgenomen uit de VBA-bibliotheek van de ontwerpsheets
+ * (EFW-HMB-model (VBA), module met vlem/emalo/emsic/emslak/kslak/krw/absgas/epsgas/epsstof).
  *
  * Bronnen zoals in de VBA vermeld:
  *  - FDBR-Handbuch Wärme- und Strömungstechnik (mei 1972): gasemissiviteit en -absorptiviteit (pg. 7.1.3-1 e.v.),

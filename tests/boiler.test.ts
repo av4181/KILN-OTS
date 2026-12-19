@@ -1,7 +1,7 @@
 /** boiler/boiler.ts + config.ts + projects.ts + drum.ts – ontwerppunt, balansen en dynamica. */
 import { describe, expect, it } from 'vitest';
 import { WasteHeatBoiler, type GasInlet } from '../src/model/process/boiler/boiler';
-import { B14_10980, GENERIC_WHB } from '../src/model/process/boiler/projects';
+import { REFERENCE_WHB, GENERIC_WHB } from '../src/model/process/boiler/projects';
 import { validateBoiler, type BoilerCfg } from '../src/model/process/boiler/config';
 import { composition } from '../src/model/process/thermo/gasTransport';
 import { MW_VEC, NS, hFlow } from '../src/model/process/thermo/thermo';
@@ -27,8 +27,8 @@ function runControlled(b: WasteHeatBoiler, g: GasInlet, seconds: number, dt = 1,
 }
 
 describe('configuratie', () => {
-  it('beide projecten zijn geldig; B14 waarschuwt terecht voor een oververhitter achteraan', () => {
-    const a = validateBoiler(B14_10980);
+  it('beide projecten zijn geldig; ref. waarschuwt terecht voor een oververhitter achteraan', () => {
+    const a = validateBoiler(REFERENCE_WHB);
     expect(a.errors).toEqual([]);
     expect(a.warnings.some((w) => w.includes('oververhitter'))).toBe(true);
     expect(validateBoiler(GENERIC_WHB).errors).toEqual([]);
@@ -42,8 +42,8 @@ describe('configuratie', () => {
   });
 });
 
-describe('B14.10980: ontwerppunt (procesbeschrijving)', () => {
-  const b = new WasteHeatBoiler(B14_10980);
+describe('referentieketel: ontwerppunt (procesbeschrijving)', () => {
+  const b = new WasteHeatBoiler(REFERENCE_WHB);
   b.initHot(DESIGN, { fwValve: 0.6, steamValve: 0.7, cbdValve: 0.25 });
   const o = b.out;
   it('rookgas 1150 °C → ≈ 360 °C uit, stoom 41 bara en 255–265 °C', () => {
@@ -77,9 +77,9 @@ describe('B14.10980: ontwerppunt (procesbeschrijving)', () => {
   });
 });
 
-describe('B14.10980: dynamica', () => {
+describe('referentieketel: dynamica', () => {
   it('stationair met niveauregeling; massabalans van de trommel sluit exact', () => {
-    const b = new WasteHeatBoiler(B14_10980);
+    const b = new WasteHeatBoiler(REFERENCE_WHB);
     b.initHot(DESIGN, { fwValve: 0.6, steamValve: 0.7, cbdValve: 0.25 });
     const M0 = b.drum.M;
     let flow = 0;
@@ -95,7 +95,7 @@ describe('B14.10980: dynamica', () => {
     expect(b.out.circulation!.circuits.every((c) => c.stable && !c.stagnant)).toBe(true);
   });
   it('zwelling: stoomafsluiter verder open → druk daalt, niveau stijgt eerst', () => {
-    const b = new WasteHeatBoiler(B14_10980);
+    const b = new WasteHeatBoiler(REFERENCE_WHB);
     b.initHot(DESIGN, { fwValve: 0.6, steamValve: 0.5 });
     runControlled(b, DESIGN, 300);
     const p0 = b.out.drum.p;
@@ -110,7 +110,7 @@ describe('B14.10980: dynamica', () => {
     expect(lMax).toBeGreaterThan(l0 + 15); // zwelling door flashing in de stijgpijpen (met slip, Zivi: kleiner dan homogeen)
   });
   it('vervuiling verhoogt de uitlaattemperatuur; roetblazen verlaagt ze weer', () => {
-    const b = new WasteHeatBoiler(B14_10980);
+    const b = new WasteHeatBoiler(REFERENCE_WHB);
     b.initHot(DESIGN, { fwValve: 0.6, steamValve: 0.7, cbdValve: 0.25 });
     b.sootblow();
     b.settle(DESIGN);
@@ -125,7 +125,7 @@ describe('B14.10980: dynamica', () => {
     expect(b.out.gas.tOut).toBeLessThan(dirty - 10);
   });
   it('deellast: minder stoom, lagere uitlaat, hoger circulatiegetal', () => {
-    const b = new WasteHeatBoiler(B14_10980);
+    const b = new WasteHeatBoiler(REFERENCE_WHB);
     b.initHot(DESIGN, { fwValve: 0.6, steamValve: 0.7, cbdValve: 0.25 });
     runControlled(b, DESIGN, 120);
     const full = b.out;
@@ -137,7 +137,7 @@ describe('B14.10980: dynamica', () => {
     expect(part.circulation!.U).toBeGreaterThan(full.circulation!.U);
   });
   it('koude start: water warmt op bij 1 atm, daarna verzadigd en drukopbouw met de afblaas dicht', () => {
-    const b = new WasteHeatBoiler(B14_10980);
+    const b = new WasteHeatBoiler(REFERENCE_WHB);
     b.initCold(-100);
     expect(b.out.drum.saturated).toBe(false);
     const warm = gas(3, 700);

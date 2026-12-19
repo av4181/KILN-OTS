@@ -1,18 +1,18 @@
 /**
- * DCS-configuratie van de vloeistoflansen volgens de Struga P&ID's B14.10980-ENG-PRO-PD-0003 (RK & SCC lances feeding),
- * -0005 (HCV-lans L-02003 in de kilnbrander) en -0006 (HCV-lans L-04002 in de SCC-brander).
+ * DCS-configuratie van de vloeistoflansen volgens de P&ID's (RK & SCC lances feeding, HCV-lans L-02003 in de
+ * kilnbrander en HCV-lans L-04002 in de SCC-brander).
  *
  * Elke vloeistoflijn (aanvoer vanaf de klantgrens TIALOC/CLIENT):
  *   PIA (aanvoerdruk, AL) ─ XV-a ─ XV-b (ZSO/ZSC, FC) ─ FT/FICA (AH) → FCV (FC) ─ PIA (lansdruk, AH) ─ lans
  * Vernevelingslucht (atomizing air, behalve pasteus afval L-02002):
- *   P&ID 0003: PCV (3 barg) ─ XV (ZSO/ZSC) ─ FT/FICAS (AL SLL) → FCV ─ PIAS (AL SLL) ─ lans
- *   P&ID 0005/0006: PCV ─ FT/FIAS (AL SLL) ─ XV-0x009 (ZSO/ZSC) ─ lans (gedeeld door HCV en HCV-halogeen)
+ *   P&ID: PCV (3 barg) ─ XV (ZSO/ZSC) ─ FT/FICAS (AL SLL) → FCV ─ PIAS (AL SLL) ─ lans
+ *   P&ID: PCV ─ FT/FIAS (AL SLL) ─ XV-0x009 (ZSO/ZSC) ─ lans (gedeeld door HCV en HCV-halogeen)
  * De SLL van de vernevelingslucht sluit de blokkleppen van de vloeistof (gestippelde lijnen op de P&ID).
  *
  * Setpoint: FICA in AUTO (operator) of CAS vanuit de temperatuurregeling (gestippelde softwarelijn op de P&ID):
  *   LCV / pasteus ("koelend" afval): SP = max · (50 − TICS-04002.OUT)/50 in de kiln, max · (20 − TICAS-04001.OUT)/20 in de SCC
  *   HCV ("verwarmend" afval):       SP = max · (OUT − 50)/50  (OTS-interpretatie)
- * Sequentie per lijn (OTS-tag EM-xxxxx, LanceSequence – afgeleid van de SCR/SNCR-sequentie FD 2181-439-CL-02.7):
+ * Sequentie per lijn (OTS-tag EM-xxxxx, LanceSequence – afgeleid van de SCR/SNCR-sequentie FD 02.7):
  *   START = verneveling open → blokkleppen open → debietregeling vrij; STOP = debiet naar nul → blokkleppen dicht →
  *   lans 30 s doorblazen → verneveling dicht. Stopvoorwaarden: aanvoerdruk laag-laag (10 s), debiet laag-laag bij open
  *   kleppen (lans verstopt, 60 s). Geforceerde stop: noodstop, vrijgave kamer/brander weg, verneveling laag-laag,
@@ -28,13 +28,12 @@ import { VALVE_CFG, W, dcsKit } from './dcsKit';
 export interface LanceLine {
   /** lijn/lans, bv. 'L-02001' of 'L-02003A' (HCV) / 'L-02003B' (HCV halogen) */
   id: string;
-  /** naam van de lans op de P&ID */
+  /** naam van de lans */
   lance: string;
   name: string;
-  pid: '0003' | '0005' | '0006';
   lanceObj: LiquidLance;
   tags: { piaSup: string; xvA: string; xvB: string; fica: string; ft: string; fcv: string; piaLance: string };
-  /** vernevelingslucht: eigen (P&ID 0003) of gedeeld (0005/0006, de eerste lijn draagt het luchtdebiet) */
+  /** vernevelingslucht: eigen of gedeeld (0005/0006, de eerste lijn draagt het luchtdebiet) */
   atom?: { xv: string; fic: string; ft: string; fcv?: string; pias?: string; nomNm3h: number; shared?: LanceLine; carrier?: boolean };
   em: string;
   /** voorwaarde om de lans te gebruiken (kamer op temperatuur / brander in bedrijf); null = OK */

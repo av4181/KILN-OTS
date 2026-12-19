@@ -1,12 +1,12 @@
 /**
  * Ontwerpgegevens van de referentie-installatie (OTS). Bronnen:
- *  - Braindump Rotary Kiln (Europem, 2019): L/D 4–5, helling 1–2°, 0,2–1 rpm (typ. 0,4), vulling 7,5–15 %,
+ *  - Braindump Rotary Kiln: L/D 4–5, helling 1–2°, 0,2–1 rpm (typ. 0,4), vulling 7,5–15 %,
  *    verblijftijd vaste stof ≥ 45 min (liefst 60), gassnelheid 3–5 m/s, 170–220 kW/m³, 1600–2000 kW/m²;
  *    SCC: 3–6 m/s, ≥ 2 s boven 850 °C (1100 °C bij > 2 % Cl); RAM 1 slag per 1–2 min
- *  - Blue Paper (2181-439): 22 MWth, kiln −1 mbar, meetbereiken FT-2214 0–25 000 Nm³/h, FT-2334 0–20 000, FT-2336 0–30 000,
+ *  - referentie-installatie: 22 MWth, kiln −1 mbar, meetbereiken FT-2214 0–25 000 Nm³/h, FT-2334 0–20 000, FT-2336 0–30 000,
  *    steunbranders λ = 1,2 en 9,6 Nm³ lucht/Nm³ aardgas, FD part 10
- *  - Leiddraad Seghers-sheets: lekluchtdebiet 1000 Nm³/h door de kilnafdichtingen
- *  - Cleanco (Part III): vaste stof (RAM), HiCal/LoCal vloeistoflansen kiln + SCC, slib naar de kiln, steunbranders
+ *  - Leiddraad ontwerpsheets: lekluchtdebiet 1000 Nm³/h door de kilnafdichtingen
+ *  - Vloeistofsysteem: vaste stof (RAM), HiCal/LoCal vloeistoflansen kiln + SCC, slib naar de kiln, steunbranders
  * Alles wat niet uit een document komt is een OTS-aanname (gemarkeerd met "aanname").
  */
 import { DENSE_REFRACTORY, INSULATING, STEEL } from '../kiln/wall';
@@ -37,12 +37,12 @@ export const DESIGN = {
   },
   /** volumes drukknopen [m³] */
   volumes: { kiln: 88.4, dc: 112, scc: 128, idf: 400, kcaHdr: 6, scaHdr: 6, fgrHdr: 8, fgrSuc: 3, kbuHdr: 1, sbuHdr: 1 },
-  /** ventilatoren: ontwerppunt bij 100 % toerental (aanname, binnen de meetbereiken van Blue Paper) */
+  /** ventilatoren: ontwerppunt bij 100 % toerental (aanname, binnen de meetbereiken van de referentie-installatie) */
   fans: {
     kca: { qDesign: 7.2, dpDesign: 3500, dpShutoff: 4600, rhoRef: 1.2, minSpeed: 0.2 }, // ≈ 24 000 Nm³/h
     sca: { qDesign: 4.5, dpDesign: 5000, dpShutoff: 7000, rhoRef: 1.2, minSpeed: 0.2 }, // ≈ 15 000 Nm³/h
     fgr: { qDesign: 9.6, dpDesign: 6000, dpShutoff: 8000, rhoRef: 0.74, minSpeed: 0.2 }, // ≈ 20 000 Nm³/h @ 200 °C
-    idf: { qDesign: 36, dpDesign: 5200, dpShutoff: 6800, rhoRef: 0.74, minSpeed: 0.1, rampTime: 20 }, // + GGH1 (PD-0012): schoon gas ~105 °C i.p.v. ~60 °C
+    idf: { qDesign: 36, dpDesign: 5200, dpShutoff: 6800, rhoRef: 0.74, minSpeed: 0.1, rampTime: 20 }, // + GGH1: schoon gas ~105 °C i.p.v. ~60 °C
     kbu: { qDesign: 1.56, dpDesign: 4000, dpShutoff: 5500, rhoRef: 1.2, minSpeed: 0.2, rampTime: 10 },
     sbu: { qDesign: 1.56, dpDesign: 4000, dpShutoff: 5500, rhoRef: 1.2, minSpeed: 0.2, rampTime: 10 },
     seal: { qDesign: 0.45, dpDesign: 2500, dpShutoff: 3500, rhoRef: 1.2, minSpeed: 1, rampTime: 5 },
@@ -65,7 +65,7 @@ export const DESIGN = {
     fgrShutoff: 1.0, // HV-2820
     fgrLower: 0.08, // TV-2308 incl. nozzles
     fgrUpper: 0.08, // TV-2312 incl. nozzles
-    emergencyRelease: 1.2 as number | undefined, // Struga XV-04001 noodschoorsteen (aanname ≈ DN1200)
+    emergencyRelease: 1.2 as number | undefined, // XV-04001 noodschoorsteen (aanname ≈ DN1200)
   },
   /** randvoorwaarde stroomafwaarts: rookgastemperatuur na ketel/eco (aanzuig ID-fan en FGR) */
   boilerOutT: 200,
@@ -76,7 +76,7 @@ export const DESIGN = {
     sbu: { name: 'SBU', maxNm3h: 450, pilotNm3h: 5, pRegBarg: 0.35, vSegment: 0.02, lambdaMin: 0.55, lambdaMax: 15, autoIgnitionT: 750 } satisfies BurnerCfg,
     fuelId: 'NG',
   },
-  /** vloeistoflansen (Cleanco-subsystemen; tags 145-32xx zijn OTS-toewijzingen) */
+  /** vloeistoflansen (subsystemen; tags 145-32xx zijn OTS-toewijzingen) */
   lances: [
     { tag: 'LHK', fuelId: 'LHC', target: 'kiln', maxKgh: 800, pPumpBarg: 10, atomizing: true, pAtomNomBarg: 5, density: 900 },
     { tag: 'LLK', fuelId: 'LLC', target: 'kiln', maxKgh: 800, pPumpBarg: 10, atomizing: true, pAtomNomBarg: 5, density: 1010 },
@@ -90,7 +90,7 @@ export const DESIGN = {
   ram: { feedKgh: 3000, blend: { SW1: 1 } as Record<string, number> },
   /** typische bedrijfswaarden (stand-in regeling) */
   op: {
-    kilnPressure: -1.0, // mbar (Blue Paper training)
+    kilnPressure: -1.0, // mbar (training referentie-installatie)
     kilnOutletT: 950, // °C TIC-2304 (OXI)
     sccO2: 6, // vol-% nat
     sccT: 1100, // °C

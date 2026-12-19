@@ -3,7 +3,7 @@
  * GGH1 (ruwe zijde) → verzadigingsquench +
  * polishing scrubber → GGH1 (schone zijde) → (GGH2, ID-fan, schouw). De spui van de scrubber gaat via de buffertank terug naar de koeltoren
  * via T-09002 en de lansen (één tijdstap vertraging). Het filterstof gaat naar T-10001; F-10001 recirculeert een deel
- * naar de reactor, F-10002 brengt de rest naar de silo T-10002 (PD-0010). Alleen fysica: setpunten, regelaars en sequenties komen in de controllerlaag.
+ * naar de reactor, F-10002 brengt de rest naar de silo T-10002. Alleen fysica: setpunten, regelaars en sequenties komen in de controllerlaag.
  */
 import { I, type Vec } from '../thermo/thermo';
 import { Baghouse } from './baghouse';
@@ -45,7 +45,7 @@ export class FgtTrain {
   readonly residue: ResidueSystem;
   /** kalkopslag en -dosering (LSD/LSF); de controller zet de geleverde kalk in de reactor */
   readonly lime: LimeSystem;
-  /** GGH1 E-12001 en noodwatertank T-12001 (PD-0012) */
+  /** GGH1 E-12001 en noodwatertank T-12001 */
   readonly ggh: GasGasHeater;
   readonly emTank: EmergencyWaterTank;
   /** stromen op de meetpunten (laatste stap) */

@@ -1,27 +1,27 @@
 /**
- * DCS-configuratie van de rookgasreiniging. De quench volgt de Struga-P&ID B14.10980-ENG-PRO-PD-0009 rev.02; de
- * andere delen gebruiken nog OTS-tags in SANO-stijl (sectie 46) tot hun P&ID's er zijn.
+ * DCS-configuratie van de rookgasreiniging. De quench volgt de P&ID; de
+ * andere delen gebruiken nog OTS-tags in generieke stijl (sectie 46) tot hun P&ID's er zijn.
  *
- * Quench column / EV cooler T-09001 (PD-0009)
+ * Quench column / EV cooler T-09001
  *   TIA-09001 inlaat (H), TIA-09002/09003/09004 kolom (AH/AL), PIA-09013 uitlaatdruk (H/L)
  *   TICA-09006 uitlaattemperatuur → TCV-09001…09004 (FO, één signaal naar de vier spray guns)
  *   per lans: FICA-09005…09008 water (AH/AL), PIA-09009…09012 waterdruk (AH/AL), FIA-09001…09004 lucht (H/L),
  *             PI-09005…09008 luchtdruk
- *   perslucht van de utility (PID 0019): PCV-09002 (drukregelaar), PIA-09004 (H/L), PI-09003
+ *   perslucht van de utility: PCV-09002 (drukregelaar), PIA-09004 (H/L), PI-09003
  *   bodemkegel: LS/LAH-09002, draaischuif V-09001 met M-09001 en toerentalbewaking SS/SAL-09001
- *   SIS: TIA-09005A/B/C → TIAS-09008 (2oo3) SHH → noodschoorsteen (PID 0004) + shutdown
+ *   SIS: TIA-09005A/B/C → TIAS-09008 (2oo3) SHH → noodschoorsteen + shutdown
  * Blowdown water holding tank T-09002 + scrubber quench pumps P-09001-A/B
  *   LIAS-09001 (SHH/AH/AL/SLL): XV-09001 (FC) industriewater van OSBL aan/uit op niveau; SLL stopt de pompen
  *   PICAS-09014 persdruk (AL/SLL) → spillback PCV-09001 (FC); SLL start de reservepomp; TI-12006, PI-12001A/B
  * Droge reactor R-46001
  *   FIC-46030 kalkhydraat [kg/h], FIC-46031 bicarbonaat [kg/h] in CAS van AIC-46032 (SOx na het doekenfilter),
  *   FIC-46033 actieve kool [kg/h]
- * Bag house filter S-11001 (PD-0011a/b)
+ * Bag house filter S-11001
  *   PT-11008 inlaat, PDIS-11007 ΔP (→ local control panel filter cleaning), PIAS-11009 uitlaat (H/L)
  *   per compartiment: uitlaatpoppet XV-11001/2/3/53/54/55 en inlaatklep XV-11004/5/6/56/57/58 (FO), PDI-1100n,
  *   trechterverwarming TS-1100n (SH/SL) → EH-1100n, niveau LIAS-1100n (H/SHH)
  *   reiniging: PI-11001/PAL-11009 perslucht, PCV-11001/11002 → tanks, XSOV (12 per compartiment), YS-11001…06/11/12
- *   asafvoer: C-11001…06 (M-11001…06, SAL), C-11007/C-11008 → C-11009 → T-10001 (PID 0010)
+ *   asafvoer: C-11001…06 (M-11001…06, SAL), C-11007/C-11008 → C-11009 → T-10001
  * Quench Q46001 / scrubber C46002
  *   P-46101A/B quenchpompen, P-46102A/B scrubberpompen, TICAS-46100 quenchuitlaat (2oo3) – XV-46103 noodwater
  *                (automatisch bij > 85 °C of zodra geen quenchpomp meer loopt)
@@ -48,7 +48,7 @@ export const FGT_SIS = { quenchTHH: 95, evTHH: 260, evTAH: 230, quenchEmergency:
 export const QW_SP = { header: 7, levelOpen: 40, levelClose: 70, levelSLL: 10, levelSHH: 95, headerSLL: 3 } as const;
 
 export type CompMode = 'IN' | 'OUT' | 'ISO';
-/** Struga-tags per compartiment 1…6 (PD-0011a/b) */
+/** tags per compartiment 1…6 */
 export const BHF_TAGS = {
   outlet: ['XV-11001', 'XV-11002', 'XV-11003', 'XV-11053', 'XV-11054', 'XV-11055'],
   inlet: ['XV-11004', 'XV-11005', 'XV-11006', 'XV-11056', 'XV-11057', 'XV-11058'],
@@ -63,16 +63,16 @@ export interface FgtUnit {
   bicFic: Pid;
   soxAic: Pid;
   carbonFic: Pid;
-  /** GGH / quench / scrubber (PD-0012) */
+  /** GGH / quench / scrubber */
   scrub: ScrubberUnit;
   header: Pid;
   qwPumps: [DiscreteDevice, DiscreteDevice];
-  /** PD-0011a/b: reiniging, asafvoer, compartimentstand (IN dienst / OUT of service / ISOlated) */
+  /** P&ID: reiniging, asafvoer, compartimentstand (IN dienst / OUT of service / ISOlated) */
   cleaning: FilterCleaning;
-  /** HGF.AE (asafvoer) en de HGF-hoofdsequentie (FD 2181-439-CL-02.6) */
+  /** HGF.AE (asafvoer) en de HGF-hoofdsequentie (FD 02.6) */
   ash: AshEvacuation;
   hgf: HgfSequence;
-  /** kalkopslag en -dosering LSD/LSF (FD 2181-439-CL-02.9) */
+  /** kalkopslag en -dosering LSD/LSF (FD 02.9) */
   lime: LimeUnit;
   /** compartiment buiten dienst (operator OUT/ISO of automatisch: schuif dicht, niveau SHH, klepfout) */
   oos(k: number): boolean;
@@ -98,7 +98,7 @@ export interface FgtUnit {
   /** begintoestand koud: alles op omgevingstemperatuur, pompen en regelingen klaar */
   initCold(tAmb: number): void;
   units: { gct: string[]; qw: string[]; reactor: string[]; residue: string[]; silo: string[]; bhf: string[]; ash: string[]; scrubber: string[] };
-  /** PD-0010: recirculatie (F-10001/V-10001), transport naar de silo (F-10002/V-10002), uitladen */
+  /** P&ID: recirculatie (F-10001/V-10001), transport naar de silo (F-10002/V-10002), uitladen */
   recircLine: ConveyLine;
   transferLine: ConveyLine;
   loading: { state: 'IDLE' | 'LOADING' | 'TRUCK FULL'; start(): void; stop(): void };
@@ -119,9 +119,16 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   const c = fgt.cfg;
   const g = fgt.gct, r = fgt.reactor, b = fgt.baghouse, s = fgt.scrubber, qw = fgt.qw, res = fgt.residue;
   const o2 = c.inlet.o2Ref;
-  const flowing = (): boolean => fgt.at.inlet.n.reduce((a: number, x: number) => a + x, 0) > 0.05 && fgt.at.inlet.t > 60;
+  // poort voor de procesalarmen van de rookgasreiniging (state-based alarming): er stroomt warm rookgas. Met hysterese
+  // (aan > 60 °C en > 0,05 kmol/s, uit < 55 °C of < 0,04 kmol/s), anders klappert de poort tijdens het opwarmen.
+  let flowOn = false;
+  const flowing = (): boolean => {
+    const n = fgt.at.inlet.n.reduce((a: number, x: number) => a + x, 0), t = fgt.at.inlet.t;
+    flowOn = flowOn ? n > 0.04 && t > 55 : n > 0.05 && t > 60;
+    return flowOn;
+  };
 
-  // ── EV cooler T-09001 (PD-0009) ──
+  // ── EV cooler T-09001 ──
   const L = c.gct.lances;
   const mbarg = (p: number): number => (p - 1.01325) * 1000;
   kit.ai('TIA-09001', 'EV cooler inlet temperature (TT-09001)', U.GCT, 'degC', 0, 500, [W('WARNING', 'HI_ALM', 450)], () => fgt.at.inlet.t, 0, 3);
@@ -167,7 +174,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
 
   // ── T-09002 + P-09001-A/B ──
   const lvl = kit.ai('LIAS-09001', 'Blowdown water holding tank level (LT-09001)', U.QW, '%', 0, 100, [W('CRITICAL', 'HI_HI_ALM', QW_SP.levelSHH), W('WARNING', 'HI_ALM', 90), W('WARNING', 'LO_ALM', 25), W('CRITICAL', 'LO_LO_ALM', QW_SP.levelSLL)], () => qw.out.levelPct, 0, 2);
-  const xv09001 = kit.dc('XV-09001', 'Industrial water make-up to T-09002 (FC, from OSBL PID 0018)', U.QW, 'VALVE', VALVE_CFG, 0);
+  const xv09001 = kit.dc('XV-09001', 'Industrial water make-up to T-09002 (FC, from OSBL)', U.QW, 'VALVE', VALVE_CFG, 0);
   kit.ai('TI-12006', 'T-09002 water temperature (TI-12006)', U.QW, 'degC', 0, 100, [], () => qw.out.t, 0, 10);
   const qwPumps: [DiscreteDevice, DiscreteDevice] = [
     kit.dc('P-09001-A', 'Scrubber quench pump A (M-12002-A)', U.QW, 'MOTOR', MOTOR_CFG, 1),
@@ -177,7 +184,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   kit.ai('PI-12001A', 'P-09001-A discharge pressure (PI-12001A)', U.QW, 'barg', 0, 12, [], () => (qwPumps[0].position > 0.9 ? qw.out.header : 0), 1, 2);
   kit.ai('PI-12001B', 'P-09001-B discharge pressure (PI-12001B)', U.QW, 'barg', 0, 12, [], () => (qwPumps[1].position > 0.9 ? qw.out.header : 0), 1, 2);
   const pt14 = kit.ai('PT-09014', 'Spray water header pressure (PT-09014)', U.QW, 'barg', 0, 12, [], () => qw.out.header, 1, 1);
-  const header = kit.pid('PICAS-09014', 'Spray water header pressure → spillback PCV-09001 (FC)', U.QW, 'barg', 0, 12, () => ok(pt14), [W('WARNING', 'LO_ALM', 5), W('CRITICAL', 'LO_LO_ALM', QW_SP.headerSLL)], { kp: 1.5, ti: 15, direct: true }, { sp: QW_SP.header, out: 40, mode: 'AUTO' });
+  const header = kit.pid('PICAS-09014', 'Spray water header pressure → spillback PCV-09001 (FC)', U.QW, 'barg', 0, 12, () => ok(pt14), [W('WARNING', 'LO_ALM', 5), W('CRITICAL', 'LO_LO_ALM', QW_SP.headerSLL)], { kp: 0.5, ti: 15, direct: true }, { sp: QW_SP.header, out: 40, mode: 'AUTO' });
   let headerLowT = 0;
 
   // ── droge reactor ──
@@ -200,13 +207,13 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
 
   // ── doekenfilter ──
   const N = c.baghouse.compartments;
-  // flue gas side (PD-0011a)
+  // flue gas side
   const pt08 = kit.ai('PT-11008', 'Bag filter inlet pressure (PT-11008)', U.F, 'mbarg', -80, 10, [W('CRITICAL', 'LO_LO_ALM', -60)], () => (fgt.at.reactor.p - 1.01325) * 1000, 1, 2);
   pt08.limits.gate = flowing;
   const pdis = kit.ai('PDIS-11007', 'Bag filter differential pressure (PDT-11007 → local control panel filter)', U.F, 'mbar', 0, 40, [W('WARNING', 'HI_ALM', 25), W('CRITICAL', 'HI_HI_ALM', 30)], () => b.out.dp / 100, 1, 2);
   kit.ai('PIAS-11009', 'Bag filter outlet pressure (PT-11009)', U.F, 'mbarg', -100, 10, [W('WARNING', 'HI_ALM', -5), W('WARNING', 'LO_ALM', -70)], () => (fgt.at.baghouse.p - 1.01325) * 1000, 1, 2).limits.gate = flowing;
-  kit.ai('TI-46042', 'Bag filter outlet temperature (provisional, PID 0012)', U.F, 'degC', 0, 350, [], () => b.out.tOut, 1, 3);
-  kit.ai('AIA-46043', 'Dust after bag filter (provisional, PID 0012; mg/Nm3 7% O2)', U.F, 'mg/Nm3', 0, 50, [W('WARNING', 'HI_ALM', 10), W('CRITICAL', 'HI_HI_ALM', 20)], () => emission(fgt.at.baghouse, 'dust', o2), 1, 10);
+  kit.ai('TI-46042', 'Bag filter outlet temperature (provisional)', U.F, 'degC', 0, 350, [], () => b.out.tOut, 1, 3);
+  kit.ai('AIA-46043', 'Dust after bag filter (provisional; mg/Nm3 7% O2)', U.F, 'mg/Nm3', 0, 50, [W('WARNING', 'HI_ALM', 10), W('CRITICAL', 'HI_HI_ALM', 20)], () => emission(fgt.at.baghouse, 'dust', o2), 1, 10);
   kit.ai('VI-11001', 'Filtration velocity (OTS)', U.F, 'm/min', 0, 1.5, [W('WARNING', 'HI_ALM', 0.8)], () => b.out.velocity, 2, 10);
   const xvOut = BHF_TAGS.outlet.map((t, k) => kit.dc(t, `Compartment ${k + 1} outlet poppet valve (FO, ZSO/ZSC)`, U.F, 'VALVE', VALVE_CFG, 1));
   const xvIn = BHF_TAGS.inlet.map((t, k) => kit.dc(t, `Compartment ${k + 1} inlet damper (FO, ZSO/ZSC)`, U.F, 'VALVE', VALVE_CFG, 1));
@@ -216,7 +223,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   const ehOn = new Array<boolean>(N).fill(false);
   Array.from({ length: N }, (_, k) => kit.ai(`TS-${pdiNo(k)}`, `Compartment ${k + 1} hopper temperature (TS-${pdiNo(k)} SH/SL)`, U.F, 'degC', 0, 300, [W('CRITICAL', 'HI_HI_ALM', 260), W('WARNING', 'HI_ALM', 240), W('WARNING', 'LO_ALM', 120)], () => b.out.tShell[k], 0, 30));
   Array.from({ length: N }, (_, k) => kit.ai(`EH-${pdiNo(k)}`, `Compartment ${k + 1} hopper heater EH-${pdiNo(k)} (1 = on)`, U.F, '-', 0, 1, [], () => (ehOn[k] ? 1 : 0), 0, 1));
-  // cleaning (PD-0011b): perslucht, tanks per groep (comp. 1–3 PCV-11001, comp. 4–6 PCV-11002), XSOV per rij
+  // cleaning: perslucht, tanks per groep (comp. 1–3 PCV-11001, comp. 4–6 PCV-11002), XSOV per rij
   const AIR = { supply: 6.5, pcv: 4, low: 4.5, pulseDrop: 0.3, tau: 5 };
   let airLoss = false;
   const airTank = [AIR.pcv, AIR.pcv];
@@ -254,7 +261,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
     compMode[k] = m;
     return { ok: true };
   };
-  // ash removal (PD-0011b): trechterschroeven C-11001…06, verzamelschroeven C-11007 (comp. 1–3), C-11008 (4–6), C-11009 → T-10001
+  // ash removal: trechterschroeven C-11001…06, verzamelschroeven C-11007 (comp. 1–3), C-11008 (4–6), C-11009 → T-10001
   const screws = Array.from({ length: N }, (_, k) => kit.dc(`M-${11001 + k}`, `C-${11001 + k} hopper ${k + 1} screw conveyor`, U.ASH, 'MOTOR', MOTOR_CFG, 0));
   const m11007 = kit.dc('M-11007', 'C-11007 collecting screw conveyor (comp. 1–3)', U.ASH, 'MOTOR', MOTOR_CFG, 0);
   const m11008 = kit.dc('M-11008', 'C-11008 collecting screw conveyor (comp. 4–6)', U.ASH, 'MOTOR', MOTOR_CFG, 0);
@@ -269,7 +276,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   kit.ai('SAL-11009', 'C-11008 speed monitor (SS-11009)', U.ASH, '-', 0, 1, [W('WARNING', 'LO_ALM', 0.5)], () => (ashRun(m11008) ? 1 : 0), 0, 1).limits.gate = () => m11008.sp === 1;
   kit.ai('SAL-11005', 'C-11009 speed monitor (SS-11005)', U.ASH, '-', 0, 1, [W('WARNING', 'LO_ALM', 0.5)], () => (ashRun(m11009) ? 1 : 0), 0, 1).limits.gate = () => m11009.sp === 1;
   Array.from({ length: N }, (_, k) => kit.ai(`LIAS-${pdiNo(k)}`, `Compartment ${k + 1} hopper level (LT-${pdiNo(k)})`, U.ASH, '%', 0, 100, [W('WARNING', 'HI_ALM', 60), W('CRITICAL', 'HI_HI_ALM', 85)], () => b.out.hopperLevel[k], 0, 10));
-  /** C&E 2181-439-CL-03.1: oorzaken in de rookgasreiniging die "reject feed released" op 0 zetten (of de hoofdsequentie
+  /** C&E 03.1: oorzaken in de rookgasreiniging die "reject feed released" op 0 zetten (of de hoofdsequentie
    *  stoppen – in de OTS blokkeert dat de voeding) */
   const releaseBlock = (): string | null => {
     if (!flowing()) return null;
@@ -291,7 +298,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
     airTank.fill(AIR.pcv); airLoss = false;
   };
 
-  // ── reststoffen (PD-0010): T-10001, F-10001 recirculatie, F-10002 transport, silo T-10002 ──
+  // ── reststoffen: T-10001, F-10001 recirculatie, F-10002 transport, silo T-10002 ──
   const rc = c.residue;
   const sw = (v: boolean): number => (v ? 1 : 0);
   const m10003 = kit.dc('M-10003', 'T-10001 inlet rotary valve V-10003 (from BHF conveyors)', U.RES, 'MOTOR', MOTOR_CFG, 1);
@@ -366,7 +373,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   let lslOnT = 0;
   const recircLine = new ConveyLine({
     name: 'Recirculation F-10002', pressure: () => pt02.pv, pAL: 150, pSLL: 80, pAH: 700, pAHH: 1200, turning: () => res.out.turning.recircFeed,
-    startBlock: () => (env.idfRunning() ? null : 'ID fan not running (FD 02.5 ARE)'),
+    startBlock: () => (env.idfRunning() ? null : 'ID fan not running'),
     // LSL-10002 stopt de recirculatie pas als de trechter echt leeg loopt (2 min), zodat een transportbatch ze niet onderbreekt
     hold: () => (lslOnT > 120 ? 'T-10001 low (LSL-10002)' : null),
   }, m10005, m10002);
@@ -383,7 +390,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
     stop(): void { for (const d of [m10006, m10007, xv10001, m10008]) d.casCommand(0); loading.state = 'IDLE'; },
   };
 
-  // ── GGH / quench / scrubber (PD-0012) ──
+  // ── GGH / quench / scrubber ──
   const scrub = buildScrubberUnit(plant, fgt, flowing);
   const { quenchPumps, scrubberPumps } = scrub;
 

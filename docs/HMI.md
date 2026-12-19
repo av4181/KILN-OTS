@@ -1,13 +1,13 @@
-# HMI's Struga – tagkeuze en open punten
+# HMI's – tagkeuze en open punten
 
-Bron: P&ID B14.10980-ENG-PRO-PD-0001 (solid waste feeding), -0002 (rotary kiln), -0003 (lances), -0004 (SCC + deashing),
--0005 (RK burners), -0006 (SCC burners), de Process Description (PD), FD 2181-439-CL-02.3 (SCC), de Europem-FD 2232-444-CL-02.09
-(SCC support burner) en de SANOCW-specificatie.
+Bron: de P&ID's (solid waste feeding, rotary kiln, lances, SCC + deashing, RK burners, SCC burners), de
+Process Description (PD), FD 02.3 (SCC), FD 02.09
+(SCC support burner) en de FGT-specificatie.
 Legende (blad 3): cirkel = veldinstrument (lokaal, **niet** op de HMI); cirkel in vierkant = DCS; cirkel in vierkant met ruit = SPLC.
 
 ## Op de HMI (DCS/SPLC volgens de P&ID)
 
-**P&ID 0001 – voeding**
+**P&ID – voeding**
 
 | Uitrusting | DCS-signalen |
 |---|---|
@@ -20,19 +20,19 @@ Legende (blad 3): cirkel = veldinstrument (lokaal, **niet** op de HMI); cirkel i
 
 Weggelaten (lokaal): TI-01001, PI-01001/02/03, PSV-01001/02, CCTV.
 
-**P&ID 0002 – kiln**
+**P&ID – kiln**
 
 | Functie | DCS-signalen |
 |---|---|
-| Kilndruk | PIC-02006 → ID-fan (PID 0014); PI-02001A/B/C → PICS-02001 (2oo3, SH → brander + ID-fan) |
+| Kilndruk | PIC-02006 → ID-fan; PI-02001A/B/C → PICS-02001 (2oo3, SH → brander + ID-fan) |
 | Kilntemperatuur | TI-02001A/B/C → TIA-02001 |
 | Rotatie / scheefloop | SAL-02001 (SS-02001), GA-02001 (GS-02001) |
 | Noodstoppen | S1/S2/S3-02001 (links, rechts, controlekamer) |
 | Primaire lucht F-02001 | M-02001, SIC-02002/ST-02002, VIA-02002 (H), TIAS-02003 (AH, SHH), TCV-02001 (FO), PIA-02005 (AL), FICAS-02001 (AL, SLL), PICAS-02004 (AL, SLL), PIAS-02003 (SPLC, AL, SLL) |
 | Afdichtingslucht F-02002 | M-02002, SIC-02001/ST-02001, PIA-02002 (AL), VIA-02001 (H), TIAS-02002 (AH, SHH) |
-| Referenties | TICS-04002 (kiln-uitlaat, PID 0004), AIAS-08004 (O2 ketel-uitlaat, PID 0008) |
+| Referenties | TICS-04002 (kiln-uitlaat, P&ID), AIAS-08004 (O2 ketel-uitlaat, P&ID) |
 
-**P&ID 0003 – lansen (scherm LANCES, L3)**
+**P&ID – lansen (scherm LANCES, L3)**
 
 | Lans | DCS-signalen |
 |---|---|
@@ -42,7 +42,7 @@ Weggelaten (lokaal): TI-01001, PI-01001/02/03, PSV-01001/02, CCTV.
 
 Weggelaten (lokaal): FT-03001/03004/03007 koellucht, PCV's, PI's.
 
-**P&ID 0004 – SCC + ontslakking (scherm SCC, L3)**
+**P&ID – SCC + ontslakking (scherm SCC, L3)**
 
 | Functie | DCS-signalen |
 |---|---|
@@ -52,7 +52,7 @@ Weggelaten (lokaal): FT-03001/03004/03007 koellucht, PCV's, PI's.
 | Noodschoorsteen | XV-04001 (ZSO/ZSC), UC-04001 vergrendeling, HS-04001 testknop |
 | C-04001 natte ontslakker | M-04002, SIC-04002, SIAS-04001, LIAS-04001, LSH-04002, LSL-04001, XV-04002 waterbijvulling |
 
-**P&ID 0005 / 0006 – branders (schermen RK burner / SCC burner, L3; BMS kiln / BMS SCC, L2)**
+**P&ID – branders (schermen RK burner / SCC burner, L3; BMS kiln / BMS SCC, L2)**
 
 | Functie | DCS-signalen (n = 05 RK, 06 SCC) |
 |---|---|
@@ -81,8 +81,8 @@ tags toegekend die de nummering van de P&ID volgen:
 | SEQ-02001 / SEQ-04001 | BMS-sequenties van B-02001 en B-04001 |
 | EM-03001…03003, EM-0n001/0n002 | equipment modules van de lansen (START/STOP) |
 | UC-04001 | vergrendeling noodschoorsteen |
-| M-04002, XV-04002 | **dubbele tags op P&ID 0004**: de P&ID gebruikt M-04001 voor zowel ventilator F-04001 als ontslakker C-04001, en XV-04001 voor zowel de noodschoorsteen als de waterbijvulling. De OTS nummert de tweede telkens 04002. |
-| FIAS-0n005 | **dubbele tag op P&ID 0005/0006**: FT-0n005 staat zowel bij de reinigingslucht (FICAS-0n005) als bij de vernevelingslucht van de HCV-lans. De OTS gebruikt FICAS-0n005 voor de reinigingslucht en FIAS-0n005 voor de verneveling. |
+| M-04002, XV-04002 | **dubbele tags op P&ID**: de P&ID gebruikt M-04001 voor zowel ventilator F-04001 als ontslakker C-04001, en XV-04001 voor zowel de noodschoorsteen als de waterbijvulling. De OTS nummert de tweede telkens 04002. |
+| FIAS-0n005 | **dubbele tag op P&ID**: FT-0n005 staat zowel bij de reinigingslucht (FICAS-0n005) als bij de vernevelingslucht van de HCV-lans. De OTS gebruikt FICAS-0n005 voor de reinigingslucht en FIAS-0n005 voor de verneveling. |
 | AIC-08004 | O2-trim van de primaire lucht op AIAS-08004 |
 
 ## Regelfilosofie zoals geïmplementeerd
@@ -107,10 +107,10 @@ tags toegekend die de nummering van de P&ID volgen:
 
 ## Open punten / nodig voor de volgende stap
 
-1. **Dubbele tags** op P&ID 0004/0005/0006 (zie hierboven): bevestigen of corrigeren.
-2. **P&ID 0018** (LFO-distributie, HCV-tanks): de skids krijgen nu 10 barg aanvoer en 8 barg na PCV-0n003; pomp en retour zijn niet gemodelleerd.
+1. **Dubbele tags** op P&ID (zie hierboven): bevestigen of corrigeren.
+2. **P&ID** (LFO-distributie, HCV-tanks): de skids krijgen nu 10 barg aanvoer en 8 barg na PCV-0n003; pomp en retour zijn niet gemodelleerd.
 3. **Valve proving olie**: zonder ventiel ontlast de middenleiding via XV-0n008 en een open TCV-0n001 naar de brander (fase A).
-   Grenzen en tijden zijn ingeschat; de C&E van Europem bevestigen.
+   Grenzen en tijden zijn ingeschat; de C&E van bevestigen.
 4. **Noodschoorsteen**: openingsvoorwaarden (noodstop, O2 laag-laag 30 s, testknop) volgen het SCC-FD; de exacte C&E nakijken.
 4. Signaallijnen rond SIC-02002 / TCV-02001 / PICAS-02004: de interpretatie hierboven graag bevestigen (cause & effect of control narrative).
 5. Kilnaandrijving: tags van de twee motoren en van de koppelbewaking (noot 1).

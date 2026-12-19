@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildKilnWorld } from '../src/controller/kilnWorld';
 import { IDF_PROT } from '../src/controller/idFanUnit';
 
-/** PD-0012 (GGH1, quench, caustic scrubber, T-12001) en PD-0014 (ID-fan met HS-motor, schouw) */
-describe('scrubber PD-0012 + ID fan / stack PD-0014', () => {
+/** P&ID (GGH1, quench, caustic scrubber, T-12001) en P&ID (ID-fan met HS-motor, schouw) */
+describe('scrubber P&ID + ID fan / stack P&ID', () => {
   it('warme installatie: GGH1 warmt het schone gas op, scrubber en HS-motor in normaal bedrijf', () => {
     const w = buildKilnWorld('hot'); const p = w.plant;
     const v = (t: string) => p.ai(t).pv;

@@ -1,10 +1,10 @@
 /**
- * L2/L3-displays voor de water-/stoomkringloop van Struga, getekend naar de P&ID's:
- *   BOILER – B14.10980-ENG-PRO-PD-0008 rev.02 "Boiler flue gas side": stoomtrommel G-08001 boven de ketel, 1e trek
+ * L2/L3-displays voor de water-/stoomkringloop, getekend naar de P&ID's:
+ *   BOILER – "Boiler flue gas side": stoomtrommel G-08001 boven de ketel, 1e trek
  *            (rookgas van de SCC linksboven), 2e trek, horizontaal deel met EV1–EV3 en SH1, uitlaatkegel en rookgaskanaal
  *            naar beneden (→ quench / rookgasreiniging), trechters met draaischuiven op transporteur C-08001; stoom van de
  *            trommel naar SH1 en via de "temperature and pressure reducer" naar de afnemers; spuivat T-08001; SIS
- *   BFW    – -0007 rev.02 "Boiler feed water system": buffertank T-07001, P-07001A/B, ontgasser DA-07001, P-07005A/B
+ *   BFW    – "Boiler feed water system": buffertank T-07001, P-07001A/B, ontgasser DA-07001, P-07005A/B
  * Niveaus als smal rechthoekje met donkerblauwe vulling en percentage (levelGem, zoals in de HDPE OTS). Pompen en kleppen
  * staan ín hun leiding (lineMachineGem / lineValveGem / lineControlValveGem).
  */
@@ -51,9 +51,9 @@ function hopper(x0: number, x1: number, yTop: number, yApex: number): SVGElement
   ];
 }
 
-// ======================================================================================= BOILER (P&ID 0008)
+// ======================================================================================= BOILER
 export const boilerDisplay: DisplayDef = {
-  id: 'BOILER', nav: 'Boiler', title: 'WASTE HEAT BOILER B-08001 – STEAM DRUM G-08001 – BLOWDOWN VESSEL T-08001', revisions: ['P&ID B14.10980-ENG-PRO-PD-0008 rev.02'], level: 2, parent: 'HOME',
+  id: 'BOILER', nav: 'Boiler', title: 'WASTE HEAT BOILER B-08001 – STEAM DRUM G-08001 – BLOWDOWN VESSEL T-08001', level: 2, parent: 'HOME',
   units: ['G-08001', 'B-08001', 'T-08001'],
   build(app) {
     const { outer, stage, svg, gems, add, box } = stageOf();
@@ -62,10 +62,10 @@ export const boilerDisplay: DisplayDef = {
       area(20, 40, 1140, 620, 'B-08001 WASTE HEAT BOILER – G-08001 STEAM DRUM (3-element level control)'),
       area(1170, 40, 410, 620, 'STEAM EXPORT – TEMPERATURE & PRESSURE REDUCER'),
       area(20, 690, 700, 200, 'T-08001 BLOWDOWN VESSEL'),
-      area(730, 690, 850, 200, 'SIS (PID 0008 rev.02) – TO SCC EMERGENCY STACK / SHUT DOWN'),
+      area(730, 690, 850, 200, 'SIS – TO SCC EMERGENCY STACK / SHUT DOWN'),
     );
 
-    // ── ketellichaam (zoals PD-0008): 1e trek, 2e trek, horizontaal deel, uitlaatkegel ──
+    // ── ketellichaam (zoals P&ID): 1e trek, 2e trek, horizontaal deel, uitlaatkegel ──
     const P1 = { x: 330, w: 170 }, P2 = { x: 500, w: 120 }, HX = { x0: 620, x1: 1050, y0: 300, y1: 500 };
     const yRoof = 260, yBot = 560;
     const cOut = s('polygon', { points: `${HX.x1},${HX.y0} 1090,370 1090,430 ${HX.x1},${HX.y1}`, class: 'k-cell' });
@@ -91,7 +91,7 @@ export const boilerDisplay: DisplayDef = {
       ...hopper(HX.x0, 760, HX.y1, 560), ...hopper(760, 900, HX.y1, 560), ...hopper(900, HX.x1, HX.y1, 560),
       line([330, 640, 1060, 640], 'conveyorl'), text(700, 656, 'C-08001 conveyor → bottom ash (V-08001…V-08005 rotary valves)', 'glabel dim', 'middle'),
       // rookgas van de SCC linksboven in de 1e trek; uitlaat via de kegel en het kanaal naar beneden
-      line([20, 400, P1.x, 400], 'flue', true), text(25, 392, 'FROM SCC FLUE GAS (PID 0004)', 'glabel b'),
+      line([20, 400, P1.x, 400], 'flue', true), text(25, 392, 'FROM SCC FLUE GAS', 'glabel b'),
       line([1090, 400, 1120, 400, 1120, 675, 1580, 675], 'flue', true), text(1575, 669, 'TO QUENCH / FLUE GAS TREATMENT', 'glabel dim', 'end'),
     );
     // gastemperaturen op hun plaats in de gasweg
@@ -113,8 +113,8 @@ export const boilerDisplay: DisplayDef = {
       text(565, 250, 'risers', 'glabel dim'), text(835, 250, 'downcomers', 'glabel dim', 'end'),
     );
     add(aiGem(app, 'PIAS-08001A', 640, 160)); add(aiGem(app, 'PT-08001B', 640, 198));
-    // voedingswater: BFW (PID 0007) → FCV-08001 → trommel (links)
-    svg.append(line([20, 190, 420, 190, 420, 110, DX, 110], 'water', true), text(25, 210, 'BFW (PID 0007)', 'glabel b'));
+    // voedingswater: BFW → FCV-08001 → trommel (links)
+    svg.append(line([20, 190, 420, 190, 420, 110, DX, 110], 'water', true), text(25, 210, 'BFW', 'glabel b'));
     add(lineControlValveGem(app, 'FIC-07001', 250, 190, false, 'FCV-08001 FO', () => 100 * ws.inputs.fcv08001));
     add(aiGem(app, 'LICAS-08001', 40, 60)); add(aiGem(app, 'LT-08002', 40, 98));
     add(aiGem(app, 'LSH-08005', 165, 60)); add(aiGem(app, 'LSL-08006', 165, 98));
@@ -136,14 +136,14 @@ export const boilerDisplay: DisplayDef = {
     add(aiGem(app, 'PIAS-08007', 1345, 60)); add(aiGem(app, 'TT-08012', 1345, 98));
     svg.append(s('rect', { x: 1200, y: 215, width: 90, height: 30, rx: 14, class: 'vessel' }), text(1245, 210, 'T&P reducer', 'glabel dim', 'middle'));
     add(pidGem(app, 'TIC-08012', 1420, 140));
-    svg.append(line([1580, 285, 1245, 285, 1245, 245], 'water', true), text(1575, 278, 'BFW injection (PID 0007)', 'glabel dim', 'end'));
+    svg.append(line([1580, 285, 1245, 285, 1245, 245], 'water', true), text(1575, 278, 'BFW injection', 'glabel dim', 'end'));
     add(lineControlValveGem(app, 'TIC-08012', 1400, 285, false, 'TCV-08012 FO', () => 100 * ws.inputs.tcv08012));
     svg.append(line([1290, 230, 1340, 230, 1340, 548], 'steam'));
     svg.append(line([1340, 365, 1580, 365], 'steam', true), text(1575, 382, 'silencer / atmosphere', 'glabel dim', 'end'));
     add(lineControlValveGem(app, 'PICAS-08001B', 1420, 365, false, 'PCV-08002', () => 100 * ws.inputs.pcv08002));
     add(lineControlValveGem(app, 'PICAS-08001B', 1340, 420, true, 'PCV-08001 FC', () => 100 * ws.inputs.pcv08001));
     svg.append(line([1340, 490, 1580, 490], 'steam', true), text(1575, 508, 'TO EXISTING RENDERING PLANT', 'glabel dim', 'end'));
-    svg.append(line([1340, 548, 1580, 548], 'steam', true), text(1575, 566, 'TO STEAM PREHEATER (PID 0013)', 'glabel dim', 'end'));
+    svg.append(line([1340, 548, 1580, 548], 'steam', true), text(1575, 566, 'TO STEAM PREHEATER', 'glabel dim', 'end'));
     add(lineValveGem(app, 'XV-08001', 1440, 490, false));
     add(lineValveGem(app, 'XV-08002', 1440, 548, false));
     add(aiGem(app, 'PIC-08008', 1180, 380)); add(aiGem(app, 'FQI-08001', 1180, 418)); add(aiGem(app, 'TIC-08013', 1180, 456)); add(aiGem(app, 'FY-08001', 1180, 494));
@@ -182,9 +182,9 @@ export const boilerDisplay: DisplayDef = {
   },
 };
 
-// ======================================================================================= BFW (P&ID 0007)
+// ======================================================================================= BFW
 export const bfwDisplay: DisplayDef = {
-  id: 'BFW', nav: 'BFW', title: 'BOILER FEED WATER – BUFFER TANK T-07001 – DEAERATOR DA-07001 – BFW PUMPS P-07005A/B', revisions: ['P&ID B14.10980-ENG-PRO-PD-0007 rev.02'], level: 3, parent: 'BOILER',
+  id: 'BFW', nav: 'BFW', title: 'BOILER FEED WATER – BUFFER TANK T-07001 – DEAERATOR DA-07001 – BFW PUMPS P-07005A/B', level: 3, parent: 'BOILER',
   units: ['T-07001', 'DA-07001', 'P-07005'],
   build(app) {
     const { outer, stage, svg, gems, add, box } = stageOf();
@@ -231,8 +231,8 @@ export const bfwDisplay: DisplayDef = {
     svg.append(
       line([1030, DY + DH, 1030, 610, 300, 610, 300, 740], 'water'),
       line([300, 660, 600, 660], 'water'), line([300, 740, 600, 740], 'water'), line([600, 660, 600, 740], 'water'),
-      line([600, 700, 1580, 700], 'water', true), text(1575, 692, 'TO STEAM DRUM (PID 0008, FCV-08001)', 'glabel dim', 'end'),
-      line([900, 700, 900, 840, 1580, 840], 'water', true), text(1575, 832, 'TO T&P REDUCER (PID 0008, TCV-08012)', 'glabel dim', 'end'),
+      line([600, 700, 1580, 700], 'water', true), text(1575, 692, 'TO STEAM DRUM (FCV-08001)', 'glabel dim', 'end'),
+      line([900, 700, 900, 840, 1580, 840], 'water', true), text(1575, 832, 'TO T&P REDUCER (TCV-08012)', 'glabel dim', 'end'),
       text(310, 604, 'suction from DA-07001', 'glabel dim'),
     );
     add(lineMachineGem(app, 'P-07005A', 450, 660, 'pump', 'right', { label: 'below' }));

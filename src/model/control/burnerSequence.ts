@@ -1,9 +1,9 @@
 /**
  * SEQ-02001 – Brandersturing K-02001: één sequentie voor opstart, bedrijf en stop van de brander, met de BMS-beveiligingen
- * (Master Fuel Trip) erin geïntegreerd zoals de Zeeco-PLC.
+ * (Master Fuel Trip) erin geïntegreerd zoals een brander-PLC.
  *
  * Gebaseerd op EN 746-2 en de aangeleverde referenties:
- *  - BMS control narrative PK-2002 (Technip/Unipetrol): safe-start check, spoelpositie, voorspoelen ≥ 5 volumewisselingen,
+ *  - BMS control narrative: safe-start check, spoelpositie, voorspoelen ≥ 5 volumewisselingen,
  *    valve proving (VPS) stappen A–E, laagvuurpositie, waakvlam-TFI 10 s + PFEP 3 s, hoofdvlam-TFI 10 s + MFEP 3 s
  *    (onderbroken waakvlam), run mode, reset na TRIP.
  *  - Bertrams A681 AWL (FB680 lektest, FB740/FC612 ontsteking, FC651 opwarmen 500/700 °C, FC620 restgas-vrijgave):
@@ -20,7 +20,7 @@
  *   130 naspoelen                   140 afkoelen met lucht          150 ventilator stop → 010
  * Na een TRIP: 001 naspoelen (ventilator blijft draaien), daarna 000 tot reset.
  *
- * Uitbreidingen (Europem FD 2181-439-CL-02.10 KBU/SBU, M&S BMS 1752-17-4-105, Lanxess SRS sulphur burner 3), alle optioneel in de cfg:
+ * Uitbreidingen (FD 02.10 KBU/SBU, BMS-beschrijving BMS ,  SRS sulphur burner 3), alle optioneel in de cfg:
  *   - ontstekingspogingen: na een mislukte waakvlam-TFI → 062 wachten (kamer doorblazen) → 050 → 060, max. `ignitionTrials`;
  *     daarna TRIP + lock-out. Een nieuwe poging mag enkel binnen de ontstekingsvrijgavetijd na het voorspoelen, anders opnieuw spoelen.
  *   - opwarmprofiel (`heatProfile`): plateau op t1, `rate1` °C/h tot t2, `rate2` °C/h tot het setpoint (FD 02.10 §2.6.1).
@@ -135,7 +135,7 @@ export interface BurnerSeqCfg {
   ignitionTrials?: number;
   /** wachttijd tussen twee ontstekingspogingen [s] (kamer doorblazen met ontstekingslucht) */
   retryWait?: number;
-  /** ontstekingsvrijgavetijd na het voorspoelen [s]; daarna eerst opnieuw spoelen (M&S: 10 min) */
+  /** ontstekingsvrijgavetijd na het voorspoelen [s]; daarna eerst opnieuw spoelen (BMS-beschrijving: 10 min) */
   ignitionRelease?: number;
   /** opwarmprofiel volgens FD 02.10: plateau op heat.t1 [s], helling t1→t2 en t2→sp [°C/h] */
   heatProfile?: { hold: number; rate1: number; rate2: number };
@@ -306,7 +306,7 @@ export class BurnerSequence implements SimModule {
     this.mode = m;
     return { ok: true };
   }
-  /** olielans doorblazen met reinigingslucht na een TRIP (M&S §6.2.2 "lance not purged") */
+  /** olielans doorblazen met reinigingslucht na een TRIP (BMS-beschrijving §6.2.2 "lance not purged") */
   purgeLance(): WriteResult {
     if (this.step !== 0 && this.step !== 1 && this.step !== 10) return this.reject('Lans doorblazen enkel met de brander uit (000/001/010)');
     if (this.lancePurged) return this.reject('Lans is al doorgeblazen');
@@ -342,7 +342,7 @@ export class BurnerSequence implements SimModule {
     this.io.out.ticSp = null;
     this.stopReq = false;
     this.onOffCycle = false;
-    // olie stond in de lans: na een TRIP niet automatisch doorgeblazen (M&S: "T/N lance not purged")
+    // olie stond in de lans: na een TRIP niet automatisch doorgeblazen (BMS-beschrijving: "T/N lance not purged")
     if (this.step >= 70 && this.step < 130) this.lancePurged = false;
     this.purgedVolume = 0;
     this.purgeTime = 0;
@@ -556,7 +556,7 @@ export class BurnerSequence implements SimModule {
   get purgeDone(): boolean { return this.purgedVolume >= 5 * this.cfg.purgeVolume && this.purgeTime >= this.cfg.purgeMinTime; }
   get purgeProgress(): number { return Math.min(1, this.purgedVolume / (5 * this.cfg.purgeVolume)); }
 
-  /** valve proving (narrative PK-2002 stappen A–E): lek-test XV-05001A met B open naar de kamer, daarna XV-05001B met A open */
+  /** valve proving (narrative stappen A–E): lek-test XV-05001A met B open naar de kamer, daarna XV-05001B met A open */
   private vpsT = 0;
   private get vpsA(): string { return this.L.valves.split('/')[0]; }
   private get vpsB(): string { const [a, b] = this.L.valves.split('/'); return b?.includes('-') ? b : a.slice(0, a.length - (b?.length ?? 0)) + (b ?? ''); }

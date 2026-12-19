@@ -169,3 +169,27 @@ Gevolg: O2 rond 10 %, de SCC-brander op 100 % en een te hete keteluitlaat.
   opwarmen.
 - Dat is een gevolg van de regelfilosofie (split range TICS-04002). Om dat te verbeteren moet de FD bekeken worden:
   lagere minimumsnelheid van F-04001, of de SCC-lansen inzetten.
+
+## Alarmanalyse van de koude opstart (K1): flikkerend alarmoverzicht
+
+Het alarmoverzicht flikkerde omdat enkele alarmen bleven aan- en uitgaan (chattering). Elke keer dat zo'n alarm weer
+opkomt, krijgt het een nieuwe tijd en springt de rij naar boven, waardoor de lijst bij elke verversing herschikt werd.
+Een ideale operator door K1 (4 h) gaf deze alarmovergangen:
+
+| Alarm | Overgangen | Oorzaak | Oplossing |
+|---|---|---|---|
+| PICAS-09014 LO_ALM | 3440 | sproeiwaterdrukregeling (spillback) oscilleerde met een periode van ± 4 s tussen 4 en 8 barg: bij gesloten lansen is de drukwinst van PCV-09001 zeer groot | kp 1,5 → 0,5 |
+| PIC-02006 HI_ALM | 158 | kilndruk rond 0 mbarg met ID-fan stil; PID-limietalarmen hadden geen hysterese | PID-alarmen: standaard 1 % van het bereik, zoals de AI's |
+| EM-02001 RUN_COLD | 43 | kilntemperatuur rond de 200 °C-grens | 10 °C hysterese |
+| TIA-09002/3/4, TDI-09017, PIAS-11009, TIA-12005 | 11 | poort "er stroomt warm rookgas" (inlaat > 60 °C) klapperde tijdens het opwarmen | poort met hysterese: aan > 60 °C, uit < 55 °C |
+
+Daarnaast bleef een LO_LO-alarm soms actief terwijl de waarde al lang terug boven de limiet stond, bv. PIAS-02003
+"−0,5 mbarg < −0,7 mbarg". De hysterese was 1 % van het bereik (−10…60 mbar = 0,7 mbar), dus het alarm verdween pas
+boven 0 mbarg. De hysterese per limiet is nu begrensd tot een kwart van de afstand tot de naburige limiet van hetzelfde
+blok (hier 0,075 mbar).
+
+**Teller in de navigatiebalk.** Het getal op een tab is het aantal **actieve** alarmen (bevestigd of niet, zonder
+LOG-alarmen en zonder gesuppresseerde) van alle modules op dat scherm én op zijn onderliggende L3/L4-schermen. Voor
+"Rotary kiln" zijn dat KILN, RK lances, RK burner, BMS kiln en de lanssequenties. 2oo3-meters tellen per transmitter, en
+LO en LO_LO van dezelfde tag tellen apart. Tijdens het opwarmen staan er dus terecht verschillende staande alarmen
+(TICS-04002 LO en LO_LO, TIA-02001 LO, TIA-04002A/B/C LO …): met de ideale operator 8 à 10 op de kiln-tab.

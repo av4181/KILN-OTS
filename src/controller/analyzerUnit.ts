@@ -1,5 +1,5 @@
 /**
- * Gasanalysers (OTS-tags; op P&ID 0004 staan ze niet) – extractieve FTIR met verwarmde monsterleiding, zoals een CEMS:
+ * Gasanalysers (OTS-tags; op P&ID staan ze niet) – extractieve FTIR met verwarmde monsterleiding, zoals een CEMS:
  *   QT-04010  kiln-uitlaat (heet, stoffig gas vóór de SCC)  → AI-04011 … AI-04020
  *   QT-04030  SCC-uitlaat (vóór de ketel)                    → AI-04031 … AI-04040
  * Volgorde per analyser: O2, CO2, H2O, N2, CO, NO, NO2, SO2, HCl, HF.

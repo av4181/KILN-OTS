@@ -1,6 +1,6 @@
 /**
- * DCS-configuratie kalkopslag en -dosering (LSD) en silovulling (LSF) volgens Europem FD 2181-439-CL-02.9 (Blue Circle,
- * rev. 4 na eFAT, en CL-02.20), met OTS-tags in sectie 16 (Struga PID 0016 "dosing system PAC & lime" ontbreekt nog).
+ * DCS-configuratie kalkopslag en -dosering (LSD) en silovulling (LSF) volgens FD 02.9 (referentie,
+ * rev. 4 na eFAT, en CL-02.20), met OTS-tags in sectie 16 (P&ID "dosing system PAC & lime" ontbreekt nog).
  *
  * LSD – START / STOP / FORCED STOP, keuzeschakelaar LINE A / LINE B. Per lijn (FD-stappen, zonder luchtverwarmer):
  *   0 init → 1 startvoorwaarden ok → [START] 2 blower + LSD.TIMER1 → [blower loopt, druk ok] 4 ejectorlucht open +
@@ -125,7 +125,7 @@ export function buildLimeUnit(plant: Plant, fgt: FgtTrain, env: { idfRunning(): 
   // ── doseerregeling ──
   const fyAvg = { v: 0 };
   const fy = kit.ai('FY-16021', 'Theoretical lime demand (SR × stoichiometric HCl/SO2, 20 min average)', U.LSD, 'kg/h', 0, 400, [], () => fyAvg.v, 0, 5);
-  const hcl = kit.ai('AI-16030', 'HCl after bag filter (OTS; FD: CEMS stack)', U.LSD, 'mg/Nm3', 0, 500, [W('WARNING', 'HI_ALM', 300)], () => emission(fgt.at.baghouse, 'HCl', fgt.cfg.inlet.o2Ref), 1, 20);
+  const hcl = kit.ai('AI-16030', 'HCl after bag filter (OTS)', U.LSD, 'mg/Nm3', 0, 500, [W('WARNING', 'HI_ALM', 300)], () => emission(fgt.at.baghouse, 'HCl', fgt.cfg.inlet.o2Ref), 1, 20);
   const aic = kit.pid('AIC-16030', 'HCl emission controller → lime correction (50 % = no correction)', U.LSD, 'mg/Nm3', 0, 200, () => ok(hcl), [], { kp: 0.4, ti: 300, direct: true }, { sp: par.hclSp, out: 50, mode: 'AUTO' });
   const fi = kit.ai('FI-16021', 'Lime to reactor (OTS, sum lines A+B)', U.LSD, 'kg/h', 0, 300, [], () => 3600 * L.out.delivered, 0, 3);
   const fic = kit.pid('FIC-16021', 'Lime dosing mass flow → dosing screw speed', U.LSD, 'kg/h', 0, 300, () => ok(fi), [], { kp: 0.2, ti: 20, direct: false, ff: () => (100 * fic.sp) / 300 }, { sp: 60, out: 20, mode: 'CAS' });

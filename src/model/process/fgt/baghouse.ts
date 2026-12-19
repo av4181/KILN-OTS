@@ -1,5 +1,5 @@
 /**
- * Doekenfilter (SANO §4.3): N compartimenten in parallel, elk met kleppen aan in- en uitlaat, rijen zakken met een
+ * Doekenfilter (referentie §4.3): N compartimenten in parallel, elk met kleppen aan in- en uitlaat, rijen zakken met een
  * pulse-jet-reiniging (één magneetventiel per rij, ≤ 14 zakken). PTFE-zakken met PTFE-membraan.
  *
  * Fysica
@@ -14,7 +14,7 @@
  *  - Stofdoorslag: P0·(1 + piek·e^(−t/τ)) na een puls, + lek (gescheurde zak = bypass zonder filtratie).
  *  - Hg2+ en dioxines: deels gebonden aan stof (gaat met de stofafscheiding mee), deels adsorptie op de koek.
  *  - Warmte: mantel per compartiment met warmtecapaciteit; buiten dienst koelt het compartiment af (dauwpunt!);
- *    voorverwarmsysteem met hete lucht (SANO: ≥ 140 °C vóór rookgas binnen mag).
+ *    voorverwarmsysteem met hete lucht (referentie: ≥ 140 °C vóór rookgas binnen mag).
  *  - Trechters: massa, niveau, afvoer door draaisluizen.
  */
 import { I, cpFlow } from '../thermo/thermo';

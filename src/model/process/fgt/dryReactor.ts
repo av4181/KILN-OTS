@@ -1,9 +1,9 @@
 /**
- * Droge reactor (SANO §4.2, Dry_Reactor_Sizing): venturireactor met binnen- en buitenkolom. Het rookgas uit de
+ * Droge reactor (referentie §4.2, Dry_Reactor_Sizing): venturireactor met binnen- en buitenkolom. Het rookgas uit de
  * gaskoeltoren mengt met pneumatisch ingeblazen kalkhydraat, (gemalen) natriumbicarbonaat en actieve kool; transportlucht is
  * elektrisch voorverwarmd tot ≥ 90 °C (anders kleeft het reagens).
  *
- *  - verblijftijd τ = V/Q (binnenkolom + ringruimte), SANO-eis ≥ 2 s nominaal
+ *  - verblijftijd τ = V/Q (binnenkolom + ringruimte), ontwerpeis ≥ 2 s nominaal
  *  - reactie in vlucht (sorbent.react, mode 'flight') – het grootste deel van de omzetting gebeurt later op de koek
  *  - bicarbonaat activeert (Arrhenius) in de reactor: bij te lage temperatuur blijft het ruw en werkt het slecht
  *  - onzuiverheden van de reagentia (inert) gaan als 'ash' mee
@@ -43,7 +43,7 @@ export interface DryReactorInputs {
   /** kalkhydraat en bicarbonaat (product, incl. onzuiverheid) [kg/s] */
   lime: number;
   bicarb: number;
-  /** actieve kool [kg/s] (SANO: ~5 kg/h, constant, eigen ejector) */
+  /** actieve kool [kg/s] (referentie: ~5 kg/h, constant, eigen ejector) */
   carbon: number;
   /** transportlucht [kg/s] per reagenslijn */
   airLime: number;

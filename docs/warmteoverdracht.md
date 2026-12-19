@@ -27,22 +27,22 @@ model/process/
 | Wand + vervuiling | k op buitenoppervlak, cilindrische wand, R_u en R_i | idem |
 | Warmtewisselaar | ε-NTU (tegen-, mee-, kruisstroom, verdamper Cr = 0) en LMTD | idem |
 
-De stofeigenschappen van het rookgas (`gasTransport.ts`) komen uit de VBA-module "Gassen" van de Worley-sheet: per component polynomen, mengregel Herning-Zipperer (η) en Wassiljewa/Mason-Saxena (λ). cp komt uit `thermo.ts`, zodat warmteoverdracht en energiebalans dezelfde cp gebruiken.
+De stofeigenschappen van het rookgas (`gasTransport.ts`) komen uit de VBA-module "Gassen" van de warmteoverdrachtsheet: per component polynomen, mengregel Herning-Zipperer (η) en Wassiljewa/Mason-Saxena (λ). cp komt uit `thermo.ts`, zodat warmteoverdracht en energiebalans dezelfde cp gebruiken.
 
 ## Verificatie (`tests/heatTransfer.test.ts`, 28 tests)
 
-- **FDBR-convectie:** gelijk tot 1e-8 aan een port van de Worley-VBA `FDBRALFAc` (4 bundels, fluchtend en versetzt). ψ, f1, fe* en Nu* zijn gelijk aan het blad "arook" (FDBR Handbuch).
+- **FDBR-convectie:** gelijk tot 1e-8 aan een port van de VBA `FDBRALFAc` (4 bundels, fluchtend en versetzt). ψ, f1, fe* en Nu* zijn gelijk aan het blad "arook" (FDBR Handbuch).
 - **VDI-convectie:** ψ, fA en Nu_l,0 zijn gelijk aan het blad "arook" (VDI).
 - **Hausen:** gelijk aan het blad "a oververh stoom" en aan de VBA `FDBRALFAi`.
-- **Straling:** 10,5 W/(m²·K) tegen 10,7 in de Worley-VBA `FDBRALFAs`, voor hetzelfde geval.
+- **Straling:** 10,5 W/(m²·K) tegen 10,7 in de VBA `FDBRALFAs`, voor hetzelfde geval.
 - **η en λ van rookgas:** binnen 3 % van de add-in-waarden in de ECO- en oververhittersheets, bij 198, 801 en 885 °C.
 - **Fysische controles:** energiebalans ε-NTU = LMTD, grensgevallen van ε, weerstanden in serie, continuïteit bij laminair → turbulent.
 
 ## Opgemerkte verschillen tussen de bronnen
 
-1. **fe* ≥ 1,58:** de Worley-VBA legt dat op elke bundel. De ECO-sheets doen het alleen bij versetzte bundels met f1 < 3,04, en dat is overgenomen.
+1. **fe* ≥ 1,58:** de VBA legt dat op elke bundel. De ECO-sheets doen het alleen bij versetzte bundels met f1 < 3,04, en dat is overgenomen.
 2. **Snelheid in Re*:** de ECO-sheet "FDBR1972" neemt de snelheid in de vrije sectie tussen de buizen. De VBA en de VDI-vorm waaruit FDBR is afgeleid nemen w0/ψ. Het verschil is ongeveer 15 % op α, en w0/ψ is gekozen.
-3. **Straallengte:** de Worley-VBA heeft een dimensiefout in de lengtecorrectie (klein effect). Die is hier gecorrigeerd.
+3. **Straallengte:** de VBA heeft een dimensiefout in de lengtecorrectie (klein effect). Die is hier gecorrigeerd.
 4. **Inloopterm binnenzijde:** de VBA gebruikt De/L, de juiste vorm is di/L.
 5. **Spreadsheetfouten (niet overgenomen):**
    - "awater": de FDBR-Handbuch-formule in G58 rekent met de massastroomdichtheid in plaats van met Re;

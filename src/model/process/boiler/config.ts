@@ -146,7 +146,7 @@ export interface SteamCfg {
   /** stoomorde van de oververhitters (ids, van trommel naar hoofdstoom) */
   shOrder: string[];
   /** inspuitkoeler na deze oververhitter (id), voedingswater als koelmiddel; na de laatste = stoomconditionering
-   *  (B14: "temperature and pressure reducer" voor verzadigde exportstoom) */
+   *  ("temperature and pressure reducer" voor verzadigde exportstoom) */
   attemperatorAfter?: string;
   /** inspuitdebiet bij volledig open inspuitklep [kg/s] (voor een regelklep-ingang; OTS-aanname) */
   sprayMax?: number;

@@ -15,9 +15,14 @@ interface Owner {
   unit: string;
 }
 
-/** Limietalarmen met hysterese (deadband), zoals analoge alarmen in DeltaV. */
+/**
+ * Limietalarmen met hysterese (deadband), zoals analoge alarmen in DeltaV.
+ * De hysterese per limiet is begrensd tot een kwart van de afstand tot de naburige limiet van hetzelfde blok: een
+ * span-gebaseerde deadband (bv. 1 % van −10…60 mbar = 0,7 mbar) mag een LO_LO op −0,7 niet laten "vastzitten" tot 0 mbar.
+ */
 export class LimitAlarms {
   private defs = new Map<LimitParam, AlarmDef>();
+  private hys = new Map<LimitParam, number>();
   private act = new Set<LimitParam>();
   /** Optionele poort (state-based alarming): alarmen enkel evaluëren als true */
   gate: (() => boolean) | null = null;
@@ -41,6 +46,8 @@ export class LimitAlarms {
         type: 'PROCESS',
         priority: s.priority,
       });
+      const gaps = specs.filter((o) => o !== s).map((o) => Math.abs(o.limit - s.limit)).filter((g) => g > 0);
+      this.hys.set(s.param, gaps.length ? Math.min(deadband, 0.25 * Math.min(...gaps)) : deadband);
     }
   }
 
@@ -49,14 +56,15 @@ export class LimitAlarms {
     for (const s of this.specs) {
       const high = s.param.startsWith('HI');
       const was = this.act.has(s.param);
+      const db = this.hys.get(s.param) ?? this.deadband;
       let now = was;
       if (!valid) now = false;
       else if (high) {
         if (!was && value >= s.limit) now = true;
-        else if (was && value < s.limit - this.deadband) now = false;
+        else if (was && value < s.limit - db) now = false;
       } else {
         if (!was && value <= s.limit) now = true;
-        else if (was && value > s.limit + this.deadband) now = false;
+        else if (was && value > s.limit + db) now = false;
       }
       if (now) this.act.add(s.param);
       else this.act.delete(s.param);

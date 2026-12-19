@@ -1,5 +1,5 @@
 /**
- * Hoogspanningsmotor met frequentieregelaar (VSD), zoals M-14001 van de ID-fan F-14001 (Struga PD-0014).
+ * Hoogspanningsmotor met frequentieregelaar (VSD), zoals M-14001 van de ID-fan F-14001.
  * Elektrische en thermische grootheden voor de DCS (stroom, vermogen, spanning, cos φ) en de machinebewaking
  * (wikkelings- en lagertemperaturen, trillingen), plus de startteller van een HS-motor.
  *

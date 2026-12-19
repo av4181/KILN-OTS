@@ -1,9 +1,9 @@
 /**
- * Watersysteem van de quench / EV-cooler (Struga B14.10980-ENG-PRO-PD-0009 rev.02):
- *   T-09002 blowdown water holding tank ← spui van de scrubber (PID 0012) + industriewater van OSBL (PID 0018, XV-09001 FC)
+ * Watersysteem van de quench / EV-cooler:
+ *   T-09002 blowdown water holding tank ← spui van de scrubber + industriewater van OSBL (XV-09001 FC)
  *   → P-09001-A/B (scrubber quench pumps) → persleiding W0906 → per lans TCV-09001…09004 (FO) → spray guns in T-09001
  *   ← spillback PCV-09001 (FC) terug naar de tank houdt de persdruk constant (PICAS-09014).
- *   Verstuivingslucht: perslucht van de utility (PID 0019) via de drukregelaar PCV-09002 naar elke lans.
+ *   Verstuivingslucht: perslucht van de utility via de drukregelaar PCV-09002 naar elke lans.
  *
  * Hydrauliek (quasi-stationair per stap): pompcurve Δp = Δp0·(1 − (Q/(n·Qmax))²); lans: m = kv·x·√(P − P_noz),
  * met P_noz = luchtdruk (tweestofsmondstuk); spillback: m = kv_s·x·√P. De persdruk volgt uit de massabalans (bisectie).

@@ -2,7 +2,7 @@
  * Transporteigenschappen van rookgas (dynamische viscositeit η, warmtegeleiding λ, Prandtl) voor de
  * warmteoverdrachtsberekeningen van de ketel.
  *
- * Port van de VBA-module "Gassen" uit Worley_Heat_Transfer_Calculation.xlsm:
+ * Port van de VBA-module "Gassen" uit Heat_Transfer_Calculation.xlsm:
  *  - η en λ per component als polynoom in t [°C] (gegevens Nederlandse Gasunie / VDI / Perry)
  *  - η van het mengsel volgens Herning-Zipperer:  η = Σ xᵢ·√Mᵢ·ηᵢ / Σ xᵢ·√Mᵢ
  *  - λ van het mengsel volgens Wassiljewa met Mason-Saxena (VDI Da29):  λ = Σ xᵢ·λᵢ / Σⱼ xⱼ·Φᵢⱼ
