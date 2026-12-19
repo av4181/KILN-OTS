@@ -296,7 +296,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   const sw = (v: boolean): number => (v ? 1 : 0);
   const m10003 = kit.dc('M-10003', 'T-10001 inlet rotary valve V-10003 (from BHF conveyors)', U.RES, 'MOTOR', MOTOR_CFG, 1);
   kit.cond(m10003, 'LSH', 'T-10001 level high (LSH-10001) – stop V-10003 and BHF conveyors', () => res.out.lsHigh);
-  kit.ai('SALL-10001', 'V-10003 speed monitor (SS-10001)', U.RES, '-', 0, 1, [W('WARNING', 'LO_LO_ALM', 0.5)], () => sw(res.out.turning.inlet), 0, 1).limits.gate = () => m10003.sp === 1;
+  kit.ai('SALL-10001', 'V-10003 speed monitor (SS-10001)', U.RES, '-', 0, 1, [W('WARNING', 'LO_LO_ALM', 0.5)], () => sw(res.out.turning.inlet), 0, 1).limits.gate = () => runFor(m10003) >= RUN_GATE;
   const ash = new AshEvacuation(m10003, m11009, [m11007, m11008], screws, oos);
   const hgf = new HgfSequence({
     startBlock: () => {
@@ -327,14 +327,14 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   pt01.limits.gate = () => transferLine.pressureAlarmsActive;
   kit.cond(m10001, 'PSLL', 'No conveying air in the transport line (PIAS-10001 SLL)', () => !(m10004.position > 0.9 && res.out.pTransfer > 100));
   for (const d of [m10004, m10001]) kit.cond(d, 'LSH', 'Fly ash silo full (LSH-10003)', () => res.out.siloHigh);
-  kit.ai('SAL-10003', 'V-10001 speed monitor (SS-10003)', U.RES, '-', 0, 1, [W('WARNING', 'LO_ALM', 0.5)], () => sw(res.out.turning.transferFeed), 0, 1).limits.gate = () => m10001.sp === 1;
+  kit.ai('SAL-10003', 'V-10001 speed monitor (SS-10003)', U.RES, '-', 0, 1, [W('WARNING', 'LO_ALM', 0.5)], () => sw(res.out.turning.transferFeed), 0, 1).limits.gate = () => runFor(m10001) >= RUN_GATE;
   // recirculatie naar de reactor: F-10002 (M-10005) + V-10002 (M-10002) → V-10102; LSL-10002 stopt de recirculatie
   const m10005 = kit.dc('M-10005', 'F-10002 recirculation blower (T-10001 → R-10001)', U.RES, 'MOTOR', MOTOR_CFG, 0);
   const m10002 = kit.dc('M-10002', 'V-10002 rotary valve T-10001 → recirculation line', U.RES, 'MOTOR', MOTOR_CFG, 0);
   const pt02 = kit.ai('PIAS-10002', 'Recirculation line pressure (PT-10002)', U.RES, 'mbarg', 0, 1500, [W('CRITICAL', 'HI_HI_ALM', 1200), W('WARNING', 'HI_ALM', 700), W('WARNING', 'LO_ALM', 150), W('CRITICAL', 'LO_LO_ALM', 80)], () => res.out.pRecirc, 0, 2);
   pt02.limits.gate = () => recircLine.pressureAlarmsActive;
   kit.cond(m10002, 'PSLL', 'No conveying air in the recirculation line (PIAS-10002 SLL)', () => !(m10005.position > 0.9 && res.out.pRecirc > 80));
-  kit.ai('SAL-10004', 'V-10002 speed monitor (SS-10004)', U.RES, '-', 0, 1, [W('WARNING', 'LO_ALM', 0.5)], () => sw(res.out.turning.recircFeed), 0, 1).limits.gate = () => m10002.sp === 1;
+  kit.ai('SAL-10004', 'V-10002 speed monitor (SS-10004)', U.RES, '-', 0, 1, [W('WARNING', 'LO_ALM', 0.5)], () => sw(res.out.turning.recircFeed), 0, 1).limits.gate = () => runFor(m10002) >= RUN_GATE;
   // FD 02.5 ARE: toerental draaischuif = factor × toerental kalkdoseerschroef (145SIC-2550 = 145M084.SP1 × 145M122.1.RV)
   const ARE = { factor: 1.5 };
   kit.ai('SIC-10002', 'V-10002 recirculation rotary valve speed (= factor × lime dosing screw speed)', U.RES, '%', 0, 100, [], () => 100 * res.inputs.recircSpeed, 0, 2);
@@ -356,8 +356,12 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   let lslT = 0;
   let transferBatch = false;
   /** transport naar de silo in batches (OTS): start als LSL-10002 10 min vrij is en de vorige batch ≥ interval geleden
-   *  startte; duurt max. `duration` s of tot LSL – zo houdt T-10001 een buffer voor de recirculatie */
-  const TRANSFER = { delay: 600, duration: 600, interval: 2700 };
+   *  startte; duurt max. `duration` s of tot LSL – zo houdt T-10001 een buffer voor de recirculatie.
+   *  Zelfregelend interval (T-10001 heeft enkel LSH/LSL): eindigde de batch op LSL (te weinig residu), dan verdubbelt het
+   *  interval (max. 4 h); eindigde ze op de duur, dan wordt het 10 % korter (min. 30 min). Zo volgt het transport de
+   *  residuproductie (die met de afvaldoorzet en de kalkdosering verandert) zonder de trechter leeg te trekken. */
+  const TRANSFER = { delay: 600, duration: 300, iMin: 1800, iMax: 14400 };
+  let interval = 2 * 3600;
   let batchT = 1e9;
   let lslOnT = 0;
   const recircLine = new ConveyLine({
@@ -393,7 +397,12 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   };
 
   const run = (d: DiscreteDevice): boolean => d.position > 0.9 && !d.blockOn;
+  // toerentalbewaking pas actief als de motor ≥ RUN_GATE s draait (aanloop van de cellensluis, zoals een DCS-startvertraging)
+  const RUN_GATE = 10;
+  const runT = new Map<DiscreteDevice, number>();
+  const runFor = (d: DiscreteDevice): number => runT.get(d) ?? 0;
   const write = (dt: number): void => {
+    for (const d of [m10003, m10001, m10002]) runT.set(d, d.sp === 1 && d.position > 0.9 ? runFor(d) + dt : 0);
     // EV cooler: één TICA-signaal naar de vier TCV's (FO: zonder signaal volledig open)
     for (let k = 0; k < L; k++) qw.inputs.tcv[k] = tic.out / 100;
     g.inputs.discharge = run(m09001);
@@ -435,8 +444,10 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
     lslT = res.out.lsLow ? 0 : lslT + dt;
     lslOnT = res.out.lsLow ? lslOnT + dt : 0;
     batchT += dt;
-    if (transferBatch && (res.out.lsLow || batchT >= TRANSFER.duration)) transferBatch = false;
-    else if (!transferBatch && lslT >= TRANSFER.delay && batchT >= TRANSFER.interval) { transferBatch = true; batchT = 0; }
+    if (transferBatch && (res.out.lsLow || batchT >= TRANSFER.duration)) {
+      transferBatch = false;
+      interval = res.out.lsLow ? Math.min(TRANSFER.iMax, interval * 2) : Math.max(TRANSFER.iMin, interval * 0.9);
+    } else if (!transferBatch && lslT >= TRANSFER.delay && batchT >= interval) { transferBatch = true; batchT = 0; }
     if (lineSteps) { recircLine.step(dt); transferLine.step(dt); }
     else for (const [l, d] of [[recircLine, m10002], [transferLine, m10001]] as const) if (d.target === 'CAS') d.casSp = l.cfg.hold?.() ? 0 : 1; // inloop zonder AI's
     if (loading.state === 'LOADING' && res.out.truckFull) { for (const d of [m10006, m10007, xv10001, m10008]) d.casCommand(0); loading.state = 'TRUCK FULL'; }
@@ -466,7 +477,8 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
     initHot(gas) {
       g.init(195, 190);
       b.init(185, { ash: 0.25, Na2CO3: 0.05, NaCl: 0.1, Na2SO4: 0.1, CaOH2: 0.01 });
-      s.init(64, { Na: 1.2, Cl: 1.0, S6: 0.08, S4: 0.004, F: 0.02 });
+      // samenstelling ≈ evenwicht bij de minimumspui (AIC-12002 ≈ 70 mS/cm < SP 80)
+      s.init(64, { Na: 0.66, Cl: 0.55, S6: 0.044, S4: 0.0025, F: 0.011 });
       scrub.initHot();
       qw.M = c.quenchWater.tankArea * c.quenchWater.tankHeight * 0.55 * 1000;
       qw.T = 45;
@@ -495,6 +507,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
         write(dt);
       }
       tic.ix = tic.out - ticFf();
+      scrub.endInit();
       lineSteps = true;
       tBhh = 0;
     },

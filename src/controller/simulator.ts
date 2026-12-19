@@ -36,7 +36,7 @@ export class Simulator {
 
   /** maximale stapgrootte voor de huidige snelheid [s procestijd] */
   get maxStep(): number {
-    return this.speed > 20 ? 1 : 0.25;
+    return this.speed > 10 ? 1 : 0.25;
   }
 
   /** procestijd vooruitzetten met `realDt` seconden echte tijd (× snelheid); niets bij pauze */

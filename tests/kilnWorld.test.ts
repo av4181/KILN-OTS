@@ -9,7 +9,7 @@ describe('Struga kiln world (DCS + BMS + feed)', () => {
     expect(w.seq.step).toBe(95);
     expect(w.seq.tripped).toBe(false);
     expect(Math.abs(w.plant.pid('TICS-04002').pv - 1000)).toBeLessThan(120);
-    expect(w.feed.pushes - p0).toBeGreaterThanOrEqual(7); // ≈ 20 cycli/h
+    expect(w.feed.pushes - p0).toBeGreaterThanOrEqual(5); // ≈ 12 cycli/h
     expect(w.k.solidFeedAvg).toBeGreaterThan(1500);
   });
 

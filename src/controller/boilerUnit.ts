@@ -118,7 +118,7 @@ export function buildBoilerUnit(plant: Plant, k: RotaryKilnPlant, ws: WaterSteam
   const tt12 = kit.ai('TT-08012', 'Steam temperature after reducer (TT-08012)', U.BOILER, 'degC', 0, 400, [], () => b.out.steam.t, 1, 5);
   const tic12 = kit.pid('TIC-08012', 'Export steam temperature → TCV-08012 (BFW injection, FO)', U.BOILER, 'degC', 0, 400, () => ok(tt12), [], { kp: 2, ti: 60, direct: true }, { sp: 256, out: 0, mode: 'AUTO' });
   tic12.track = () => (ws.pumpRunning && b.out.steam.m > 0.2 ? null : 0);
-  kit.ai('PIC-08008', 'Export steam pressure (PT-08008, to FY-08001)', U.BOILER, 'barg', 0, 60, [W('WARNING', 'HI_ALM', 42), W('WARNING', 'LO_ALM', 35)], () => ws.pHeader - BARG, 1, 2)
+  kit.ai('PIC-08008', 'Export steam pressure (PT-08008, to FY-08001)', U.BOILER, 'barg', 0, 60, [W('WARNING', 'HI_ALM', 42), W('WARNING', 'LO_ALM', 33)], () => ws.pHeader - BARG, 1, 2)
     .limits.gate = () => ws.flows.export > 0.5;
   kit.ai('FQI-08001', 'Export steam flow (FT-08001)', U.BOILER, 't/h', 0, 25, [], () => 3.6 * ws.flows.export, 2, 2);
   kit.ai('TIC-08013', 'Export steam temperature (TT-08013, to FY-08001)', U.BOILER, 'degC', 0, 400, [], () => (ws.flows.export > 0.05 ? b.out.steam.t - 1 : Math.max(20, b.out.steam.t - 30)), 1, 10);

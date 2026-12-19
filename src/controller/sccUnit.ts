@@ -25,6 +25,7 @@
  *   rotatiebewaking: SIAS-04001 SLL terwijl de motor draait (15 s) → ontslakker stop (FD part 3 §4.3)
  */
 import type { Plant } from '../model/control/plant';
+import type { AlarmDef } from '../model/control/types';
 import type { Pid } from '../model/control/pid';
 import type { DiscreteDevice } from '../model/control/discrete';
 import type { AnalogInput } from '../model/control/ai';
@@ -45,6 +46,12 @@ export interface SccUnit {
   tia04002: AnalogInput[];
   /** noodschoorsteen geopend (latch tot reset) */
   release: { latched: boolean; cause: string | null; test: boolean };
+  /** oorzaak die nu (nog) actief is – null = UC-04001 kan gereset worden */
+  releaseActive(): string | null;
+  /** wat de operator moet doen om de actieve oorzaak weg te werken */
+  releaseRemedy(cause: string | null): string;
+  /** RESET UC-04001: sluit XV-04001 als geen oorzaak meer actief is (anders geweigerd met de oorzaak en de remedie) */
+  resetRelease(): { ok: boolean; reason?: string };
   sccTemp(): { pv: number; status: 'GOOD' | 'BAD' };
   kilnOutTemp(): { pv: number; status: 'GOOD' | 'BAD' };
   tChamberHH(): boolean;
@@ -114,7 +121,33 @@ export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () =>
   kit.cond(mWac, 'SLL', 'No chain movement (SIAS-04001 SLL, 15 s)', () => rotLostT > 15);
   kit.cond(mWac, 'ESD', 'Emergency stop', o.eStop);
 
+  const readyDef: AlarmDef = { module: 'UC-04001', param: 'RESET_READY', description: 'Emergency release: cause cleared, reset possible', unit: U.SCC, area: plant.ctx.area, node: plant.ctx.node, type: 'PROCESS', priority: 'ADVISORY' };
+  /** actieve oorzaken van UC-04001 (zonder de testknop) */
+  const liveCause = (): string | null => (o.eStop() ? 'Emergency stop' : o.boilerTrip?.() ?? (o2T > 30 ? 'O2 boiler outlet low-low (AIAS-08004 SLL)' : null));
+  const releaseRemedy = (c: string | null): string => {
+    if (!c) return 'cause cleared – RESET UC-04001 closes XV-04001';
+    if (/Emergency stop/.test(c)) return 'release the emergency stop buttons (S1/S2/S3-02001, HS-100)';
+    if (/pressure high-high/.test(c)) return 'lower the drum pressure below 43.5 barg: open the start-up vent PCV-08002 (PICAS-08001B in MAN > 50 % or AUTO) and/or the export (XV-08001 + PCV-08001)';
+    if (/level low-low/.test(c)) return 'refill the drum above −250 mm: feedwater pump P-07005A/B running, FIC-07001 CAS / LICAS-08002 AUTO, IBD XV-08004 closed';
+    if (/level high-high/.test(c)) return 'lower the drum level below +200 mm: intermittent blowdown XV-08004, check LICAS-08002 / FIC-07001';
+    if (/EV cooler/.test(c)) return 'cool the EV cooler outlet below 260 °C: quench water pump P-09001-A/B running, lances in service (TICA-09006, PICAS-09014)';
+    if (/scrubber quench/.test(c)) return 'cool the scrubber quench below 95 °C: P-12002-A/B running, emergency water T-12001 (XV-12001/12002)';
+    if (/O2/.test(c)) return 'O2 recovers once the burners are out; check the air fans and the ID fan';
+    return 'remove the cause, then RESET UC-04001';
+  };
+  const resetRelease = (): { ok: boolean; reason?: string } => {
+    if (!release.latched) return { ok: true };
+    const c = liveCause();
+    if (c) return { ok: false, reason: `UC-04001 reset refused – cause still active: ${c}. Remedy: ${releaseRemedy(c)}` };
+    release.latched = false;
+    release.cause = null;
+    o2T = 0;
+    plant.journal.add({ type: 'EVENT', category: 'PROCESS', area: plant.ctx.area, node: plant.ctx.node, unit: U.SCC, module: 'UC-04001', moduleDesc: 'Emergency release logic', parameter: 'RELEASE', state: 'RESET', desc1: 'XV-04001 closing' });
+    return { ok: true };
+  };
+
   return {
+    releaseActive: liveCause, releaseRemedy, resetRelease,
     ticas, tics, tic04, sic04, aic04: aic, sicWac, mFan, mWac, xvRelease, xvWater, tia04002, release, sccTemp, kilnOutTemp,
     tChamberHH: () => tia04002.filter((a) => a.pv > 1300).length >= 2,
     sccHH: () => ti.filter((a) => a.pv > 1300).length >= 2,
@@ -127,12 +160,13 @@ export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () =>
       // noodschoorsteen: open op noodstop, ketelbeveiliging (SIS PID 0008: trommeldruk SHH, trommelniveau SLL/SHH) of O2
       // laag-laag (30 s); test met HS-04001; blijft open tot reset (operator)
       o2T = o.o2LL() ? o2T + dt : 0;
-      const cause = o.eStop() ? 'Emergency stop' : o.boilerTrip?.() ?? (o2T > 30 ? 'O2 boiler outlet low-low (AIAS-08004 SLL)' : release.test ? 'Test HS-04001' : null);
+      const cause = liveCause() ?? (release.test ? 'Test HS-04001' : null);
       if (cause && !release.latched) {
         release.latched = true;
         release.cause = cause;
         plant.journal.add({ type: 'EVENT', category: 'PROCESS', area: plant.ctx.area, node: plant.ctx.node, unit: U.SCC, module: 'UC-04001', moduleDesc: 'Emergency release logic', parameter: 'RELEASE', state: 'OPEN', desc1: cause });
       }
+      plant.alarms.set(readyDef, release.latched && !liveCause(), `UC-04001: cause cleared (${release.cause ?? ''}) – RESET UC-04001 to close XV-04001`, null);
       if (xvRelease.target === 'CAS') xvRelease.casCommand(release.latched ? 1 : 0);
       k.xvRelease.cmd = xvRelease.sp;
       // F-04001

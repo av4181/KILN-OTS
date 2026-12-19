@@ -127,6 +127,12 @@ export function makeBmsDisplay(which: 'rk' | 'scc'): DisplayDef {
     const lanceTxt = h('div', { class: 'dvp-line' });
     const stTxt = h('div', { class: 'dvp-line' });
     const rejTxt = h('div', { class: 'dvp-line bad' });
+    // noodschoorsteen UC-04001: status, actieve oorzaak + remedie, en reset hier (de branders kunnen pas resetten als XV-04001 dicht is)
+    const relTxt = h('div', { class: 'dvp-line bad', style: 'font-size:11px;line-height:1.25;margin-top:6px' });
+    const relBtn = h('button', { class: 'bms-btn reset', title: 'Reset UC-04001 and close the emergency release XV-04001 (the cause must be cleared)', onclick: () => {
+      const r = w.sccu.resetRelease();
+      if (r.ok) toast('UC-04001 reset – XV-04001 closing', 'info'); else toast(r.reason ?? 'Rejected', 'error');
+    } }, 'RESET UC-04001');
     const heatTxt = h('div', { class: 'dvp-line' });
     const estop = h('button', { class: 'estop', title: 'BMS emergency stop (latching). Click again to release.', onclick: () => {
       w.esd.s[2] = !w.esd.s[2];
@@ -154,7 +160,7 @@ export function makeBmsDisplay(which: 'rk' | 'scc'): DisplayDef {
     stage.append(h('div', { class: 'bms-purge', style: 'left:895px;top:66px;width:270px' },
       h('div', { class: 'bl' }, which === 'rk' ? 'Purged volume (5 × kiln + deashing ch. + SCC)' : 'Purged volume (5 × burner zone + SCC)'), purgeBar.el,
       h('div', { class: 'bl' }, `Purge time (min ${seq.cfg.purgeMinTime} s)`), purgeTime.el,
-      h('div', { class: 'bl' }, `Air flow ${airPid} (FSLL ${seq.cfg.fsll} Nm³/h)`), airBar.el, purgeTxt));
+      h('div', { class: 'bl' }, `Air flow ${airPid} (FSLL ${seq.cfg.fsll} Nm³/h)`), airBar.el, purgeTxt, relTxt, relBtn));
 
     // ---------------------------------------------------------------- brander-mimic (olie, dubbele blokklep zonder ventiel)
     const ym1 = 470, ym2 = 640, xb = 1080;
@@ -221,6 +227,11 @@ export function makeBmsDisplay(which: 'rk' | 'scc'): DisplayDef {
         modeOnOff.classList.toggle('on', seq.mode === 'ONOFF');
         lanceTxt.textContent = `Mode ${seq.mode}${seq.onOffCycle ? ' (cycling)' : ''} · ignition trial ${seq.trial}/${seq.cfg.ignitionTrials ?? 1} · oil lance ${seq.lancePurged ? 'purged' : 'NOT purged'}${seq.lancePurgeLeft > 0 ? ` (purging ${seq.lancePurgeLeft.toFixed(0)} s)` : ''} · λ ${bu.lambda().toFixed(2)}`;
         lanceTxt.className = 'dvp-line' + (seq.lancePurged ? '' : ' bad');
+        {
+          const r = w.sccu.release, live = w.sccu.releaseActive();
+          relTxt.textContent = r.latched ? `Emergency release XV-04001 OPEN (${r.cause ?? ''}). ${live ? `Still active → ${w.sccu.releaseRemedy(live)}` : 'Cause cleared → RESET UC-04001, then RESET the burner.'}` : '';
+          relBtn.style.display = r.latched ? '' : 'none';
+        }
         rejTxt.textContent = seq.hold ? `HOLD: ${seq.hold}. Zet de kring terug in CAS.` : seq.lastReject ? `Rejected: ${seq.lastReject}` : '';
         estop.classList.toggle('on', w.esd.s[2]);
         // purge

@@ -166,7 +166,7 @@ export class WaterSteamCycle {
     this.setBuffer(0.6, 60);
     const fwT = this.da.out.bfwT;
     this.pHeader = this.cfg.consumers.pNominal;
-    this.boiler.initHot(gas, { fwValve: 0.5, steamValve: 0.6, ventValve: 0, cbdValve: this.inputs.cbd, ibdValve: 0, fwT, fwPump: true, pNetwork: this.pHeader });
+    this.boiler.initHot(gas, { fwValve: 0.5, steamValve: 0.9, ventValve: 0, cbdValve: this.inputs.cbd, ibdValve: 0, fwT, fwPump: true, pNetwork: this.pHeader });
     this.condLag = this.cfg.condensate.fraction * this.boiler.out.steam.main;
   }
 
@@ -274,7 +274,9 @@ export const B14_WATER_STEAM: WaterSteamCfg = {
   buffer: { diameter: 3.0, height: 4.0, deminMax: 6, deminT: 15 },
   blowdownVessel: { diameter: 1.0, height: 2.5, weir: 2.2, coolingMax: 0, coolingT: 20, dischargeLimit: 60, drainMax: 1.5, coilUA: 3 },
   lpSteam: { p: 5, t: 160 },
-  consumers: { rendering: 3.5, preheater: 0.55, volume: 40, pNominal: 39.5 },
+  // rendering 3,42 kg/s: samen met de voorverwarmer ≈ 14,3 t/h bij 39,5 barg, net boven de stoomproductie bij de nominale doorzet (≈ 13,9 t/h),
+  // zodat de export bijna volledig open staat (PICAS-08001B < 50 %, afblaas dicht) en het exportnet op ~38 barg evenwicht vindt
+  consumers: { rendering: 3.42, preheater: 0.55, volume: 40, pNominal: 39.5 },
   condensate: { fraction: 0.7, t: 90, tau: 600 },
   npshMass: 1500,
 };

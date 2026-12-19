@@ -66,6 +66,7 @@ const K1: ScenarioDef = {
     '(HGF START); (C) kiln – afdichtingslucht en aandrijving; (D) kilnbrander SEQ-02001 (spoelen, lektest, ontsteken); (E) SCC-brander ' +
     'SEQ-04001; (F) opwarmen, kalkdosering in dienst, ketel onder druk (afblaas dicht, PICAS-08001B AUTO); (G) SCC-lucht F-04001, natte asafvoer, kilntoerental in CAS, vrijgave afvalvoeding. ' +
     'Een branderstart zonder trek, zonder scrubberquench of met een lege trommel wordt door de BMS geweigerd. ' +
+    'Klassieke fout: de afblaas in MAN dichtzetten → trommeldruk SHH → SIS opent de noodschoorsteen. Reset kan pas na het wegnemen van de oorzaak (UC-04001 meldt de actieve oorzaak en de remedie op het BMS-scherm). ' +
     'Versnel tijdens het spoelen (10×) en het opwarmen (50×). Het opwarmen duurt in werkelijkheid ± 18 h.',
   timeline: [],
   actions: [
@@ -186,8 +187,8 @@ const K1_GUIDE = guide(K1, {
   heat: { phase: 'F', screen: 'KILN', watch: ['TICS-04002', 'TIA-02001', 'TICAS-04001'],
     doit: 'Zet de simulatie op 50×. Volg de opwarmcurven van de kiln en de SCC. Hou de trommel in de gaten (zwelling bij het eerste koken: aflaten met XV-08004).' },
   drum: { phase: 'F', screen: 'BOILER', watch: ['PICAS-08001B', 'FY-08001', 'TI-08006M'],
-    doit: 'Zodra de ketel stoom maakt, de afblaas geleidelijk sluiten (PICAS-08001B uitgang omlaag). Bij ± 35 barg de regelaar in AUTO zetten met SP 39,5 barg.',
-    caution: 'De afblaas niet in één keer dicht: zonder stoomdoorstroming oververhit SH1.' },
+    doit: 'Zodra de ketel stoom maakt, de afblaas geleidelijk sluiten (PICAS-08001B uitgang omlaag, niet onder 55 %). Zet de regelaar dan in AUTO met SP 39,5 barg: hij houdt de druk zelf en opent de afblaas als de druk te hoog wordt. Open de exportkleppen XV-08001/XV-08002 zodra er afname is.',
+    caution: 'De afblaas niet in één keer dicht en niet dicht laten in MAN: zonder export stijgt de druk tot PIAS-08001 SHH (43,5 barg). De SIS opent dan de noodschoorsteen XV-04001 en beide branders trippen. Herstel: afblaas open tot onder 43,5 barg, RESET UC-04001 (BMS- of SCC-scherm), RESET van de branders, opnieuw starten. Zonder stoomdoorstroming oververhit bovendien SH1.' },
   lime: { phase: 'F', screen: 'LIME', watch: ['FIC-16021', 'LT-16003', 'AI-16030'],
     doit: 'Open het LIME-display en druk LSD START. Lijn A start (blower, ejector, rotary valve, schroef); FIC-16021 doseert op het stoichiometrische 20-min-gemiddelde.' },
   sccair: { phase: 'G', screen: 'SCC', watch: ['SIC-04001', 'AIC-04001', 'AIAS-08004'],
@@ -214,7 +215,7 @@ const K2: ScenarioDef = {
   },
   briefing:
     'Vervolg op K1: de lijn is opgestart en klaar voor afval (kiln en SCC op temperatuur, rookgasreiniging in dienst), maar de afvalvoeding staat stil: de hydraulische groep en de apron feeder zijn uit. ' +
-    'Neem de voeding in dienst: hydrauliek, apron feeder, een eerste batch met één cyclus, daarna de automatische voeding (± 20 cycli/h).',
+    'Neem de voeding in dienst: hydrauliek, apron feeder, een eerste batch met één cyclus, daarna de automatische voeding (± 12 cycli/h).',
   instructorNote:
     'Volgorde: vrijgave controleren, hydraulische pomp (anders bewegen kleppen/pusher/luik niet), apron feeder (M-01001 + M-01002) tot het ' +
     'batchgewicht, één cyclus EM-01005 en de reactie van de kiln volgen (druk-/temperatuurpiek), dan AUTO. Zonder voeding vuurt de brander hoog.',
@@ -226,7 +227,7 @@ const K2: ScenarioDef = {
     { id: 'apron', text: 'Start de apron feeder (M-01002 en M-01001)', hint: 'SIC-01001 in MAN op 50 %.', from: 0, until: 1200, points: 15, check: (t) => dcSp(t, 'M-01001') === 1 && dcSp(t, 'M-01002') === 1, why: 'De apron feeder brengt het afval uit de trechter naar de chute.' },
     { id: 'batch', text: 'Eerste batch in de chute (WIAS-01001 ≥ batchgewicht)', hint: 'De apron feeder stopt zelf op het batchgewicht (150 kg).', from: 0, until: 1500, points: 10, check: (t) => t.plant.ai('WIAS-01001').pv >= 0.9 * t.feedAuto.batchKg, why: 'Een vaste batch geeft een voorspelbare warmtelast per push.' },
     { id: 'single', text: 'Voer één voedingscyclus uit (EM-01005 "Single cycle")', hint: 'Volg de stappen in het EM-01005-paneel.', from: 0, until: 2100, points: 20, check: (t) => t.feed.pushes > (t.notes.pushes0 as number), why: 'Eén cyclus onder toezicht: je ziet de luchtsluis, het luik, de push en de reactie van de kiln (druk, temperatuur, O2).' },
-    { id: 'auto', text: 'Zet de voedingscyclus in AUTO (± 20 cycli/h)', hint: 'Knop AUTO in het EM-01005-paneel.', from: 0, until: 2700, points: 15, check: (t) => t.feedAuto.on, why: 'In automaat herhaalt de cyclus zich met de vergrendelingen luik/pusher/schuifdeur.' },
+    { id: 'auto', text: 'Zet de voedingscyclus in AUTO (± 12 cycli/h)', hint: 'Knop AUTO in het EM-01005-paneel.', from: 0, until: 2700, points: 15, check: (t) => t.feedAuto.on, why: 'In automaat herhaalt de cyclus zich met de vergrendelingen luik/pusher/schuifdeur.' },
     { id: 'stable', text: 'Stabiel bedrijf: voeding > 1500 kg/h, TICS-04002 950–1060 °C, brander teruggeregeld', hint: '20-minutengemiddelde in Feed status.', from: 1500, until: 4800, points: 15, check: (t) => t.k.solidFeedAvg > 1500 && Math.abs(t.plant.pid('TICS-04002').pv - 1000) < 60 && t.plant.ai('FIA-05003').pv < 250, why: 'Doel: het afval levert de warmte, de steunbrander loopt terug naar minimum.' },
   ],
   penalties: [
@@ -244,7 +245,7 @@ const K2_GUIDE = guide(K2, {
     { id: 'A', title: 'A · Vrijgave en hydrauliek', why: 'Zonder vrijgave van de BMS opent het kiln-luik niet; zonder hydraulische druk beweegt geen enkele klep of cilinder.' },
     { id: 'B', title: 'B · Batch klaarzetten', why: 'De apron feeder vult de chute boven de bovenste kleppen tot het batchgewicht. LIAS-01001 / WIAS-01001 SHH stoppen de apron feeder.' },
     { id: 'C', title: 'C · Eerste cyclus', why: 'Luchtsluis: bovenste kleppen open → dicht, onderste kleppen open → dicht; dan luik open, pusher vooruit, terug naar de tussenstand, luik dicht, pusher terug. De kleppen zijn nooit samen open, zodat er geen valse lucht in de kiln komt.' },
-    { id: 'D', title: 'D · Automaat', why: 'Met ± 20 cycli/h en 150 kg per batch gaat er ± 3 t/h afval naar de kiln. De brander loopt terug naarmate het afval de warmte levert.' },
+    { id: 'D', title: 'D · Automaat', why: 'Met ± 12 cycli/h gaat er ± 2,1 t/h afval naar de kiln. De brander loopt terug naarmate het afval de warmte levert.' },
   ],
   sheet: [
     { label: 'Hydraulische druk', value: '160 bar, AL 100 bar' },
@@ -379,10 +380,10 @@ const K6: ScenarioDef = {
   instructorNote:
     'Fase 1 (2–17 min): de stadsverwarming slingert ±25 % met een periode van 5 min – driepuntsregeling en drukregeling moeten in AUTO ' +
     'blijven. Fase 2 (20 min): turbinetrip, de vraag valt in 5 s naar 10 %: het exportnet loopt vol, PICAS-08001B opent de afblaas ' +
-    'PCV-08002 (split range > 50 %), shrink op het niveau. Verwacht: niets in MAN zetten, afvaldoorzet terugnemen (≤ 12 cycli/h) om het ' +
-    'afblazen te beperken. Fase 3 (35 min): turbine terug, vraag naar 100 % in 2 min: doorzet terug naar 20/h, afblaas moet weer dicht. ' +
+    'PCV-08002 (split range > 50 %), shrink op het niveau. Verwacht: niets in MAN zetten, afvaldoorzet terugnemen (≤ 8 cycli/h) om het ' +
+    'afblazen te beperken. Fase 3 (35 min): turbine terug, vraag naar 100 % in 2 min: doorzet terug naar 12/h, afblaas moet weer dicht. ' +
     'Fase 4 (45 min): koude avond, vraag 125 %: de ketel kan dat niet leveren, het net zakt (PIC-08008 LO) – PICAS-08001B knijpt de export ' +
-    'om de trommeldruk te houden. Verwacht: doorzet verhogen (≥ 24/h) en de afnemer laten afschakelen in plaats van de trommeldruk te laten zakken. ' +
+    'om de trommeldruk te houden. Verwacht: doorzet verhogen (≥ 16/h) en de afnemer laten afschakelen in plaats van de trommeldruk te laten zakken. ' +
     'Simulatie op 5×.',
   timeline: [
     { at: 120, ramp: 900, label: 'Stadsverwarming slingert ±25 % (periode 5 min)', apply: (t, f) => K6_DEMAND(t, f >= 1 ? 1 : 1 + 0.25 * Math.sin(2 * Math.PI * 3 * f)) },
@@ -398,17 +399,17 @@ const K6: ScenarioDef = {
     { id: 'vent', text: 'Na de turbinetrip: afblaas PCV-08002 opent vanzelf (PICAS-08001B > 50 %)', hint: 'BOILER-display, stoomexport.', from: 1200, until: 1500, points: 10,
       check: (t) => t.ws.inputs.pcv08002 > 0.3,
       why: 'De warmte van de kiln en de SCC valt niet weg: wat het net niet afneemt, moet via de afblaas weg, anders stijgt de trommeldruk tot de SIS (PIAS-08001 SHH) de noodschoorsteen opent.' },
-    { id: 'reduce', text: 'Neem de afvaldoorzet terug (≤ 12 cycli/h) om het afblazen te beperken', hint: 'FEED-display, voedingsautomaat.', from: 1200, until: 1600, points: 20,
-      check: (t) => !t.feedAuto.on || t.feedAuto.perHour <= 12,
+    { id: 'reduce', text: 'Neem de afvaldoorzet terug (≤ 8 cycli/h) om het afblazen te beperken', hint: 'FEED-display, voedingsautomaat.', from: 1200, until: 1600, points: 20,
+      check: (t) => !t.feedAuto.on || t.feedAuto.perHour <= 8,
       why: 'Afblazen is verloren stoom en demiwater (en lawaai). Minder afval = minder warmte, al reageert de kiln traag (minuten).' },
-    { id: 'restore', text: 'Turbine terug: doorzet weer naar normaal (≥ 18 cycli/h, automaat aan)', hint: 'Vraag weer 100 %.', from: 2100, until: 2700, points: 15,
-      check: (t) => t.feedAuto.on && t.feedAuto.perHour >= 18,
+    { id: 'restore', text: 'Turbine terug: doorzet weer naar normaal (≥ 12 cycli/h, automaat aan)', hint: 'Vraag weer 100 %.', from: 2100, until: 2700, points: 15,
+      check: (t) => t.feedAuto.on && t.feedAuto.perHour >= 12,
       why: 'Zonder meer afval levert de ketel niet genoeg en zakt het exportnet.' },
     { id: 'ventclosed', text: 'Afblaas weer dicht (PCV-08002 < 5 %)', hint: 'PICAS-08001B onder 50 %.', from: 2100, until: 2900, points: 10,
       check: (t) => t.ws.inputs.pcv08002 < 0.05,
       why: 'Bij normale vraag hoort de afblaas dicht te zijn; blijft hij open, dan staat de drukregelaar verkeerd of in MAN.' },
-    { id: 'more', text: 'Koude avond: verhoog de doorzet (≥ 24 cycli/h)', hint: 'PIC-08008 LO: het net zakt.', from: 2700, until: 3300, points: 20,
-      check: (t) => t.feedAuto.on && t.feedAuto.perHour >= 24,
+    { id: 'more', text: 'Koude avond: verhoog de doorzet (≥ 16 cycli/h)', hint: 'PIC-08008 LO: het net zakt.', from: 2700, until: 3300, points: 20,
+      check: (t) => t.feedAuto.on && t.feedAuto.perHour >= 16,
       why: 'De ketel heeft geen eigen branders: meer stoom kan alleen via meer warmte uit de kiln en de SCC. PICAS-08001B houdt de trommeldruk door de export te knijpen; de afnemer krijgt minder.' },
   ],
   penalties: [

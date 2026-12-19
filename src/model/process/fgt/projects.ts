@@ -68,6 +68,7 @@ export const SANO_FGT: FgtCfg = {
   reactor: {
     name: 'R-10001 droge reactor', dInner: 1.6, hInner: 17.5, dOuter: 2.6, hOuter: 15.55, dNeck: 1.1,
     dpNom: 800, qNom: 24, rhoNom: 0.74, shellArea: 210, uShell: 0.5, purityLime: 0.93, purityBicarb: 0.98, tTransport: 90,
+    flightScale: 15,
   },
   // Doekenfilter (DTS-0050 niet beschikbaar): ≤ 0,6 m/min nominaal, ≤ 0,8 m/min met één compartiment uit dienst,
   // zakken ≤ 6 m, ≤ 14 zakken per ventiel, PTFE/PTFE-membraan, Δp ≤ 2000 Pa → 6 × 12 rijen × 13 zakken Ø150 × 6 m = 2647 m².

@@ -27,14 +27,15 @@ Per symptoom staan hieronder de oorzaak, wat er in de OTS veranderd is en wat de
 **OTS-aanpassingen** (`src/controller/kilnWorld.ts`)
 
 - **TIC-02001** (front-laagbegrenzing):
-  - PV is TIA-02001, SP 760 °C.
+  - PV is TIA-02001, SP 730 °C (was 760: het front loopt in bedrijf met volle primaire lucht natuurlijk naar ~750 °C, waardoor TIC-02001 permanent ingreep, de kiln-uitlaat boven SP dreef en via de extra lucht de SCC-brander en de keteluitlaat opjoeg).
   - Hoge selectie met TICS-04002 naar TY-02001. Als het front te koud wordt, gaat de kilnbrander B-02001 bij.
   - Alleen actief in stap 95 (op temperatuur, vrijgegeven).
 - **TIC-02002** (front-hoogbegrenzing):
-  - PV is TIA-02001, SP 1050 °C.
+  - PV is TIA-02001, SP 1000 °C (was 1050: tijdens een voedingsstop stookt TICS-04002 het front op tot > 1000 °C en de eerste batch
+    flitste dan tot 1140 °C, vlak onder TIA-02001 HI 1150).
   - Lage selectie op TY-02001. Bij een opflitsend front gaat eerst de brander terug en daarna gaat er extra primaire lucht bij, vóór TIA-02001 HH tript.
 - **Voedingsblokkering "kiln front too cold"**:
-  - Geblokkeerd onder 680 °C, vrijgegeven vanaf 730 °C (hysterese).
+  - Geblokkeerd onder 680 °C, vrijgegeven vanaf 720 °C (hysterese).
   - Werkt op de chutestap "Wait for feeding permissive" en op de automatische voeding.
 - **Soft-start van de automatische voeding** (`FEED_RAMP`):
   - Geldt na ≥ 15 min zonder batch.
@@ -44,8 +45,8 @@ Per symptoom staan hieronder de oorzaak, wat er in de OTS veranderd is en wat de
 
 **Resultaat**
 
-- Na 30 min stop zakt het front kort tot ~570 °C. De voeding blijft geblokkeerd tot ≥ 730 °C.
-- De herstart piekt op ~1050 °C (TIC-02002 actief), zonder trip.
+- Na 30 min stop zakt het front kort tot ~570 °C. De voeding blijft geblokkeerd tot ≥ 720 °C.
+- De herstart piekt op ~1040 °C (TIC-02002 actief), zonder trip.
 
 ## 3. LIAS-09001 (blowdown water holding tank) in hoog alarm
 
@@ -131,3 +132,40 @@ Per symptoom staan hieronder de oorzaak, wat er in de OTS veranderd is en wat de
 - Bij laag niveau het silotransport (S-11001) tijdelijk stoppen.
 - Of de ARE-factor of het SIC-10002-toerental verlagen.
 - Of één reinigingscyclus forceren (CLEAN), die de koek naar de trechters brengt.
+
+## Alarmanalyse van de warme toestand (hot plant zonder ingrepen)
+
+Een run van 6 h hot plant, zonder operatoringrepen, gaf negen alarmen. Na de aanpassingen hieronder is er in diezelfde 6 h
+geen enkel alarm meer.
+
+| Alarm | Oorzaak | Aanpassing |
+|---|---|---|
+| TIAS-08011 HI (> 400 °C, permanent) | Ketting met twee schakels, zie hieronder | Doorzet 12 cycli/h, TIC-02001-SP 730 °C → keteluitlaat ~370 °C |
+| AI-16030 HI (HCl na het filter, 13×, 26 % van de tijd) | Bij elke compartimentreiniging verdwijnt de kalkkoek. De reactie in vlucht (reactor) haalde maar ~3 % HCl weg | `flightScale` 15 voor de reactor (15–35 % HCl-afscheiding in vlucht, gebruikelijk met recirculatie); meetbereik 0–500, HI 300 mg/Nm³ (dit is de trimmeting van de droge trap; de natte scrubber en AI-14006 aan de schouw bewaken de emissie) |
+| PIA-12005 / PIA-12009 / PIAS-12010 LO | Limieten (−60 / −70 / −80 mbarg) lagen vlak naast de normale waarden (−53 / −65 / −70) | −90 / −100 / −110 mbarg |
+| AIC-12002 HI (geleidbaarheid, bij de start) | De begintoestand van de scrubber was te zout (≈ 99 mS/cm); de spui ging naar het maximum | Beginsamenstelling = evenwicht bij minimumspui (≈ 70 mS/cm); na de inloop staat AIC-12002 op 0 |
+| LIAS-09001 HI (bij de start) | Gevolg van het vorige: 5 m³/h spui naar T-09002 | Opgelost met de beginsamenstelling |
+| SAL-10003 LO (8× 4 s) | Toerentalbewaking van de cellensluis V-10001 sloeg aan tijdens het aanlopen | Bewaking pas na 10 s draaien (SALL-10001, SAL-10003, SAL-10004) |
+| PIC-08008 LO (exportnet, bij de start) | De begintoestand van de exportklep (PICAS-08001B 20 %) en de SCC-brander lagen te ver van het evenwicht | PICAS-08001B 45 %, SCC-brander 95 %, renderingvraag 3,42 kg/s (export bijna volledig open, afblaas dicht), LO 33 barg |
+| LSL-10002 (T-10001 laag, 46 % van de tijd) | Met de lagere doorzet maakt de installatie minder residu; het vaste transportritme trok de trechter leeg | Zelfregelend transportinterval: 2× langer na een batch die op LSL eindigde, 10 % korter na een volle batch (30 min – 4 h); batch max. 5 min |
+
+**Ketting achter TIAS-08011**
+
+1. De automatische voeding liep op 20 cycli/h (≈ 3 t/h), terwijl de warme begintoestand ≈ 2,1 t/h is. De kiln liep naar
+   1055 °C, met maximale extra primaire lucht.
+2. TIC-02001 greep permanent in, omdat het front in bedrijf natuurlijk ~750 °C is (onder de SP van 760 °C).
+
+Gevolg: O2 rond 10 %, de SCC-brander op 100 % en een te hete keteluitlaat.
+
+**Nieuwe nominale doorzet: 12 cycli/h**
+
+- De kiln-uitlaat blijft nu op 1000 °C, met TICS-04002 ≈ 33 % (extra lucht).
+- K2 en K6 zijn op deze doorzet aangepast: terugnemen ≤ 8/h, normaal ≥ 12/h, koude avond ≥ 16/h.
+
+**Openstaand (geen alarm)**
+
+- De SCC-brander staat in evenwicht op ~100 %, met TICAS-04001 op 1090–1100 °C en O2 ~10 %.
+- F-04001 staat op zijn minimum (30 %). De kiln wordt met extra primaire lucht gekoeld, en de SCC moet die lucht weer
+  opwarmen.
+- Dat is een gevolg van de regelfilosofie (split range TICS-04002). Om dat te verbeteren moet de FD bekeken worden:
+  lagere minimumsnelheid van F-04001, of de SCC-lansen inzetten.

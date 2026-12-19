@@ -44,9 +44,9 @@ describe('geleide scenario\'s', () => {
 
   it('K6 wisselende stoomafname: ideale operator haalt alle acties zonder SIS of straf', () => {
     const e = run('K6-STEAMDEMAND', (e, t) => {
-      if (t === 1290) e.t.feedAuto.perHour = 10;
-      if (t === 2250) e.t.feedAuto.perHour = 20;
-      if (t === 2900) e.t.feedAuto.perHour = 24;
+      if (t === 1290) e.t.feedAuto.perHour = 8;
+      if (t === 2250) e.t.feedAuto.perHour = 12;
+      if (t === 2900) e.t.feedAuto.perHour = 16;
     }, 3600);
     expect(e.results.map((r) => [r.id, r.doneAt !== null])).toEqual(e.def.actions.map((a) => [a.id, true]));
     expect([...e.penaltyHits]).toEqual([]);

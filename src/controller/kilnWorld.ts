@@ -101,7 +101,7 @@ export const KILN_SEQ_CFG: BurnerSeqCfg = {
     tchh: 'Temperatuur uitlaat kiln hoog-hoog TIA-04002A/B/C (2oo3)',
     tsthh: 'Kilntemperatuur hoog-hoog TIA-02001',
     kphh: 'Kilndruk hoog PICS-02001 (2oo3, SH)',
-    ext: 'Noodschoorsteen XV-04001 open',
+    ext: 'Noodschoorsteen XV-04001 open – eerst RESET UC-04001 (BMS- of SCC-scherm; de oorzaak moet weg zijn)',
     permValves: 'Olieafsluiters dicht (ZSC XV-05005/06/07/08)',
     permFlame: 'Geen vlam gezien (BI-05001 / BA-05001)',
     permP: 'Kilndruk niet hoog (PICS-02001)',
@@ -129,7 +129,7 @@ export const SCC_SEQ_CFG: BurnerSeqCfg = {
     tchh: 'SCC-temperatuur hoog-hoog TI-04001A/B/C (2oo3, SIS)',
     tsthh: 'SCC-temperatuur hoog-hoog TICAS-04001 (SHH)',
     kphh: 'Kilndruk hoog PICS-02001 (2oo3, SH)',
-    ext: 'Noodschoorsteen XV-04001 open',
+    ext: 'Noodschoorsteen XV-04001 open – eerst RESET UC-04001 (BMS- of SCC-scherm; de oorzaak moet weg zijn)',
     permValves: 'Olieafsluiters dicht (ZSC XV-06005/06/07/08)',
     permFlame: 'Geen vlam gezien (BI-06001 / BA-06001)',
     permWaste: 'Afvalvoeding: geen voorwaarde voor de SCC-brander',
@@ -196,7 +196,9 @@ export interface KilnWorld {
 /** kilnfront (TIA-02001): override-setpunt TIC-02001 en voedingsblokkering met hysterese [°C] */
 /** soft-start van de automatische voeding na een stilstand (s; min = startfractie van de cadans) */
 export const FEED_RAMP = { idle: 900, min: 0.25, ramp: 1200 };
-export const KILN_FRONT = { high: 1050, override: 760, block: 680, release: 730 };
+// override onder het natuurlijke front in bedrijf (~750 °C met volle primaire lucht), zodat TIC-02001 alleen na een voedingsstop ingrijpt;
+// vrijgave (720) ≤ override-SP (730), anders blijft de voeding na een stop geblokkeerd
+export const KILN_FRONT = { high: 1000, override: 730, block: 680, release: 720 };
 
 export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   const plant = new Plant('Struga Rotary Kiln', 7, 'RK_AREA', 'CTLR-RK1');
@@ -220,7 +222,9 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   const ws = new WaterSteamCycle(B14_WATER_STEAM);
   const fgt = new FgtTrain(SANO_FGT);
   const esd = { hs100: false, s: [false, false, false] as [boolean, boolean, boolean] };
-  const feedAuto = { on: false, perHour: 20, timer: 0, batchKg: 150 };
+  // 12 cycli/h ≈ 2,1 t/h afval: de doorzet waarop de warme toestand (initHot) in evenwicht is (kiln-uitlaat ~SP met
+  // TICS-04002 ~33 % in het extra-luchtgebied); met 20/h liep de kiln naar 1055 °C bij maximale primaire lucht
+  const feedAuto = { on: false, perHour: 12, timer: 0, batchKg: 150 };
   const U = {
     CHUTE: 'C-01005', APRON: 'C-01002', DRUM: 'C-01001', BIN1: 'C-01003', BIN2: 'C-01004', HYD: 'P-01001',
     KILN: 'H-02001', PAF: 'F-02001', SEAL: 'F-02002', FUEL: 'B-02001',
@@ -609,7 +613,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     const pressed = (['S1-02001', 'S2-02001', 'S3-02001'] as const).filter((_, i) => esd.s[i]);
     if (pressed.length) return `Emergency stop ${pressed.join(', ')} pressed – release it on the KILN display`;
     if (esd.hs100) return 'Emergency stop pressed';
-    if (sccu.release.latched) return `SCC emergency release XV-04001 open (${sccu.release.cause ?? ''}) – close it on the SCC display`;
+    if (sccu.release.latched) return `SCC emergency release XV-04001 open (${sccu.release.cause ?? ''}) – RESET UC-04001 on the BMS or SCC display`;
     if (seq.tripped) return `SEQ-02001 tripped (first-out: ${seq.firstOut ?? '?'}) – RESET and restart the burner on the BMS display`;
     if (seq.step !== 95 && !seq.onOffCycle) return `SEQ-02001 not in RUN (step ${String(seq.step).padStart(3, '0')} ${seq.stepName}) – feeding needs the burner at temperature`;
     // SCC-steunbrander uit bedrijf: de 1100 °C (halogeenhoudend afval > 1 % Cl, IED art. 50) is niet meer gegarandeerd
@@ -930,7 +934,7 @@ export function setBoilerReady(w: KilnWorld, hot: boolean): void {
   for (const t of ['P-07005A', 'P-07001A']) force(w, t, 1);
   for (const t of ['P-07005B', 'P-07001B', 'XV-08004', 'XV-08005']) force(w, t, 0);
   for (const t of ['XV-08001', 'XV-08002']) force(w, t, hot ? 1 : 0);
-  for (const [tag, mode, out] of [['LICAS-08002', 'AUTO', hot ? 50 : 0], ['FIC-07001', 'CAS', hot ? 50 : 0], ['PICAS-08001B', 'AUTO', hot ? 20 : 0], ['TIC-08012', 'AUTO', hot ? 35 : 0],
+  for (const [tag, mode, out] of [['LICAS-08002', 'AUTO', hot ? 50 : 0], ['FIC-07001', 'CAS', hot ? 50 : 0], ['PICAS-08001B', 'AUTO', hot ? 45 : 0], ['TIC-08012', 'AUTO', hot ? 35 : 0],
     ['LICA-08007', 'AUTO', 20], ['LICAS-07001', 'AUTO', 20], ['LICAS-07003', 'AUTO', 50], ['PICA-07007', 'AUTO', hot ? 40 : 100], ['TICA-07006', 'AUTO', hot ? 0 : 100]] as const) {
     const c = plant.pid(tag);
     c.setMode(mode);
@@ -1040,7 +1044,7 @@ export function initHotKiln(w: KilnWorld, settleS = 1200): void {
     k.oFgt.av = 0.45;
   }
   setBurnerRunning(w, w.rk, 0.3);
-  setBurnerRunning(w, w.scc, 0.6);
+  setBurnerRunning(w, w.scc, 0.95); // SCC-brander in evenwicht ~95–100 % (O2 ~10 %, F-04001 op het minimum)
   { const d = plant.dc('M-02001'); d.target = 'CAS'; d.sp = 1; d.casSp = 1; d.position = 1; }
   for (const tag of ['M-02002', 'M-02003', 'M-02004', 'M-01001-A', 'M-01001', 'M-01002', 'M-04001', 'M-04002']) { const d = plant.dc(tag); d.sp = 1; d.position = 1; }
   k.fKca.run = true; k.fKca.speed = 0.5; k.fKca.speedRef = 0.5;
@@ -1052,7 +1056,7 @@ export function initHotKiln(w: KilnWorld, settleS = 1200): void {
   { const c = plant.pid('SIC-02003'); c.setMode('CAS'); c.ix = 40; }
   k.wac.motorRun = true;
   plant.pid('TICS-04002').ix = 30;
-  plant.pid('TICAS-04001').ix = 70;
+  plant.pid('TICAS-04001').ix = 95;
   plant.pid('FICAS-02001').ix = 50;
   plant.pid('SIC-02002').ix = 50;
   w.feedAuto.on = true;

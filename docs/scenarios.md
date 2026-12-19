@@ -74,3 +74,30 @@ De vroegere scenario's "K1 koude opstart kiln" en "K5 ketel in bedrijf" zijn sam
 - **Elk L2-display van de hoofdlijn** heeft een link naar het vorige (◄, stroomopwaarts) en het volgende (►, stroomafwaarts) display:
   FEED ↔ KILN ↔ SCC ↔ BOILER ↔ QUENCH ↔ REACTOR ↔ BHF ↔ SCRUBBER ↔ IDF.
 - **Zijtakken:** LANCES (KILN/SCC), BFW (BOILER), LIME (REACTOR), BHFCLEAN (BHF), ANALYSIS (KILN/SCC).
+
+## Noodschoorsteen UC-04001 tijdens de opstart
+
+**Wat er gebeurt**
+
+- Een SIS-oorzaak opent XV-04001 en tript beide branders:
+  - trommeldruk SHH, trommelniveau SLL/SHH;
+  - EV-koeler > 260 °C, scrubberquench > 95 °C;
+  - O2 SLL;
+  - noodstop.
+- UC-04001 blijft open tot een reset. Een brander kan pas resetten als XV-04001 weer dicht is.
+
+**Typische fout in K1: de afblaas in MAN dichtzetten**
+
+- Zonder export (XV-08001 is dicht in de black plant) stijgt de druk tot 43,5 barg.
+- Na de trip blijft de ketel op druk, want er gaat geen stoom meer weg. De oorzaak blijft dus actief, en een reset sloot vroeger
+  de klep heel even, waarna ze meteen weer opende. Zonder uitleg.
+
+**Nu**
+
+- `resetRelease()` weigert zolang de oorzaak actief is. De melding geeft de oorzaak én de remedie, bijvoorbeeld "open de
+  afblaas PCV-08002 (PICAS-08001B in MAN > 50 % of AUTO)".
+- Op beide BMS-schermen staan de status, de remedie en een knop **RESET UC-04001**. Het SCC-scherm gebruikt dezelfde logica.
+- Is de oorzaak weg, dan meldt het advisory-alarm UC-04001/RESET_READY dat de reset mag.
+- De burner-reset zegt nu: "Noodschoorsteen XV-04001 open – eerst RESET UC-04001".
+- K1 waarschuwt in de stap "ketel onder druk" voor deze fout. De aanbevolen werkwijze is PICAS-08001B in AUTO met SP 39,5 barg: de
+  regelaar bouwt de druk op en opent zelf de afblaas.

@@ -57,6 +57,8 @@ export interface ScrubberUnit {
   /** inloop zonder plant-tick: de regelaars meenemen */
   initStep(dt: number): void;
   initHot(): void;
+  /** na de inloop: spui op het minimum (de inloop met vast ketelgas laat AIC-12002 opwinden) */
+  endInit(): void;
   initCold(tAmb: number): void;
   modules: string[];
 }
@@ -75,11 +77,11 @@ export function buildScrubberUnit(plant: Plant, fgt: FgtTrain, flowing: () => bo
 
   // ── GGH1 E-12001 ──
   ai('TIA-12005', 'GGH1 clean gas outlet temperature → GGH2 (TT-12005)', U, 'degC', 0, 250, [W('WARNING', 'HI_ALM', 140), W('WARNING', 'LO_ALM', 85)], () => fgt.at.stack.t, 1, 5).limits.gate = flowing;
-  ai('PIA-12005', 'GGH1 raw gas outlet pressure (PT-12005)', U, 'mbarg', -100, 20, [W('WARNING', 'HI_ALM', 0), W('WARNING', 'LO_ALM', -60)], () => mbarg(fgt.at.ggh.p), 1, 2);
+  ai('PIA-12005', 'GGH1 raw gas outlet pressure (PT-12005)', U, 'mbarg', -100, 20, [W('WARNING', 'HI_ALM', 0), W('WARNING', 'LO_ALM', -90)], () => mbarg(fgt.at.ggh.p), 1, 2);
   ai('PDIA-12002', 'GGH1 raw gas side differential pressure (PIAS-11009 → PT-12005)', U, 'mbar', 0, 30, [W('WARNING', 'HI_ALM', 12)], () => gh.out.dpHot / 100, 1, 2);
-  ai('PIA-12009', 'GGH1 clean gas inlet pressure (PI-12009)', U, 'mbarg', -100, 20, [W('WARNING', 'LO_ALM', -70)], () => mbarg(fgt.at.scrubber.p), 1, 2);
+  ai('PIA-12009', 'GGH1 clean gas inlet pressure (PI-12009)', U, 'mbarg', -100, 20, [W('WARNING', 'LO_ALM', -100)], () => mbarg(fgt.at.scrubber.p), 1, 2);
   ai('PDIA-12003', 'GGH1 clean gas side differential pressure', U, 'mbar', 0, 30, [W('WARNING', 'HI_ALM', 12)], () => gh.out.dpCold / 100, 1, 2);
-  ai('PIAS-12010', 'GGH1 clean gas outlet pressure (PT-12010)', U, 'mbarg', -100, 20, [W('WARNING', 'HI_ALM', 0), W('WARNING', 'LO_ALM', -80)], () => mbarg(fgt.at.stack.p), 1, 2);
+  ai('PIAS-12010', 'GGH1 clean gas outlet pressure (PT-12010)', U, 'mbarg', -100, 20, [W('WARNING', 'HI_ALM', 0), W('WARNING', 'LO_ALM', -110)], () => mbarg(fgt.at.stack.p), 1, 2);
   // ── quench T-12002 ──
   ai('TIA-12001', 'Scrubber quench inlet temperature (TT-12001)', U, 'degC', 0, 300, [W('WARNING', 'HI_ALM', 160)], () => fgt.at.ggh.t, 1, 3);
   const tq = (['TICAS-12002', 'TICAS-12003', 'TICAS-12004'] as const).map((tag, k) =>
@@ -224,6 +226,12 @@ export function buildScrubberUnit(plant: Plant, fgt: FgtTrain, flowing: () => bo
       s.demisterFoul = 0.2;
       tHH = 0; em.active = false; wash.left = 0; wash.since = 3600;
       for (const v of xvEm) { v.casSp = v.sp = 0; v.position = 0; }
+    },
+    endInit() {
+      cond.out = cond.ix = 0;
+      bdFic.sp = SCRUB_SP.bdMin;
+      bdFic.out = bdFic.ix = (100 * SCRUB_SP.bdMin) / bdMaxM3h;
+      write();
     },
     initCold() {
       pumpsInService();

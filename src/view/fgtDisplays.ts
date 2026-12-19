@@ -132,7 +132,7 @@ export const quenchDisplay: DisplayDef = {
     svg.append(sig([1148, 93, 1170, 93, 1170, 186, 1148, 186]), sig([1148, 131, 1200, 131]),
       text(1260, 175, '2oo3 · SHH 260 °C · AH 230 °C', 'glabel dim', 'middle'));
     box(1030, 210, 530, 'FGT SIS trip', () => fu.trip() ?? 'none', () => fu.trip() !== null);
-    box(1030, 248, 530, 'UC-04001 emergency release XV-04001', () => (w.sccu.release.latched ? `OPEN – ${w.sccu.release.cause ?? ''}` : 'closed · armed'), () => w.sccu.release.latched);
+    box(1030, 248, 530, 'UC-04001 emergency release XV-04001', () => (w.sccu.release.latched ? `OPEN – ${w.sccu.release.cause ?? ''}${w.sccu.releaseActive() ? ' (still active)' : ' (cleared: RESET UC-04001)'}` : 'closed · armed'), () => w.sccu.release.latched);
     box(1030, 300, 530, 'Lances in service', () => qw.inputs.inService.map((x, k) => `SG-${k + 1} ${x ? 'IN' : 'OUT'}`).join(' · '), () => qw.inputs.inService.some((x) => !x));
     box(1030, 338, 530, 'Atomising air total', () => `${fmt((qw.out.air.reduce((a, b) => a + b, 0) / 1.293) * 3600, 0)} Nm³/h · ${fmt(qw.out.airP, 1)} barg`);
     svg.append(connector(app, 1030, 420, 140, '◄ BOILER', 'BOILER'), connector(app, 1180, 420, 140, '◄ HOME', 'HOME'));

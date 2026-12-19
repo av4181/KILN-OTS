@@ -15,6 +15,10 @@ import { SOLIDS, am3, cloneStream, rhoGas, solveGasT, solidsTotal, zeroSolids, t
 
 export interface DryReactorCfg {
   name: string;
+  /** versnelling van de reactie in vlucht t.o.v. de koekkinetiek (fijne, gedispergeerde deeltjes, turbulente venturi,
+   *  gerecirculeerd residu met restvocht): geeft ~30–50 % HCl-afscheiding in de reactor, zoals gebruikelijk bij een
+   *  semidroge/droge reactor met recirculatie. 1 = zelfde kinetiek als op de koek. */
+  flightScale?: number;
   /** binnenkolom Ø en hoogte, buitenkolom Ø en hoogte, venturihals Ø [m] */
   dInner: number;
   hInner: number;
@@ -115,7 +119,7 @@ export class DryReactor {
       const loss = (c.uShell / 1000) * c.shellArea * (g.t - i.tAmb);
       g.t -= loss / Math.max(1e-6, cpFlow(g.n, g.t));
     }
-    this.out.react = react(g, g.s, 'flight', tau, 1, this.sorbent);
+    this.out.react = react(g, g.s, 'flight', tau * (c.flightScale ?? 1), 1, this.sorbent);
     adsorb(g, g.s, 'flight', tau, this.sorbent);
     const q = am3(g);
     const rho = rhoGas(g);

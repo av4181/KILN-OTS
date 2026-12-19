@@ -222,7 +222,7 @@ export const sccDisplay: DisplayDef = {
     add(valveGem(app, 'XV-04001', 40, 690));
     add(zs('ZSO-04001', 150, 690, () => k.xvRelease.pos > 0.97, 'emergency release open', true));
     add(zs('ZSC-04001', 150, 704, () => k.xvRelease.pos < 0.03, 'emergency release closed'));
-    const rel = valueBox(40, 770, 400, 'UC-04001 emergency release logic', () => (w.sccu.release.latched ? `OPEN – ${w.sccu.release.cause ?? ''}` : 'closed · armed'), { alarm: () => w.sccu.release.latched });
+    const rel = valueBox(40, 770, 400, 'UC-04001 emergency release logic', () => (w.sccu.release.latched ? `OPEN – ${w.sccu.release.cause ?? ''}${w.sccu.releaseActive() ? ' (still active)' : ' (cleared: RESET)'}` : 'closed · armed'), { alarm: () => w.sccu.release.latched });
     stage.append(rel.el); gems.push(rel);
     stage.append(h('div', { class: 'fa-cmds', style: 'left:240px;top:690px' },
       confirmButton('HS-04001 TEST', 'HS-04001 test emergency button (note 1): opens XV-04001. Both burners trip and feeding stops. Click twice to confirm.', () => {
@@ -231,10 +231,8 @@ export const sccDisplay: DisplayDef = {
         setTimeout(() => { w.sccu.release.test = false; }, 3000);
       }, { question: 'Test emergency release XV-04001? Both burners trip and feeding stops' }),
       h('button', { class: 'ots-btn', title: 'Reset UC-04001 and close XV-04001 (cause must be cleared)', onclick: () => {
-        if (w.esd.s.some(Boolean) || w.esd.hs100) { toast('Emergency stop still active', 'error'); return; }
-        w.sccu.release.latched = false;
-        w.sccu.release.cause = null;
-        toast('UC-04001 reset – XV-04001 closing', 'info');
+        const r = w.sccu.resetRelease();
+        if (r.ok) toast('UC-04001 reset – XV-04001 closing', 'info'); else toast(r.reason ?? 'Rejected', 'error');
       } }, 'RESET / CLOSE')));
     // ── C-04001 ontslakker ──
     const yW = 820;
