@@ -53,11 +53,12 @@ export interface AnalyserUnit {
 
 export function buildAnalysers(plant: Plant, k: ProcessPlant, unit: string): AnalyserUnit {
   const DEAD = 20; // s monsterleiding
-  const buf: Record<'kiln' | 'scc', { t: number; a: GasAnalysis }[]> = { kiln: [], scc: [] };
-  let t = 0;
+  // monsterleidingbuffer en klok staan in een geregistreerd toestandsobject (snapshots)
+  const S = plant.state.add('analysers', { t: 0, buf: { kiln: [], scc: [] } as Record<'kiln' | 'scc', { t: number; a: GasAnalysis }[]> });
+  const buf = S.buf;
   const delayed = (id: 'kiln' | 'scc'): GasAnalysis => {
     const b = buf[id];
-    while (b.length > 1 && b[1].t <= t - DEAD) b.shift();
+    while (b.length > 1 && b[1].t <= S.t - DEAD) b.shift();
     return b[0]?.a ?? (id === 'kiln' ? k.emis.kiln : k.emis.scc);
   };
   const modules: string[] = [];
@@ -74,9 +75,9 @@ export function buildAnalysers(plant: Plant, k: ProcessPlant, unit: string): Ana
   return {
     modules,
     pre(dt: number): void {
-      t += dt;
-      buf.kiln.push({ t, a: { ...k.emis.kiln } });
-      buf.scc.push({ t, a: { ...k.emis.scc } });
+      S.t += dt;
+      buf.kiln.push({ t: S.t, a: { ...k.emis.kiln } });
+      buf.scc.push({ t: S.t, a: { ...k.emis.scc } });
     },
   };
 }

@@ -140,9 +140,9 @@ export function buildScrubberUnit(plant: Plant, fgt: FgtTrain, flowing: () => bo
 
   const em = { active: false, reason: '' };
   const wash = { left: 0, since: 0 };
-  let tHH = 0, emOkT = 0, washReq = false;
-  let mkOpen = false;
+  const S = plant.state.add('scrubberUnit', { tHH: 0, emOkT: 0, washReq: false, mkOpen: false });
   const prev = { q: [true, false], s: [true, false] };
+  plant.state.add('scrubberUnit.vars', { em, wash, prev });
 
   const autoStandby = (pair: [DiscreteDevice, DiscreteDevice], was: boolean[]): void => {
     // de standby-pomp start als de draaiende pomp uitvalt (niet bij een bewuste STOP)
@@ -157,18 +157,18 @@ export function buildScrubberUnit(plant: Plant, fgt: FgtTrain, flowing: () => bo
     // UIC-12001: noodwater bij UY-12001 HH, bij te weinig quenchwater of zonder quenchpomp met heet gas
     const hot = flowing() && fgt.at.ggh.t > 100;
     const why = uy.pv > SCRUB_SP.emergencyOpen ? 'UY-12001 > 85 °C' : hot && nq() === 0 ? 'no scrubber quench pump running' : hot && fq.pv < SCRUB_SP.quenchFlowSLL ? 'FSA-12003 quench flow SLL' : '';
-    if (why) { em.active = true; em.reason = why; emOkT = 0; }
-    else if (em.active) { emOkT = uy.pv < SCRUB_SP.emergencyClose ? emOkT + dt : 0; if (emOkT >= 60) { em.active = false; em.reason = ''; } }
+    if (why) { em.active = true; em.reason = why; S.emOkT = 0; }
+    else if (em.active) { S.emOkT = uy.pv < SCRUB_SP.emergencyClose ? S.emOkT + dt : 0; if (S.emOkT >= 60) { em.active = false; em.reason = ''; } }
     for (const v of xvEm) if (v.target === 'CAS') v.casSp = em.active ? 1 : 0;
     // make-up op niveau (aan/uit)
-    if (s.out.levelPct < SCRUB_SP.makeupOpen) mkOpen = true; else if (s.out.levelPct > SCRUB_SP.makeupClose) mkOpen = false;
-    if (xvMakeup.target === 'CAS') xvMakeup.casSp = mkOpen ? 1 : 0;
+    if (s.out.levelPct < SCRUB_SP.makeupOpen) S.mkOpen = true; else if (s.out.levelPct > SCRUB_SP.makeupClose) S.mkOpen = false;
+    if (xvMakeup.target === 'CAS') xvMakeup.casSp = S.mkOpen ? 1 : 0;
     // demisterspoeling: op PDIAS-12006 (S) of na de spoelinterval
     wash.since += dt;
-    if (wash.left <= 0 && ns() > 0 && (pdDem.pv > SCRUB_SP.demisterS || wash.since >= SCRUB_SP.washEvery || washReq)) { wash.left = SCRUB_SP.washTime; wash.since = 0; washReq = false; }
+    if (wash.left <= 0 && ns() > 0 && (pdDem.pv > SCRUB_SP.demisterS || wash.since >= SCRUB_SP.washEvery || S.washReq)) { wash.left = SCRUB_SP.washTime; wash.since = 0; S.washReq = false; }
     if (wash.left > 0) wash.left -= dt;
     if (xvWash.target === 'CAS') xvWash.casSp = wash.left > 0 ? 1 : 0;
-    tHH = tq.filter((a) => a.pv > SCRUB_SP.quenchHH).length >= 2 ? tHH + dt : 0;
+    S.tHH = tq.filter((a) => a.pv > SCRUB_SP.quenchHH).length >= 2 ? S.tHH + dt : 0;
   };
 
   const write = (): void => {
@@ -201,7 +201,7 @@ export function buildScrubberUnit(plant: Plant, fgt: FgtTrain, flowing: () => bo
 
   return {
     quenchPumps, scrubberPumps, ph, cond, bdFic, xvEm, xvWash, xvMakeup, vAir, vRefill, emergency: em, wash,
-    trip: () => (tHH >= 10 ? 'FGT: scrubber quench outlet > 95 °C (FRP, 2oo3 TICAS-12002/3/4)' : null),
+    trip: () => (S.tHH >= 10 ? 'FGT: scrubber quench outlet > 95 °C (FRP, 2oo3 TICAS-12002/3/4)' : null),
     releaseBlock: () => (tLvl.pv < 30 || tP.pv < 2 ? 'Emergency water T-12001 not available (LIAS-12002 / PIAS-12011 SLL)' : null),
     pre(dt) {
       autoStandby(quenchPumps, prev.q);
@@ -214,8 +214,8 @@ export function buildScrubberUnit(plant: Plant, fgt: FgtTrain, flowing: () => bo
       pi(cond, s.out.kappa, dt, 3, 600, true);
       bdFic.sp = bdFic.casSpProvider!();
       bdFic.out = bdFic.ix = Math.min(100, (100 * bdFic.sp) / bdMaxM3h);
-      if (s.out.levelPct < SCRUB_SP.makeupOpen) mkOpen = true; else if (s.out.levelPct > SCRUB_SP.makeupClose) mkOpen = false;
-      xvMakeup.casSp = xvMakeup.sp = mkOpen ? 1 : 0; xvMakeup.position = xvMakeup.sp;
+      if (s.out.levelPct < SCRUB_SP.makeupOpen) S.mkOpen = true; else if (s.out.levelPct > SCRUB_SP.makeupClose) S.mkOpen = false;
+      xvMakeup.casSp = xvMakeup.sp = S.mkOpen ? 1 : 0; xvMakeup.position = xvMakeup.sp;
       write();
     },
     initHot() {
@@ -223,7 +223,7 @@ export function buildScrubberUnit(plant: Plant, fgt: FgtTrain, flowing: () => bo
       tank.init(0.9);
       gh.init(118);
       s.demisterFoul = 0.2;
-      tHH = 0; em.active = false; wash.left = 0; wash.since = 3600;
+      S.tHH = 0; em.active = false; wash.left = 0; wash.since = 3600;
       for (const v of xvEm) { v.casSp = v.sp = 0; v.position = 0; }
     },
     endInit() {
@@ -238,7 +238,7 @@ export function buildScrubberUnit(plant: Plant, fgt: FgtTrain, flowing: () => bo
       gh.init(20);
       s.demisterFoul = 0;
       for (const p of [ph, cond]) { p.out = p.ix = 0; }
-      tHH = 0; em.active = false; wash.left = 0; wash.since = 0;
+      S.tHH = 0; em.active = false; wash.left = 0; wash.since = 0;
       write();
     },
     modules: mods,

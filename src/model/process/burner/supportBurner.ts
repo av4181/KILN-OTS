@@ -32,7 +32,7 @@ export interface BurnerCfg {
 
 export class SupportBurner implements Malfunctional {
   readonly tag: string;
-  readonly net = new GasNetwork();
+  readonly net: GasNetwork;
   readonly sup: GasNode;
   readonly v1: GasNode;
   readonly v2: GasNode;
@@ -67,6 +67,7 @@ export class SupportBurner implements Malfunctional {
   supplyLost = false; // gastoevoer weg
   constructor(readonly cfg: BurnerCfg, readonly fuel: () => ResolvedFuel) {
     this.tag = cfg.name;
+    this.net = new GasNetwork(`${cfg.name}-GAS`);
     const f = fuel();
     const pAbs = 101325 + cfg.pRegBarg * 1e5;
     const rho = density(f.mw, 20, pAbs);

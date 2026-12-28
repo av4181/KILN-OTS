@@ -1,7 +1,7 @@
 /**
  * Architectuurregel (MVC): pijlen wijzen alleen naar beneden.
  *   view → training → controller → model/control  en  model/process
- * model/process en model/control importeren niets buiten zichzelf; de controller niets van training of view.
+ * model/core (modelkern) importeert niets; model/process en model/control enkel de kern; de controller niets van training of view.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -13,16 +13,19 @@ const layer = (p: string): string => {
   const r = relative(SRC, p).replace(/\\/g, '/');
   if (r.startsWith('model/process/')) return 'process';
   if (r.startsWith('model/control/')) return 'control';
+  if (r.startsWith('model/core/')) return 'core';
   return r.split('/')[0];
 };
 /** welke lagen elke laag mag importeren (naast zichzelf) */
 const ALLOWED: Record<string, string[]> = {
-  process: [],
-  control: [],
-  model: ['process', 'control'],
-  controller: ['process', 'control'],
-  training: ['controller', 'process', 'control'],
-  view: ['training', 'controller', 'process', 'control', 'model'],
+  // model/core = de modelkern (blokken, tags, toestand, snapshots, netwerkregister): afhankelijk van niets
+  core: [],
+  process: ['core'],
+  control: ['core'],
+  model: ['process', 'control', 'core'],
+  controller: ['process', 'control', 'core'],
+  training: ['controller', 'process', 'control', 'core'],
+  view: ['training', 'controller', 'process', 'control', 'model', 'core'],
   'main.ts': ['view'],
 };
 

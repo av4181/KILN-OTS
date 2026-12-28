@@ -88,6 +88,7 @@ waarschuwingen (normalisatie, HHV-afwijking, LHV < 0). Standaardbibliotheek:
 ```
 src/
   model/
+    core/           modelkern naar D-SPICE: blokken, threads, tags, toestand, snapshots, netwerkregister
     process/        procesmodel (de fysica), één eenhedenstelsel: °C, kPa/Pa, kg/s, kmol/s (Vec)
       core/         eenheden, spline, geometrie, transmitters
       thermo/       Shomate-thermo, formules, brandstoffen (FuelLibrary), compounds.json
@@ -112,13 +113,66 @@ src/
 | **View** | `view/` | tekent en vangt klikken op; rekent niets |
 
 **Regel: pijlen wijzen alleen naar beneden** (view → training → controller → model). `model/process` en `model/control`
-importeren niets buiten zichzelf. `tests/architecture.test.ts` bewaakt dit.
+importeren niets buiten zichzelf en `model/core`; `model/core` importeert niets. `tests/architecture.test.ts` bewaakt dit.
 
 Let op het woord "controller": in MVC is dat de map `controller/`. De PID-regelaars en sequenties (in de procesindustrie
 ook "controllers") zitten in `model/control/`, want ze maken deel uit van de gesimuleerde installatie.
 
 De SCC, secundaire lucht, FGR, ontslakker en lansen draaien nog op de tijdelijke basisregeling
 (`model/process/plant/basicControl.ts`) tot hun P&ID's er zijn.
+
+## Modelkern (`model/core/`, naar Kongsberg D-SPICE/K-Spice)
+
+| Begrip | Waar | Wat |
+|---|---|---|
+| Model = geordende lijst van blokken | `core/model.ts` | elk blok heeft een tag, module, fase (PRE → CONTROL → POST), interval, thread en status |
+| Threads | `core/model.ts` | eigen interval per thread; WATER-STEAM (ketel + rookgasreiniging) draait op 1 s |
+| Blokstatus | `core/model.ts` | INITIALISE, STEADY, DYNAMIC, FROZEN, OFF |
+| Tags per blok | `core/tags.ts` | type p/s/i/o, adres `BLOK:tag`; `plant.readTag('KILN:...')` / `writeTag` |
+| Toestand | `core/state.ts` | volledige modeltoestand opneembaar en in place herstelbaar (ook cycli, Maps, functies) |
+| Snapshots | `core/snapshots.ts` | ringbuffer (20), automatisch interval, terugspoelen, startcondities (IC), export/import JSON; laden alleen als het model bevroren is |
+| Netwerken | `core/networks.ts` + `gas/gasnet.ts` | Newton tot tolerantie met line search, max. drukstap, drukgrenzen; melding in het journaal en optioneel bevriezen bij niet-convergentie |
+
+## Regel- en vergrendelingslogica als configuratie (`model/control/fb/`, `ce.ts`)
+
+- **Functieblokbibliotheek** (`fb/blocks.ts`): 55 bloktypes met de K-Spice-namen: logica (And, Or, Xor, Nand, Nor,
+  Invert, LogicOperator), latches (SetReset, SetReset2, SetResetLatch, DLatch), timers (TimerOn, TimerOff,
+  PulseDuration, DelayedPulse, Oscillator, Counter, Timer), vergelijkers (CompareHigh/Low/Inputs, AnalogSwitch),
+  rekenen (Add … Median, Limit, CurveFit), signaal (Parameter, Ramp, RateOfChange, LowPassFilter, Integrator,
+  SampleAndHold, TimeStepDelay) en selectie (Switch, Select…, SelectSwitch, SplitRange, VotingLogic, StartLogic).
+- **Regeldiagram** (`fb/diagram.ts`): een geordende lijst blokken als JSON; ingangen verwijzen naar constanten,
+  andere blokken of tags (`BLOK:tag`); schrijfregels zetten uitgangen op tags. `plant.addDiagram(cfg)`.
+- **Cause & effect** (`ce.ts`): vertraging en inhibit per oorzaak, vergrendeling, reset en override per effect,
+  first-out in de tijd, journaal. Ook als JSON: `plant.addCauseEffect(cfg)`.
+- **Alarmen**: onderdrukken, blokkeren, vergrendelen en in-/uitschakelvertraging per alarm.
+- **PID**: gain scheduling, error-squared en override-selectie met externe reset (`plant.addOverride`).
+- Voorbeeld op echte tags: `controller/config/demoLogic.ts` (niet standaard geladen).
+
+## Storingen (`model/core/malfunctions.ts`, fase 2)
+
+- Standaardset per toesteltype zoals in K-Spice: kleppen en dempers (lucht weg, vast, lek, vast op stand, traag,
+  stiction, positionerafwijking), transmitters (bias, drift, bevroren, faal laag/hoog, ruis, spanfout, dode band,
+  vertraging), ketel (verdamperlek, PSV laat door, vervuiling), doekenfilter (doekbreuk, verblinding).
+- `plant.malfunctions`: register per groep, storing zetten of plannen met vertraging en ramp, actieve storingen,
+  alles terug normaal; journaal en snapshots.
+- Terugkoppelblokken voor hulpsystemen zonder model: `controller/fieldResponses.ts`.
+- Stationariteitsbewaking: `plant.addSteadyState(tag, [{ address, tolerance }])`.
+
+## Scenario's als configuratie (`training/script.ts`, fase 3a)
+
+Een scenario kan als JSON geschreven worden (`training/scripts/*.json`): briefing, opstartgids, stappen met uitleg,
+acties bij de start van een stap (afvalsamenstelling, setpoints, storingen met vertraging en ramp, basiswaarden) en
+voorwaarden als uitdrukkingen op tags, bv. `ema(FICAS-02001:pv, 120) > base(air0) + 1500`. `compileScenario(json)`
+maakt er een gewone `ScenarioDef` van. K7 draait zo; zie `WIJZIGINGEN-fase3a.md` voor de volledige taal.
+
+## Elektrische verdeling (`model/process/electrical/`, fase 4)
+
+Net, borden en MCC's met inkomende schakelaars en asynchrone motoren (aanloopstroom, onderspanning, thermische
+beveiliging, aardfout, geblokkeerde rotor, startbeperking). Elke motor heeft in de DCS een vergrendeling "PWR";
+alarmen UV_ALM, TRIP_ALM en PROT_ALM. Eendraadsschema van Struga in `controller/electricalUnit.ts`.
+
+De simulator rekent met een vaste stap (0,25 s tot 20×, 1 s bij 50×), zodat een run herhaalbaar is: een snapshot laden
+en verder rekenen geeft exact dezelfde toestand. De instructeur vindt dit bovenaan het instructeurspaneel.
 
 ## Theorie → code
 

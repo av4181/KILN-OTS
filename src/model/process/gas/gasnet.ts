@@ -8,10 +8,12 @@
  *  - Fan       : ventilator met kwadratische karakteristiek, affiniteitswetten (Δp ∝ n²·ρ), VSD-ramp, start/stop, trip.
  *  - Source    : opgelegde massabron (gasproductie door verbranding/verdamping in een knoop).
  */
+import { DEFAULT_SOLVER, type NetworkReport, type NonConvergence, type SolverSettings } from '../../core/networks';
 import { PressNode, type FlowElement, type FlowEval, type MalfunctionDef, type Malfunctional } from './network';
 
 import { opening, type Charact } from './valve';
 import { clamp } from '../core/units';
+import { ActuatorFaults } from '../core/actuator';
 
 export class GasNode extends PressNode {
   constructor(tag: string, p0: number, volume: number, rho = 1.2) {
@@ -110,6 +112,8 @@ export class Damper extends GasElement implements Malfunctional {
   stuck = false;
   /** malfunctie: inwendig lek (doorlaat bij gesloten klep) [m²] */
   leakAv = 0;
+  /** standaardstoringen van de aandrijving (vast op stand, traag, stiction, positionerafwijking) */
+  readonly faults = new ActuatorFaults();
   private cfg: Required<DamperCfg>;
   constructor(tag: string, c: DamperCfg) {
     super(tag);
@@ -134,7 +138,8 @@ export class Damper extends GasElement implements Malfunctional {
     if (this.stuck) return;
     let target = this.airFail ? this.cfg.failPos : clamp(this.cmd, 0, 1);
     if (this.cfg.onOff) target = target >= 0.5 ? 1 : 0;
-    const step = dt / Math.max(0.1, this.cfg.strokeTime);
+    target = this.faults.target(target, this.pos);
+    const step = dt / Math.max(0.1, this.cfg.strokeTime * this.faults.slow);
     this.pos += clamp(target - this.pos, -step, step);
   }
   eval(dp: number): FlowEval {
@@ -145,14 +150,18 @@ export class Damper extends GasElement implements Malfunctional {
       { id: 'airFail', label: 'Instrumentenlucht weg (naar fail-positie)', min: 0, max: 1, default: 0 },
       { id: 'stuck', label: 'Klep vast', min: 0, max: 1, default: 0 },
       { id: 'leak', label: 'Inwendig lek (doorlaat dicht)', min: 0, max: this.cfg.avMax * 0.05, default: 0, unit: 'm²' },
+      ...this.faults.defs(),
     ];
   }
   setMalfunction(id: string, v: number): void {
+    if (this.faults.set(id, v)) return;
     if (id === 'airFail') this.airFail = v >= 0.5;
     else if (id === 'stuck') this.stuck = v >= 0.5;
     else if (id === 'leak') this.leakAv = Math.max(0, v);
   }
   getMalfunction(id: string): number {
+    const f = this.faults.get(id);
+    if (f !== undefined) return f;
     return id === 'airFail' ? +this.airFail : id === 'stuck' ? +this.stuck : id === 'leak' ? this.leakAv : 0;
   }
 }
@@ -254,11 +263,26 @@ export class Fan extends GasElement implements Malfunctional {
  * debietgradiënten en sterk niet-lineaire ventilatorcurves → itereren tot de massabalans per knoop sluit.
  *   K_i·(p_i − p_i⁰)/dt = Σ_in m_k(p) − Σ_uit m_k(p)
  */
-export class GasNetwork {
+export class GasNetwork implements NetworkReport {
   nodes: PressNode[] = [];
   elements: FlowElement[] = [];
   iterations = 0;
   residual = 0;
+  worstNode: string | null = null;
+  converged = true;
+  failures = 0;
+  backtracks = 0;
+  /** solverinstellingen (K-Spice PressureFlowNetwork: MaxIterations, tolerantie, MaxStep, drukgrenzen, line search) */
+  settings: SolverSettings = { ...DEFAULT_SOLVER };
+  /** melding bij een tijdstap zonder convergentie (Runtime error message options) */
+  onNonConvergence: ((e: NonConvergence) => void) | null = null;
+  constructor(readonly name = 'NET') {}
+  get nodeCount(): number {
+    return this.nodes.filter((n) => !n.fixed).length;
+  }
+  get elementCount(): number {
+    return this.elements.length;
+  }
   addNode<T extends PressNode>(n: T): T {
     this.nodes.push(n);
     return n;
@@ -267,7 +291,14 @@ export class GasNetwork {
     this.elements.push(e);
     return e;
   }
-  step(dt: number, maxIt = 25, tolKg = 1e-4): void {
+  /**
+   * Eén tijdstap: Newton-Raphson tot het grootste knoopresidu kleiner is dan de tolerantie. Neemt een volle stap het
+   * residu niet genoeg af (bv. rond nuldebiet, waar de debietkarakteristiek S-vormig is), dan wordt teruggestapt langs
+   * de Newton-richting (line search met backtracking, Numerical Recipes; K-Spice PressureFlowNetwork 3.3).
+   * De argumenten overschrijven de instellingen voor deze ene stap (compatibel met bestaande oproepen).
+   */
+  step(dt: number, maxIt = this.settings.maxIterations, tolKg = this.settings.tolerance): void {
+    const S = this.settings;
     for (const e of this.elements) e.prepare(dt);
     const free = this.nodes.filter((n) => !n.fixed);
     const idx = new Map<PressNode, number>();
@@ -277,6 +308,13 @@ export class GasNetwork {
     const kc = free.map((n) => n.kcomp / dt);
     let it = 0;
     let res = 0;
+    let worst = -1;
+    let prevF = -1;
+    let lam = 1;
+    let prevP: number[] = [];
+    let prevStep: Float64Array = new Float64Array(0);
+    this.backtracks = 0;
+    this.converged = false;
     for (; it < maxIt; it++) {
       const A = Array.from({ length: N }, () => new Float64Array(N));
       const r = new Float64Array(N); // residu: Σin − Σuit − K(p−p0)
@@ -302,19 +340,48 @@ export class GasNetwork {
         }
       }
       res = 0;
-      for (let i = 0; i < N; i++) res = Math.max(res, Math.abs(r[i]));
-      if (res < tolKg) break;
+      worst = -1;
+      let f = 0;
+      for (let i = 0; i < N; i++) {
+        const a = Math.abs(r[i]);
+        f += 0.5 * r[i] * r[i];
+        if (a > res) { res = a; worst = i; }
+      }
+      if (res < tolKg) {
+        this.converged = true;
+        break;
+      }
+      // line search: de vorige stap nam f = ½|r|² niet voldoende af → terugstappen langs dezelfde richting
+      if (prevF >= 0 && f > prevF * (1 - 2 * S.alpha * lam) && this.backtracks < S.maxBacktracks) {
+        const lq = (prevF * lam * lam) / Math.max(1e-300, f - prevF + 2 * prevF * lam);
+        const ln = Math.min(0.5 * lam, Math.max(0.1 * lam, lq));
+        free.forEach((n, i) => {
+          n.p = Math.min(S.maxPressure, Math.max(S.minPressure, prevP[i] + ln * prevStep[i]));
+        });
+        lam = ln;
+        this.backtracks++;
+        continue;
+      }
       const dP = solveDense(A, r);
-      // demping: max. 300 Pa per iteratie
+      // demping: max. drukverandering per iteratie
       let mx = 0;
       for (let i = 0; i < N; i++) mx = Math.max(mx, Math.abs(dP[i]));
-      const f = mx > 300 ? 300 / mx : 1;
+      const fd = mx > S.maxStep ? S.maxStep / mx : 1;
+      prevF = f;
+      prevP = free.map((n) => n.p);
+      prevStep = dP.map((x) => fd * x);
+      lam = 1;
       free.forEach((n, i) => {
-        n.p = Math.max(5e4, n.p + f * dP[i]);
+        n.p = Math.min(S.maxPressure, Math.max(S.minPressure, n.p + fd * dP[i]));
       });
     }
     this.iterations = it;
     this.residual = res;
+    this.worstNode = worst >= 0 ? free[worst].tag : null;
+    if (!this.converged) {
+      this.failures++;
+      this.onNonConvergence?.({ network: this.name, residual: res, worstNode: this.worstNode, iterations: it });
+    }
     for (const nd of this.nodes) nd.netFlow = 0;
     for (const e of this.elements) {
       e.from.netFlow -= e.m;

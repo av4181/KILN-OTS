@@ -159,12 +159,12 @@ export function buildBurnerUnit(o: BurnerUnitOpts): BurnerUnit {
   const lfoAir = (): number => k.fuels.get('LFO').airStoichNm3;
   // ── extra vergrendelingen: lambda-bewaking (BMS-beschrijving "Supervision Lambda"), klepterugmelding (FD 02.10 forced stop), installatie ──
   const LAMBDA_MIN = 0.9, LAMBDA_T = 10;
-  let lambdaLowT = 0;
+  const S = o.plant.state.add(`burnerUnit.${o.unit}`, { lambdaLowT: 0, tcvCmd: 0 });
   const lambda = (): number => {
     const st = plant.ai(`FIA-${n}003`).pv * lfoAir();
     return st > 1 ? ficasAir.pv / st : 9.99;
   };
-  seq.addCause({ id: 'LAMBDA', text: `Lambda-bewaking ${unit}: branderlucht ${o.airTag} < ${LAMBDA_MIN} × stoichiometrisch (${LAMBDA_T} s)`, active: () => lambdaLowT >= LAMBDA_T });
+  seq.addCause({ id: 'LAMBDA', text: `Lambda-bewaking ${unit}: branderlucht ${o.airTag} < ${LAMBDA_MIN} × stoichiometrisch (${LAMBDA_T} s)`, active: () => S.lambdaLowT >= LAMBDA_T });
   seq.addCause({ id: 'ZS', text: `Terugmeldfout BMS-klep (ZSO/ZSC XV-${n}005/06/07/08)`, active: (_io, s) => s.running && bmsValves.some(([d]) => d.failActive) });
   for (const t of o.trips ?? []) {
     seq.addCause({ id: t.id, text: t.text, active: (_io, s) => s.running && t.active() });
@@ -185,7 +185,6 @@ export function buildBurnerUnit(o: BurnerUnitOpts): BurnerUnit {
   sic.track = () => (fan.run ? null : 0);
   picas.track = () => (fan.running ? null : 40);
   /** TCV-0x001 stand [%] */
-  let tcvCmd = 0;
   return {
     n, unit, skid, seq, io, mFan, sic, picas, ficasAir, ficasClean, ficasPilot, bmsValves, ais,
     aux: { air: airXv, clean: cleanXv, pilotAir: pilotAirXv, ign },
@@ -195,7 +194,7 @@ export function buildBurnerUnit(o: BurnerUnitOpts): BurnerUnit {
     lambda,
     pre(dt: number): void {
       const ch = o.chamber;
-      lambdaLowT = seq.released && io.out.fvForce === null && plant.ai(`FIA-${n}003`).pv > 50 && lambda() < LAMBDA_MIN ? lambdaLowT + dt : 0;
+      S.lambdaLowT = seq.released && io.out.fvForce === null && plant.ai(`FIA-${n}003`).pv > 50 && lambda() < LAMBDA_MIN ? S.lambdaLowT + dt : 0;
       io.flameA = bi.status === 'GOOD' ? bi.pv : 0;
       io.flameB = ba.status === 'GOOD' ? ba.pv : 0;
       io.airFlow = o.airFlow();
@@ -228,11 +227,11 @@ export function buildBurnerUnit(o: BurnerUnitOpts): BurnerUnit {
         mFan.sp = mFan.casSp;
       }
       // TCV-0x001: BMS-forcering (laagvuur, dicht, valve proving) of de temperatuurregeling
-      tcvCmd = io.out.fvForce ?? (seq.released ? Math.max(seq.cfg.lowFirePos, Math.min(100, o.demand())) : 0);
+      S.tcvCmd = io.out.fvForce ?? (seq.released ? Math.max(seq.cfg.lowFirePos, Math.min(100, o.demand())) : 0);
       // model
       for (const [d, v] of bmsValves) v.signal = d.sp;
       skid.igniter = ign.sp === 1;
-      skid.tcv.signal = tcvCmd / 100;
+      skid.tcv.signal = S.tcvCmd / 100;
       skid.airSup.signal = airXv.sp;
       skid.cleanXv.signal = cleanXv.sp;
       skid.pilotAirXv.signal = pilotAirXv.sp;

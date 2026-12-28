@@ -95,20 +95,21 @@ export function buildIdFanUnit(plant: Plant, k: ProcessPlant, fgt: FgtTrain, hv:
   // ── beveiliging en startregel ──
   const t = { brg: 0, wdg: 0, vib: 0 };
   const lastTrip = { text: '' };
-  let inhibitText: string | null = null;
+  plant.state.add('idFanUnit.timers', { t, lastTrip });
+  const ST = plant.state.add('idFanUnit', { inhibitText: null as string | null });
   const prot = (id: keyof typeof t, text: string): void => kit.cond(motor, id.toUpperCase(), text, () => t[id] >= IDF_PROT.delay);
   prot('brg', 'Bearing temperature HH (TIA-14001 / TIA-14002)');
   prot('wdg', 'Motor winding temperature HH (TIA-14003)');
   prot('vib', 'Vibration HH (VIA-14001 / VIA-14002)');
   kit.cond(motor, 'VSD', 'VSD / motor protection fault (EA-14001)', () => fan.tripped);
-  kit.cond(motor, 'INHIBIT', 'HV motor restart inhibit (starts per hour)', () => motor.sp === 1 && motor.position < 0.5 && inhibitText !== null);
+  kit.cond(motor, 'INHIBIT', 'HV motor restart inhibit (starts per hour)', () => motor.sp === 1 && motor.position < 0.5 && ST.inhibitText !== null);
   const eaDef: AlarmDef = { module: 'M-14001', param: 'EA-14001', description: 'ID fan VSD / HV motor fault', unit: U, area: plant.ctx.area, node: plant.ctx.node, type: 'PROCESS', priority: 'CRITICAL' };
   const inhDef: AlarmDef = { module: 'M-14001', param: 'RESTART_INHIBIT', description: 'ID fan HV motor restart inhibit', unit: U, area: plant.ctx.area, node: plant.ctx.node, type: 'PROCESS', priority: 'ADVISORY' };
 
   const running = (): boolean => motor.position > 0.9 && !motor.blockOn && fan.running;
   return {
     motor, sic, hv, lastTrip, running,
-    inhibit: () => inhibitText,
+    inhibit: () => ST.inhibitText,
     pre(dt) {
       t.brg = tb1.pv > IDF_PROT.tBrgHH || tb2.pv > IDF_PROT.tBrgHH ? t.brg + dt : 0;
       t.wdg = tw.pv > IDF_PROT.tWdgHH ? t.wdg + dt : 0;
@@ -118,10 +119,10 @@ export function buildIdFanUnit(plant: Plant, k: ProcessPlant, fgt: FgtTrain, hv:
       // startregel: bepaald zolang de motor stilstaat (niet tijdens het starten)
       if (motor.sp === 0 && motor.position < 0.1) {
         const max = o.hot ? IDF_PROT.startsHot : IDF_PROT.startsCold;
-        inhibitText = o.startsLastHour >= max ? `${o.startsLastHour} starts in the last hour (${o.hot ? 'hot' : 'cold'} motor: max ${max})` : null;
-      } else if (motor.position > 0.9) inhibitText = null;
+        ST.inhibitText = o.startsLastHour >= max ? `${o.startsLastHour} starts in the last hour (${o.hot ? 'hot' : 'cold'} motor: max ${max})` : null;
+      } else if (motor.position > 0.9) ST.inhibitText = null;
       plant.alarms.set(eaDef, fan.tripped, 'ID fan VSD / HV motor fault (EA-14001)', null);
-      plant.alarms.set(inhDef, inhibitText !== null && motor.sp === 0, `ID fan restart inhibit: ${inhibitText ?? ''}`, null);
+      plant.alarms.set(inhDef, ST.inhibitText !== null && motor.sp === 0, `ID fan restart inhibit: ${ST.inhibitText ?? ''}`, null);
       // HS-motor: thermisch/elektrisch op de toestand van de ventilator
       hv.step(dt, { on: motor.position > 0.5 && !motor.blockOn && !fan.tripped, speed: fan.speed, shaftKw: fan.power, tGas: k.idfGas?.t ?? 60, tAmb: k.d.ambientT, fanDegrade: fan.degrade });
     },

@@ -12,6 +12,8 @@
 import type { GuideDef, GuideStep, ScenarioDef, ScenarioEngine, World } from './engine';
 import type { FuelSpec } from '../model/process/thermo/fuel';
 import { setPlantDark } from '../controller/kilnWorld';
+import { compileScenario, type ScenarioScript } from './script';
+import k7Script from './scripts/k7-tour.json';
 
 const dcSp = (t: World, tag: string): number => t.plant.dc(tag).sp;
 const dcPv = (t: World, tag: string): number | null => t.plant.dc(tag).pv;
@@ -727,4 +729,9 @@ const K7_GUIDE: ScenarioDef = {
   },
 };
 
-export const SCENARIOS: ScenarioDef[] = [K1_GUIDE, K2_GUIDE, K3_GUIDE, K4, K6, K7_GUIDE];
+/** K7 als TypeScript (oorspronkelijke versie): enkel nog voor de gelijkwaardigheidstest met het script */
+export const K7_TS = K7_GUIDE;
+/** K7 als scenarioscript (configuratie): `scripts/k7-tour.json` */
+export const K7_SCRIPT = compileScenario(k7Script as ScenarioScript);
+
+export const SCENARIOS: ScenarioDef[] = [K1_GUIDE, K2_GUIDE, K3_GUIDE, K4, K6, K7_SCRIPT];

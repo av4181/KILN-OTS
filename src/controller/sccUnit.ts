@@ -106,7 +106,8 @@ export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () =>
   // ── noodschoorsteen ──
   const xvRelease = kit.dc('XV-04001', 'SCC emergency release valve (SPLC, ZSO/ZSC-04001)', U.SCC, 'VALVE', VALVE_CFG, 0, 'Operated by UC-04001 (emergency release logic)');
   const release = { latched: false, cause: null as string | null, test: false };
-  let o2T = 0;
+  plant.state.add('sccUnit.release', release);
+  const S = plant.state.add('sccUnit', { o2T: 0, rotLostT: 0 });
   // ── C-04001 natte ontslakker ──
   const mWac = kit.dc('M-04002', 'C-04001 submerged ash conveyor drive (XL-04002)', U.WAC, 'MOTOR', MOTOR_CFG, 0);
   mWac.meter = { amps: () => (k.wac.running ? 4 + 0.08 * k.wac.load : 0), rpm: () => (k.wac.running ? 1450 * k.wac.speedRef : 0) };
@@ -117,13 +118,12 @@ export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () =>
   kit.ai('LSH-04002', 'C-04001 level high (LS-04002)', U.WAC, '-', 0, 1, [W('WARNING', 'HI_ALM', 0.5)], () => (k.wac.level > 92 ? 1 : 0), 0, 0.1);
   kit.ai('LSL-04001', 'C-04001 level low (LS-04001)', U.WAC, '-', 0, 1, [W('WARNING', 'HI_ALM', 0.5)], () => (k.wac.level < 15 ? 1 : 0), 0, 0.1);
   const xvWater = kit.dc('XV-04002', 'C-04001 water make-up (FC)', U.WAC, 'VALVE', VALVE_CFG, 0, 'Operated by LY-04001 (level on/off)');
-  let rotLostT = 0;
-  kit.cond(mWac, 'SLL', 'No chain movement (SIAS-04001 SLL, 15 s)', () => rotLostT > 15);
+  kit.cond(mWac, 'SLL', 'No chain movement (SIAS-04001 SLL, 15 s)', () => S.rotLostT > 15);
   kit.cond(mWac, 'ESD', 'Emergency stop', o.eStop);
 
   const readyDef: AlarmDef = { module: 'UC-04001', param: 'RESET_READY', description: 'Emergency release: cause cleared, reset possible', unit: U.SCC, area: plant.ctx.area, node: plant.ctx.node, type: 'PROCESS', priority: 'ADVISORY' };
   /** actieve oorzaken van UC-04001 (zonder de testknop) */
-  const liveCause = (): string | null => (o.eStop() ? 'Emergency stop' : o.boilerTrip?.() ?? (o2T > 30 ? 'O2 boiler outlet low-low (AIAS-08004 SLL)' : null));
+  const liveCause = (): string | null => (o.eStop() ? 'Emergency stop' : o.boilerTrip?.() ?? (S.o2T > 30 ? 'O2 boiler outlet low-low (AIAS-08004 SLL)' : null));
   const releaseRemedy = (c: string | null): string => {
     if (!c) return 'cause cleared – RESET UC-04001 closes XV-04001';
     if (/Emergency stop/.test(c)) return 'release the emergency stop buttons (S1/S2/S3-02001, HS-100)';
@@ -141,7 +141,7 @@ export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () =>
     if (c) return { ok: false, reason: `UC-04001 reset refused – cause still active: ${c}. Remedy: ${releaseRemedy(c)}` };
     release.latched = false;
     release.cause = null;
-    o2T = 0;
+    S.o2T = 0;
     plant.journal.add({ type: 'EVENT', category: 'PROCESS', area: plant.ctx.area, node: plant.ctx.node, unit: U.SCC, module: 'UC-04001', moduleDesc: 'Emergency release logic', parameter: 'RELEASE', state: 'RESET', desc1: 'XV-04001 closing' });
     return { ok: true };
   };
@@ -159,7 +159,7 @@ export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () =>
     pre(dt: number): void {
       // noodschoorsteen: open op noodstop, ketelbeveiliging (SIS P&ID: trommeldruk SHH, trommelniveau SLL/SHH) of O2
       // laag-laag (30 s); test met HS-04001; blijft open tot reset (operator)
-      o2T = o.o2LL() ? o2T + dt : 0;
+      S.o2T = o.o2LL() ? S.o2T + dt : 0;
       const cause = liveCause() ?? (release.test ? 'Test HS-04001' : null);
       if (cause && !release.latched) {
         release.latched = true;
@@ -177,7 +177,7 @@ export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () =>
       if (tic04.target === 'AUTO') tic04.sp = ticas.sp + 50;
       k.oScaNz.cmd = tic04.out / 100;
       // ontslakker
-      rotLostT = mWac.sp === 1 && !k.wac.rotation ? rotLostT + dt : 0;
+      S.rotLostT = mWac.sp === 1 && !k.wac.rotation ? S.rotLostT + dt : 0;
       k.write('145M015.1.O', mWac.sp === 1 && !mWac.blockOn);
       k.write('145SIC-2350', sicWac.out);
       const lvl = plant.ai('LIAS-04001').pv;

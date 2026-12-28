@@ -99,7 +99,7 @@ export class RotaryKilnPlant {
   /** afvalgas naar de SCC: on/off + regelklep (fractie van max) */
   wasteGas = { hv: false, fv: 0, kgs: 0 };
   // ── gasnetwerk ──
-  readonly net = new GasNetwork();
+  readonly net = new GasNetwork('FLUE-GAS');
   readonly atm: GasNode;
   readonly nKiln: GasNode;
   readonly nDc: GasNode;

@@ -109,6 +109,10 @@ export interface BaghouseOut {
 }
 
 export class Baghouse {
+  /** tag voor de instructeur (malfuncties) */
+  tag = 'S-11001';
+  /** malfunctie: verstopte (verblinde) doeken, drukval van de koek × (1 + blinding) */
+  blinding = 0;
   readonly inputs: BaghouseInputs;
   readonly out: BaghouseOut;
   readonly rowArea: number;
@@ -201,7 +205,7 @@ export class Baghouse {
       }
     }
     const nOn = on.filter(Boolean).length;
-    const dpCake = G > 0 ? Q / G : 0;
+    const dpCake = (G > 0 ? Q / G : 0) * (1 + this.blinding);
     const qComp = new Array(N).fill(0);
     for (let k = 0; k < N; k++) for (let r = 0; r < c.rows; r++) {
       this.rows[k][r].q = G > 0 ? Q * (g[k][r] / G) : 0;
@@ -301,6 +305,26 @@ export class Baghouse {
     return s;
   }
   /** koek van alle rijen samen [kg] */
+  /** malfuncties: doekbreuk per compartiment (fractie ongefilterd) en verblinding */
+  malfunctions(): { id: string; label: string; min: number; max: number; default: number; unit?: string }[] {
+    return [
+      ...this.inputs.leak.map((_, k) => ({ id: `bagLeak${k + 1}`, label: `Doekbreuk compartiment ${k + 1} (fractie ongefilterd)`, min: 0, max: 0.2, default: 0 })),
+      { id: 'blinding', label: 'Verblinde doeken (drukval koek ×(1+x))', min: 0, max: 3, default: 0 },
+    ];
+  }
+  setMalfunction(id: string, v: number): void {
+    if (id === 'blinding') this.blinding = Math.max(0, v);
+    else if (id.startsWith('bagLeak')) {
+      const k = Number(id.slice(7)) - 1;
+      if (k >= 0 && k < this.inputs.leak.length) this.inputs.leak[k] = Math.min(1, Math.max(0, v));
+    }
+  }
+  getMalfunction(id: string): number {
+    if (id === 'blinding') return this.blinding;
+    if (id.startsWith('bagLeak')) return this.inputs.leak[Number(id.slice(7)) - 1] ?? 0;
+    return 0;
+  }
+
   get cakeTotal(): Solids {
     const s = zeroSolids();
     for (const comp of this.rows) for (const row of comp) for (const k of SOLIDS) s[k] += row.cake[k];

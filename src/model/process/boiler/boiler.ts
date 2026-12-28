@@ -227,6 +227,16 @@ function wallKA(o: {
 }
 
 export class WasteHeatBoiler {
+  /** tag voor de instructeur (malfuncties) */
+  tag = 'B-08001';
+  /** malfunctie: lek in een verdamperpijp, debiet bij ontwerpdruk [kg/s]; water van de trommel naar het rookgas */
+  evapLeak = 0;
+  /** malfunctie: trommelveiligheidsklep laat door (fractie van de klepdoorlaat) */
+  psvPassing = 0;
+  /** malfunctie: vervuiling sneller (× de vervuilingssnelheid) */
+  foulingFactor = 1;
+  /** werkelijk lekdebiet in deze stap [kg/s] */
+  leakNow = 0;
   readonly drum: SteamDrum;
   readonly inputs: BoilerInputs = { fwValve: 0, steamValve: 0, ventValve: 0, spray: 0, cbdValve: 0, ibdValve: 0 };
   readonly secs: SecState[];
@@ -668,10 +678,11 @@ export class WasteHeatBoiler {
   }
 
   // ── tijdstap ───────────────────────────────────────────────────────────────────────────────────────────────────────
-  step(dt: number, gas: GasInlet): BoilerOutputs {
+  step(dt: number, gasIn: GasInlet): BoilerOutputs {
     const inp = this.inputs;
-    for (const s of this.secs) s.foulHours += (dt / 3600) * (inp.foulingSpeed ?? 1) * (massFlow(gas.n) > 0.01 ? 1 : 0);
+    for (const s of this.secs) s.foulHours += (dt / 3600) * (inp.foulingSpeed ?? 1) * this.foulingFactor * (massFlow(gasIn.n) > 0.01 ? 1 : 0);
     const p0 = this.drum.state.p;
+    const gas = this.leakInto(gasIn, p0);
     const tFw = inp.fwT ?? this.cfg.feedwater.t;
     const hFw = W.h(Math.max(p0 + 1, 2), tFw);
     // 1–2: gasweg; eerst een doorgang zonder tijd om de medium-temperaturen bij te werken
@@ -691,7 +702,8 @@ export class WasteHeatBoiler {
     const bdf = this.blowdownFlows(p0);
     const bd = bdf.total; // IBD ook koud (aflaten); CBD is 0 zolang niet verzadigd
     this.lastBd = bdf;
-    this.drum.stepDrum(dt, { Q: qEvap, mFeed: this.mFeed, hFeed: hIn, tdsFeed: this.cfg.feedwater.tds, mSteam: this.mSteam + fl.psvDrum, mBlowdown: bd });
+    const psvLeak = this.psvPassing > 0 && this.drum.state.saturated ? valveFlow(this.cfg.drum.psvArea * this.psvPassing, p0, P_ATM, 1 / sat(p0).vg) : 0;
+    this.drum.stepDrum(dt, { Q: qEvap, mFeed: this.mFeed, hFeed: hIn, tdsFeed: this.cfg.feedwater.tds, mSteam: this.mSteam + fl.psvDrum + psvLeak, mBlowdown: bd + this.leakNow });
     // 4: circulatie
     this.circTimer -= dt;
     if (this.circTimer <= 0) {
@@ -707,6 +719,40 @@ export class WasteHeatBoiler {
     this.drum.relaxAlpha(this.drum.state.saturated ? this.alphaTarget(dx) : 0, dt);
     this.out = this.collect(gas, fl.m, fl.main, fl.vent, fl.psv, fl.psvDrum, fl.pOut, bd);
     return this.out;
+  }
+
+  /**
+   * verdamperlek: water uit de trommel stroomt (∝ √druk) naar de gaszijde en verdampt daar. Het rookgas krijgt het
+   * waterdamp erbij en koelt af met de verdampingswarmte; de trommel verliest het water (zoals spuien).
+   */
+  private leakInto(gas: GasInlet, p: number): GasInlet {
+    this.leakNow = 0;
+    if (this.evapLeak <= 0 || p <= P_ATM + 0.05) return gas;
+    const pRef = Math.max(2, 0.9 * this.cfg.drum.psvSet);
+    const m = this.evapLeak * Math.min(1.2, Math.sqrt((p - P_ATM) / (pRef - P_ATM)));
+    this.leakNow = m;
+    const n = Array.from(gas.n);
+    n[I.H2O] += m / 18.0152;
+    const s = sat(p);
+    const cp = Math.max(1e-6, cpFlow(n, gas.t));
+    const q = m * (s.hg - s.hf + 2.0 * Math.max(0, gas.t - s.ts)); // kW: verdampen + oververhitten tot gastemperatuur
+    return { ...gas, n, t: gas.t - q / cp };
+  }
+
+  malfunctions(): { id: string; label: string; min: number; max: number; default: number; unit?: string }[] {
+    return [
+      { id: 'evapLeak', label: 'Lek verdamperpijp (bij ontwerpdruk)', min: 0, max: 2, default: 0, unit: 'kg/s' },
+      { id: 'psvPassing', label: 'Trommelveiligheidsklep laat door', min: 0, max: 0.2, default: 0 },
+      { id: 'foulingFactor', label: 'Versnelde vervuiling (× snelheid)', min: 1, max: 200, default: 1 },
+    ];
+  }
+  setMalfunction(id: string, v: number): void {
+    if (id === 'evapLeak') this.evapLeak = Math.max(0, v);
+    else if (id === 'psvPassing') this.psvPassing = Math.min(1, Math.max(0, v));
+    else if (id === 'foulingFactor') this.foulingFactor = Math.max(0, v);
+  }
+  getMalfunction(id: string): number {
+    return id === 'evapLeak' ? this.evapLeak : id === 'psvPassing' ? this.psvPassing : id === 'foulingFactor' ? this.foulingFactor : 0;
   }
 
   private collect(gas: GasInlet, m: number, main: number, vent: number, psv: number, psvDrum: number, pOut = this.drum.state.p, bd = 0): BoilerOutputs {

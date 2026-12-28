@@ -100,6 +100,7 @@ export function buildBfwUnit(plant: Plant, ws: WaterSteamCycle): BfwUnit {
     .limits.gate = inService;
 
   const autoStandby = { bfw: true, transfer: true };
+  plant.state.add('bfwUnit.autoStandby', autoStandby);
   /** reservepomp: start de andere pomp als de lopende uitvalt (trip/blokkering, geen pomp meer in bedrijf; 5 s) of de
    *  persdruk laag blijft terwijl er een pomp draait (10 s). Een pomp die de operator stopt, start de reserve niet. */
   const standby = (grp: [DiscreteDevice, DiscreteDevice], low: () => boolean, name: string, t: { v: number }, dt: number): void => {
@@ -115,6 +116,7 @@ export function buildBfwUnit(plant: Plant, ws: WaterSteamCycle): BfwUnit {
     t.v = 0;
   };
   const tB = { v: 0 }, tT = { v: 0 };
+  plant.state.add('bfwUnit.timers', { tB, tT });
 
   return {
     licas01, licas03, pica07, tica06, transfer, bfw, autoStandby,

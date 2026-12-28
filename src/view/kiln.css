@@ -266,3 +266,7 @@ table.comp td.num { text-align: right; font-family: Consolas, monospace; }
 .el-row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 2px 0; border-bottom: 1px dotted #c7cfdb; }
 .el-row .el-k { color: var(--ink-2); }
 .el-row .vb-v { font-family: var(--mono, monospace); text-align: right; }
+/* instructeurslade – snapshots en startcondities */
+.inst-note { font-size: 11px; color: #475569; margin: 2px 0 4px; line-height: 1.35; }
+.inst-wide { max-width: 100%; min-width: 0; flex: 1; font-size: 11px; }
+.inst-grp .inst-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 3px 0; }
