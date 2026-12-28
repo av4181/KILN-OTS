@@ -67,6 +67,7 @@ import { buildElectricalUnit } from './electricalUnit';
 import type { ElectricalSystem } from '../model/process/electrical/electrical';
 import { buildTracerUnit } from './tracerUnit';
 import { buildDenoxUnit } from './denoxUnit';
+import { CauseEffect } from '../model/control/ce';
 
 /** ID-fan-toerental (%) tijdens een SIS-trip / open noodschoorsteen */
 export const ID_FAN_SIS_MIN = 25;
@@ -396,7 +397,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   const hatch = dc('XV-01011', 'Kiln hatch / sliding blade valve (ZSO-01011 / ZC-01012)', U.CHUTE, 'VALVE', { ...CYL_CFG, transitTime: 7 }, 0);
   cond(hatch, 'DOOR', 'Sliding door not closed (ZC-01014)', () => !f.doorClosed);
   cond(hatch, 'FLAPS', 'Lower flaps not closed', () => hatch.sp === 0 && !f.lowerClosed);
-  cond(hatch, 'PERM', 'Feeding permissive: kiln at temperature (SEQ-02001 RUN, TIA-02001 ≥ 850 °C)', () => hatch.sp === 0 && !io.out.wasteRelease);
+  cond(hatch, 'PERM', 'Feeding permissive: kiln at temperature (SEQ-02001 RUN, TIA-02001 ≥ 850 °C)', () => hatch.sp === 0 && !ceOk('KILN_TEMP'));
   cond(hatch, 'PHH', 'Kiln pressure high (PICS-02001)', () => hatch.sp === 0 && io.pChamberHH);
   cond(hatch, 'FGT', 'Reject feed not released by the flue gas treatment (C&E)', () => hatch.sp === 0 && !!fgtu.releaseBlock());
   const door = dc('XV-01013', 'Drum loading sliding door (ZSO-01013 / ZC-01014)', U.DRUM, 'VALVE', { ...CYL_CFG, transitTime: 6 }, 0);
@@ -616,36 +617,102 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   const l04002b = buildLanceUnit(plant, { ...mkLine('L-04002B', 'SCC HCV halogen waste', tg('PIA-06003', 'XV-06003', 'XV-06004', 'FICA-06002', 'FCV-06002', 'PIA-06004'), 'EM-06002', halo(sccFlame), heat(() => ticas.out)), atom: { xv: 'XV-06009', fic: 'FIAS-06005', ft: 'FT-06005', nomNm3h: 90, shared: l04002a.line } }, l04002a);
   const lances = [l02001, l02002, l02003a, l02003b, l04001, l04002a, l04002b];
 
-  /** waarom het kiln-luik niet open mag: noodstop, BMS-trip, BMS niet in RUN of kiln/SCC niet op temperatuur */
+  /*
+   * C&E-01005 afvalvoeding (C&E 03.1, FD 02.0 §3.6 "reject feed released"): elke oorzaak geeft de melding die de
+   * operator ziet. De volgorde is de prioriteit van de melding. De eerste zes zijn veiligheidsfuncties (noodstop, BMS,
+   * noodschoorsteen): ze blokkeren ook een lopende cyclus vóór het luik opengaat en kunnen niet overbrugd worden. De
+   * andere kunnen op het C&E-scherm geïnhibeerd worden (of het effect overbrugd), altijd met een reden.
+   */
+  const feedCauses: { id: string; text: string; hard?: boolean; check: () => string | null; explain: string; tag?: string }[] = [
+    { id: 'ESD_FIELD', hard: true, text: 'Emergency stop S1/S2/S3-02001 pressed', tag: 'S1-02001',
+      check: () => { const pressed = (['S1-02001', 'S2-02001', 'S3-02001'] as const).filter((_, i) => esd.s[i]); return pressed.length ? `Emergency stop ${pressed.join(', ')} pressed – release it on the KILN display` : null; },
+      explain: 'A field emergency stop stops all feeding. Safety function: it cannot be bypassed. Find out why it was pressed before releasing it.' },
+    { id: 'ESD_BMS', hard: true, text: 'Emergency stop HS-100 (BMS) pressed', check: () => (esd.hs100 ? 'Emergency stop pressed' : null),
+      explain: 'Emergency stop from the BMS display. Safety function: it cannot be bypassed.' },
+    { id: 'SCC_RELEASE', hard: true, text: 'SCC emergency release XV-04001 open', tag: 'XV-04001',
+      check: () => (sccu.release.latched ? `SCC emergency release XV-04001 open (${sccu.release.cause ?? ''}) – RESET UC-04001 on the BMS or SCC display` : null),
+      explain: 'With the emergency stack open the flue gas bypasses the boiler and the flue gas treatment. Every kilogram of waste would go untreated to atmosphere. Safety function: it cannot be bypassed.' },
+    { id: 'BMS_KILN_TRIP', hard: true, text: 'Kiln burner SEQ-02001 tripped', tag: 'SEQ-02001',
+      check: () => (seq.tripped ? `SEQ-02001 tripped (first-out: ${seq.firstOut ?? '?'}) – RESET and restart the burner on the BMS display` : null),
+      explain: 'Without a proven flame the kiln may not receive fuel or waste (EN 746-2). Safety function: it cannot be bypassed.' },
+    { id: 'BMS_KILN_RUN', hard: true, text: 'Kiln burner SEQ-02001 not in RUN', tag: 'SEQ-02001',
+      check: () => (seq.step !== 95 && !seq.onOffCycle ? `SEQ-02001 not in RUN (step ${String(seq.step).padStart(3, '0')} ${seq.stepName}) – feeding needs the burner at temperature` : null),
+      explain: 'The BMS releases waste only in RUN (step 095), after purge, ignition and heat-up. Safety function: it cannot be bypassed.' },
+    { id: 'BMS_SCC_TRIP', hard: true, text: 'SCC burner SEQ-04001 tripped', tag: 'SEQ-04001',
+      check: () => (scc.seq.tripped ? `SEQ-04001 tripped (first-out: ${scc.seq.firstOut ?? '?'}) – SCC support burner needed for 1100 °C; restart B-04001` : null),
+      explain: 'Halogenated waste (> 1 % Cl) needs 1100 °C during 2 s (IED art. 50); without the SCC burner this is not guaranteed. Safety function: it cannot be bypassed.' },
+    { id: 'FGT', text: 'Flue gas treatment not ready (C&E 03.1)', tag: 'HGF',
+      check: () => { const fb = fgtu.releaseBlock(); return fb ? `Flue gas treatment: ${fb}` : null; },
+      explain: 'Bag filter in operation, pressures and temperatures within limits, lime dosing and emergency water available. Bypassing risks emission limit violations and a bag filter fire (hot or burning particles on the bags).' },
+    { id: 'KILN_TEMP', text: 'Kiln not at temperature (TICS-04002)', tag: 'TICS-04002',
+      check: () => (!io.out.wasteRelease ? `Kiln not at temperature (TICS-04002 ${tic.pv.toFixed(0)} °C, release ≥ ${KILN_SEQ_CFG.heat.sp - 50} °C)` : null),
+      explain: 'IED art. 50: waste may only be fed when the combustion gas reaches at least 850 °C (1100 °C for halogenated waste) for 2 s. Bypassing gives incomplete combustion (CO, TOC, dioxins) and is a breach of the permit.' },
+    { id: 'FRONT_COLD', text: 'Kiln front too cold for ignition (TIA-02001)', tag: 'TIA-02001',
+      check: () => (S.kilnFrontCold ? `Kiln front too cold for ignition (TIA-02001 ${tia.pv.toFixed(0)} °C < ${KILN_FRONT.block} °C, release ≥ ${KILN_FRONT.release} °C) – waste would accumulate and flash; TIC-02001 is heating up` : null),
+      explain: 'A cold kiln front does not ignite the waste: it accumulates and then ignites all at once, giving a pressure surge and flue gas escaping at the seals and the hatch.' },
+    { id: 'SCC_850', text: 'SCC below 850 °C (TICAS-04001)', tag: 'TICAS-04001',
+      check: () => (ticas.pv < 850 ? `SCC below 850 °C (TICAS-04001 ${ticas.pv.toFixed(0)} °C) – start / raise the SCC burner B-04001` : null),
+      explain: 'Legal minimum temperature of the secondary combustion chamber (IED art. 50). Bypassing means feeding waste without guaranteed burnout of the gases.' },
+    { id: 'KILN_P_HH', text: 'Kiln pressure high (PICS-02001)', tag: 'PICS-02001',
+      check: () => (io.pChamberHH ? 'Kiln pressure high (PICS-02001)' : null),
+      explain: 'Positive pressure in the kiln pushes flue gas out at the seals; opening the feed hatch then blows flue gas and flames into the feed chute.' },
+    { id: 'IDF_OFF', text: 'ID fan not running', tag: 'M-14001',
+      check: () => (!k.fIdf.running ? 'ID fan not running' : null),
+      explain: 'Without the ID fan there is no draught: the kiln goes positive and flue gas escapes.' },
+    { id: 'IDF_MAX', text: 'ID fan at maximum speed', tag: 'SIC-14001',
+      check: () => (k.fIdf.speed > 0.95 ? `ID fan at maximum speed (${(100 * k.fIdf.speed).toFixed(0)} %) – no draught reserve` : null),
+      explain: 'Every push releases a gas surge; at maximum speed the ID fan has no reserve to keep the kiln under negative pressure.' },
+    { id: 'PAF_OFF', text: 'Primary air fan F-02001 not running', tag: 'M-02001',
+      check: () => (mPaf.pv !== 1 ? 'Primary air fan F-02001 (M-02001) not running' : null),
+      explain: 'Without primary air the waste pyrolyses instead of burning: CO peaks and unburnt material in the bottom ash.' },
+    { id: 'SCCAIR_OFF', text: 'SCC air fan F-04001 not running', tag: 'M-04001',
+      check: () => (plant.dc('M-04001').pv !== 1 ? 'SCC air fan F-04001 (M-04001) not running' : null),
+      explain: 'The secondary air completes the burnout of the gases from the kiln. Without it CO and TOC rise at the SCC outlet.' },
+    { id: 'AIR_LL', text: 'Primary air flow low-low (FICAS-02001)', tag: 'FICAS-02001',
+      check: () => (ficas.pv < KILN_SEQ_CFG.fsll ? `Primary air flow low-low (FICAS-02001 ${ficas.pv.toFixed(0)} Nm³/h)` : null),
+      explain: 'Too little combustion air for the waste load: sub-stoichiometric combustion, CO and soot.' },
+    { id: 'KILN_T_HH', text: 'Kiln temperature too high (TIA-02001 > 1150 °C)', tag: 'TIA-02001',
+      check: () => (tia.pv > 1150 ? `Kiln temperature too high (TIA-02001 ${tia.pv.toFixed(0)} °C > 1150 °C)` : null),
+      explain: 'More waste raises the temperature further: the refractory lining is damaged and the ash starts to melt and stick (rings, slag).' },
+    { id: 'KILN_OUT_HH', text: 'Kiln outlet temperature too high (TICS-04002 > 1200 °C)', tag: 'TICS-04002',
+      check: () => (tic.pv > 1200 ? `Kiln outlet temperature too high (TICS-04002 ${tic.pv.toFixed(0)} °C > 1200 °C)` : null),
+      explain: 'Overheating at the kiln outlet damages the outlet seal and the refractory of the ash chute.' },
+    { id: 'SCC_T_HH', text: 'SCC temperature too high (TICAS-04001 > 1250 °C)', tag: 'TICAS-04001',
+      check: () => (ticas.pv > 1250 ? `SCC temperature too high (TICAS-04001 ${ticas.pv.toFixed(0)} °C > 1250 °C)` : null),
+      explain: 'Above 1250 °C the SCC refractory and the first boiler pass are at risk; the SIS opens the emergency stack at the high-high limit.' },
+    { id: 'O2_LOW', text: 'O2 low (AIAS-08004 < 4 %)', tag: 'AIAS-08004',
+      check: () => (plant.ai('AIAS-08004').status === 'GOOD' && pv('AIAS-08004') < 4 ? `O2 low (AIAS-08004 ${pv('AIAS-08004').toFixed(1)} % < 4 %)` : null),
+      explain: 'Too little excess air at the boiler outlet: incomplete combustion (CO), and a new batch makes it worse.' },
+    { id: 'KILN_ROT', text: 'Kiln not rotating at normal speed', tag: 'SIC-02003',
+      check: () => (drive.some((d) => d.pv !== 1) || k.drive.rpm < 0.9 * KILN.sp3 ? `Kiln not rotating at normal speed (both drives, ≥ ${(0.9 * KILN.sp3).toFixed(2)} rpm; now ${k.drive.rpm.toFixed(2)} rpm)` : null),
+      explain: 'A kiln that does not rotate does not transport or mix the bed: waste piles up at the inlet and the shell overheats locally.' },
+    { id: 'WAC_OFF', text: 'Wet ash conveyor C-04001 not running', tag: 'M-04002',
+      check: () => (plant.dc('M-04002').pv !== 1 ? 'Wet ash conveyor C-04001 (M-04002) not running' : null),
+      explain: 'The bottom ash falls into the water bath of C-04001. Without the conveyor the slag piles up under the kiln outlet and blocks it.' },
+    { id: 'WAC_LEVEL', text: 'Wet ash conveyor water level low (LIAS-04001)', tag: 'LIAS-04001',
+      check: () => (plant.ai('LIAS-04001').pv < 35 ? 'Wet ash conveyor water level low (LIAS-04001)' : null),
+      explain: 'The water bath seals the kiln outlet against false air and quenches the hot ash; with a low level hot ash and air enter the system.' },
+  ];
+  const feedCe = new CauseEffect('CE-01005');
+  feedCe.description = 'C&E-01005 WASTE FEEDING – FEED RELEASE (C&E 03.1, FD 02.0 §3.6)';
+  feedCe.logCauses = false;
+  feedCe.addEffect('HATCH', 'Feed hatch blocked (cycle held before the hatch opens)', false, { protected: true,
+    explain: 'Stops a running feeding cycle before the hatch opens (EM-01005 step 7–8). Safety function: it cannot be overridden.' });
+  feedCe.addEffect('RELEASE', 'Waste feed release (reject feed released)', false, {
+    explain: 'Blocks the start of a new feeding cycle and the opening of the feed hatch. An override allows feeding while the causes are still present – only with a written reason, and as short as possible.' });
+  for (const c of feedCauses) feedCe.addCause(c.id, c.text, c.hard ? ['HATCH', 'RELEASE'] : ['RELEASE'], () => c.check() !== null, undefined, { explain: c.explain, protected: !!c.hard, detail: c.check, tag: c.tag });
+  plant.addCauseEffect(feedCe);
+  /** de oorzaak blokkeert niet (niet actief, geïnhibeerd of het effect RELEASE overbrugd) */
+  const ceOk = (...ids: string[]): boolean => feedCe.overridden.has('RELEASE') || ids.every((id) => !feedCe.causeBlocking(id));
+  /** waarom het kiln-luik niet open mag (eerste blokkerende oorzaak in volgorde van prioriteit) */
   const feedBlockReason = (hardOnly = false): string | null => {
-    const pressed = (['S1-02001', 'S2-02001', 'S3-02001'] as const).filter((_, i) => esd.s[i]);
-    if (pressed.length) return `Emergency stop ${pressed.join(', ')} pressed – release it on the KILN display`;
-    if (esd.hs100) return 'Emergency stop pressed';
-    if (sccu.release.latched) return `SCC emergency release XV-04001 open (${sccu.release.cause ?? ''}) – RESET UC-04001 on the BMS or SCC display`;
-    if (seq.tripped) return `SEQ-02001 tripped (first-out: ${seq.firstOut ?? '?'}) – RESET and restart the burner on the BMS display`;
-    if (seq.step !== 95 && !seq.onOffCycle) return `SEQ-02001 not in RUN (step ${String(seq.step).padStart(3, '0')} ${seq.stepName}) – feeding needs the burner at temperature`;
-    // SCC-steunbrander uit bedrijf: de 1100 °C (halogeenhoudend afval > 1 % Cl, IED art. 50) is niet meer gegarandeerd
-    if (scc.seq.tripped) return `SEQ-04001 tripped (first-out: ${scc.seq.firstOut ?? '?'}) – SCC support burner needed for 1100 °C; restart B-04001`;
-    if (hardOnly) return null; // tijdelijke blokkeringen: de cyclus wacht in stap 8
-    // C&E 03.1: oorzaken in de rookgasreiniging die "reject feed released" op 0 zetten
-    { const fb = fgtu.releaseBlock(); if (fb) return `Flue gas treatment: ${fb}`; }
-    if (!io.out.wasteRelease) return `Kiln not at temperature (TICS-04002 ${tic.pv.toFixed(0)} °C, release ≥ ${KILN_SEQ_CFG.heat.sp - 50} °C)`;
-    if (S.kilnFrontCold) return `Kiln front too cold for ignition (TIA-02001 ${tia.pv.toFixed(0)} °C < ${KILN_FRONT.block} °C, release ≥ ${KILN_FRONT.release} °C) – waste would accumulate and flash; TIC-02001 is heating up`;
-    if (ticas.pv < 850) return `SCC below 850 °C (TICAS-04001 ${ticas.pv.toFixed(0)} °C) – start / raise the SCC burner B-04001`;
-    if (io.pChamberHH) return 'Kiln pressure high (PICS-02001)';
-    // FD 02.0 §3.6 "reject feed released" (equivalenten)
-    if (!k.fIdf.running) return 'ID fan not running';
-    if (k.fIdf.speed > 0.95) return `ID fan at maximum speed (${(100 * k.fIdf.speed).toFixed(0)} %) – no draught reserve`;
-    if (mPaf.pv !== 1) return 'Primary air fan F-02001 (M-02001) not running';
-    if (plant.dc('M-04001').pv !== 1) return 'SCC air fan F-04001 (M-04001) not running';
-    if (ficas.pv < KILN_SEQ_CFG.fsll) return `Primary air flow low-low (FICAS-02001 ${ficas.pv.toFixed(0)} Nm³/h)`;
-    if (tia.pv > 1150) return `Kiln temperature too high (TIA-02001 ${tia.pv.toFixed(0)} °C > 1150 °C)`;
-    if (tic.pv > 1200) return `Kiln outlet temperature too high (TICS-04002 ${tic.pv.toFixed(0)} °C > 1200 °C)`;
-    if (ticas.pv > 1250) return `SCC temperature too high (TICAS-04001 ${ticas.pv.toFixed(0)} °C > 1250 °C)`;
-    if (plant.ai('AIAS-08004').status === 'GOOD' && pv('AIAS-08004') < 4) return `O2 low (AIAS-08004 ${pv('AIAS-08004').toFixed(1)} % < 4 %)`;
-    if (drive.some((d) => d.pv !== 1) || k.drive.rpm < 0.9 * KILN.sp3) return `Kiln not rotating at normal speed (both drives, ≥ ${(0.9 * KILN.sp3).toFixed(2)} rpm; now ${k.drive.rpm.toFixed(2)} rpm)`;
-    if (plant.dc('M-04002').pv !== 1) return 'Wet ash conveyor C-04001 (M-04002) not running';
-    if (plant.ai('LIAS-04001').pv < 35) return 'Wet ash conveyor water level low (LIAS-04001)';
+    for (const c of feedCauses) {
+      if (hardOnly && !c.hard) return null; // tijdelijke blokkeringen: de cyclus wacht in stap 8
+      if (!c.hard && feedCe.overridden.has('RELEASE')) continue;
+      if (feedCe.inhibited.has(c.id)) continue;
+      const m = c.check();
+      if (m) return m;
+    }
     return null;
   };
   // ── equipment modules voeding ────────────────────────────────────────────────────────────────────────────────────────
@@ -663,7 +730,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
       { label: 'Open lower flaps', enter: cyl(lower, 1), done: () => f.lowerOpen, maxTime: 20 },
       { label: 'Drop batch into pusher section', done: after(() => chuteEm, 6), maxTime: 20 },
       { label: 'Close lower flaps', enter: cyl(lower, 0), done: () => f.lowerClosed, maxTime: 20 },
-      { label: 'Wait for feeding permissive (kiln at temperature, flue gas treatment ok)', done: () => io.out.wasteRelease && !io.pChamberHH && !fgtu.releaseBlock() && !S.kilnFrontCold, maxTime: 7200 },
+      { label: 'Wait for feeding permissive (kiln at temperature, flue gas treatment ok)', done: () => ceOk('KILN_TEMP', 'KILN_P_HH', 'FGT', 'FRONT_COLD'), maxTime: 7200 },
       { label: 'Open kiln hatch', enter: cyl(hatch, 1), done: () => f.hatchOpen, maxTime: 25 },
       { label: 'Pusher forward (ZC-01010)', enter: () => { f.ramToIntermediate = false; ram.casCommand(1); }, done: () => f.ramForward, maxTime: 45 },
       { label: 'Pusher back to intermediate position', enter: () => { f.ramToIntermediate = true; ram.casCommand(0); }, done: () => f.ram.pos <= f.cfg.ramIntermediate + 0.02, maxTime: 30 },
@@ -831,7 +898,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     const drumBusy = drumEm.state === 'Running' && drumEm.stepIndex >= 3;
     // batchsturing (WY-01001): de cyclus start pas als de chute het batchgewicht bevat (WIAS-01001 ≥ 95 % van de batch);
     // de doorzet is dus min(apron feeder, batch × cycli/h) – een grotere batch geeft echt een grotere lading
-    if (feedAuto.on && chuteEm.state !== 'Running' && !drumBusy && feedAuto.timer >= period && io.out.wasteRelease && !fgtu.releaseBlock() && !S.kilnFrontCold && pv('WIAS-01001') >= 0.95 * feedAuto.batchKg) {
+    if (feedAuto.on && chuteEm.state !== 'Running' && !drumBusy && feedAuto.timer >= period && ceOk('KILN_TEMP', 'FGT', 'FRONT_COLD') && pv('WIAS-01001') >= 0.95 * feedAuto.batchKg) {
       if (chuteEm.run('CYCLE').ok) feedAuto.timer = 0;
     }
     plant.alarms.set(autoDef, !feedAuto.on && chuteEm.state === 'Failed', 'Feeding cycle failed – auto feeding stopped', null);

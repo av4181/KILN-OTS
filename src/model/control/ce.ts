@@ -20,24 +20,43 @@ export interface Cause {
   derived?: () => boolean;
   /** vertraging in seconden voor de oorzaak telt */
   delay?: number;
+  /** uitleg voor de operator: waarom deze oorzaak bestaat en wat het risico is als ze overbrugd wordt */
+  explain?: string;
+  /** veiligheidsfunctie (SIS/BMS/noodstop): kan niet overbrugd worden */
+  protected?: boolean;
+  /** live toelichting (bv. de actuele meetwaarde en de grens); null als de oorzaak niet actief is */
+  detail?: () => string | null;
+  /** tag waarop de oorzaak berust (voor de faceplate) */
+  tag?: string;
 }
 export interface Effect {
   id: string;
   text: string;
   /** vergrendeld: blijft actief tot een reset */
   latch?: boolean;
+  explain?: string;
+  /** kan niet overbrugd worden */
+  protected?: boolean;
+}
+
+/** waarom een oorzaak geïnhibeerd of een effect overbrugd is: verplicht op het C&E-scherm */
+export interface BypassNote {
+  reason: string;
+  user: string;
+  /** procestijd [s] waarop de overbrugging gezet werd */
+  time: number;
 }
 
 /** journaalregel van de matrix: soort (CAUSE, EFFECT, INHIBIT, OVERRIDE, RESET), id en nieuwe toestand */
-export type CeLogger = (kind: string, id: string, state: string, text: string) => void;
+export type CeLogger = (kind: string, id: string, state: string, text: string, reason?: string, user?: string) => void;
 
 /** vergelijking voor een oorzaak uit configuratie */
 export type CeOp = '>' | '>=' | '<' | '<=' | '==' | '!=';
 
 export interface CeConfig {
   title: string;
-  effects: { id: string; text?: string; latch?: boolean }[];
-  causes: { id: string; text: string; tag?: string; op?: CeOp; value?: number; delay?: number; effects: string[] }[];
+  effects: { id: string; text?: string; latch?: boolean; explain?: string; protected?: boolean }[];
+  causes: { id: string; text: string; tag?: string; op?: CeOp; value?: number; delay?: number; effects: string[]; explain?: string; protected?: boolean }[];
   /** wat een actief effect doet: elke rekenstap `value` naar de tag `to` schrijven */
   writes?: { effect: string; to: string; value: number | boolean }[];
 }
@@ -64,17 +83,23 @@ export class CauseEffect {
   /** true zodra update() gebruikt wordt: dan gelden vertraging, inhibit en vergrendeling */
   private stepped = false;
   logger: CeLogger | null = null;
+  /** ook elke wijziging van een oorzaak loggen (anders enkel effecten en bedieningen) */
+  logCauses = true;
+  /** reden, gebruiker en tijd per inhibit (`inhibit:<id>`) en override (`override:<id>`) */
+  readonly notes = new Map<string, BypassNote>();
+  /** beschrijving van de matrix (titel op het scherm) */
+  description = '';
   /** schrijfacties van effecten (gezet door de plant bij configuratie) */
   readonly actions: { effect: string; apply: () => void }[] = [];
 
   constructor(readonly title: string) {}
 
-  addEffect(id: string, text = id, latch = false): this {
-    this.effects.push({ id, text, latch });
+  addEffect(id: string, text = id, latch = false, meta: Pick<Effect, 'explain' | 'protected'> = {}): this {
+    this.effects.push({ id, text, latch, ...meta });
     return this;
   }
-  addCause(id: string, text: string, effects: string[], derived?: () => boolean, delay?: number): this {
-    this.causes.push({ id, text, derived, delay });
+  addCause(id: string, text: string, effects: string[], derived?: () => boolean, delay?: number, meta: Pick<Cause, 'explain' | 'protected' | 'detail' | 'tag'> = {}): this {
+    this.causes.push({ id, text, derived, delay, ...meta });
     for (const e of effects) {
       if (!this.effects.some((x) => x.id === e)) throw new Error(`C&E: unknown effect ${e}`);
       this.links.add(`${id}|${e}`);
@@ -122,17 +147,29 @@ export class CauseEffect {
   }
 
   // ---------------------------------------------------------------- bediening
-  setInhibit(cause: string, on: boolean): void {
-    if (on === this.inhibited.has(cause)) return;
-    if (on) this.inhibited.add(cause);
-    else this.inhibited.delete(cause);
-    this.log('INHIBIT', cause, on ? 'ON' : 'OFF');
+  /** oorzaak inhibiteren (negeren) met een reden; lukt niet voor een beschermde oorzaak */
+  setInhibit(cause: string, on: boolean, reason = '', user = ''): boolean {
+    const c = this.causes.find((x) => x.id === cause);
+    if (!c || (on && c.protected)) return false;
+    if (on === this.inhibited.has(cause)) return true;
+    if (on) { this.inhibited.add(cause); this.notes.set(`inhibit:${cause}`, { reason, user, time: this.time }); }
+    else { this.inhibited.delete(cause); this.notes.delete(`inhibit:${cause}`); }
+    this.log('INHIBIT', cause, on ? 'ON' : 'OFF', reason, user);
+    return true;
   }
-  setOverride(effect: string, on: boolean): void {
-    if (on === this.overridden.has(effect)) return;
-    if (on) this.overridden.add(effect);
-    else this.overridden.delete(effect);
-    this.log('OVERRIDE', effect, on ? 'ON' : 'OFF');
+  /** effect overbruggen (geforceerd inactief) met een reden; lukt niet voor een beschermd effect */
+  setOverride(effect: string, on: boolean, reason = '', user = ''): boolean {
+    const e = this.effects.find((x) => x.id === effect);
+    if (!e || (on && e.protected)) return false;
+    if (on === this.overridden.has(effect)) return true;
+    if (on) { this.overridden.add(effect); this.notes.set(`override:${effect}`, { reason, user, time: this.time }); }
+    else { this.overridden.delete(effect); this.notes.delete(`override:${effect}`); }
+    this.log('OVERRIDE', effect, on ? 'ON' : 'OFF', reason, user);
+    return true;
+  }
+  /** oorzaak telt mee (actief en niet geïnhibeerd); zonder update() de ruwe toestand */
+  causeBlocking(id: string): boolean {
+    return !this.inhibited.has(id) && this.causeRaw(id);
   }
   /** reset van één vergrendeld effect; lukt alleen als geen oorzaak van dat effect nog actief is */
   reset(effect: string): boolean {
@@ -188,9 +225,10 @@ export class CauseEffect {
     return id;
   }
 
-  private log(kind: string, id: string, state: string): void {
+  private log(kind: string, id: string, state: string, reason?: string, user?: string): void {
+    if (kind === 'CAUSE' && !this.logCauses) return;
     const text = (kind === 'EFFECT' || kind === 'OVERRIDE' || kind === 'RESET' ? this.effects : this.causes).find((x) => x.id === id)?.text ?? id;
-    this.logger?.(kind, id, state, text);
+    this.logger?.(kind, id, state, text, reason, user);
   }
 }
 

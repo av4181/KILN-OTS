@@ -204,8 +204,8 @@ export class Plant {
   addCauseEffect(ceOrCfg: CauseEffect | CeConfig, opts: BlockOpts = {}): CauseEffect {
     const ce = ceOrCfg instanceof CauseEffect ? ceOrCfg : this.buildCe(ceOrCfg);
     if (this.model.block(ce.title)) throw new Error(`blok ${ce.title} bestaat al`);
-    ce.logger = (kind, id, state, text) =>
-      this.journal.add({ type: 'EVENT', category: 'C&E', area: this.ctx.area, node: this.ctx.node, module: ce.title, parameter: `${kind} ${id}`, state, desc1: this.user, desc2: text });
+    ce.logger = (kind, id, state, text, reason, user) =>
+      this.journal.add({ type: kind === 'INHIBIT' || kind === 'OVERRIDE' || kind === 'RESET' ? 'CHANGE' : 'EVENT', category: 'C&E', area: this.ctx.area, node: this.ctx.node, module: ce.title, parameter: `${kind} ${id}`, state, desc1: user || this.user, desc2: reason ? `${text} – reason: ${reason}` : text });
     this.causeEffects.set(ce.title, ce);
     const tags = (): Tag[] => [
       ...ce.causes.map((c): Tag => ({ name: `cause.${c.id}`, type: 'o', description: c.text, get: () => ce.causeActive(c.id) })),
@@ -220,7 +220,7 @@ export class Plant {
   private buildCe(cfg: CeConfig): CauseEffect {
     const ce = new CauseEffect(cfg.title);
     const problems: string[] = [];
-    for (const e of cfg.effects) ce.addEffect(e.id, e.text ?? e.id, !!e.latch);
+    for (const e of cfg.effects) ce.addEffect(e.id, e.text ?? e.id, !!e.latch, { explain: e.explain, protected: e.protected });
     for (const c of cfg.causes) {
       let derived: (() => boolean) | undefined;
       if (c.tag) {
@@ -231,7 +231,7 @@ export class Plant {
           derived = () => { const v = r.get(); const x = typeof v === 'boolean' ? (v ? 1 : 0) : typeof v === 'number' ? v : NaN; return compare(x, op, ref); };
         }
       }
-      try { ce.addCause(c.id, c.text, c.effects, derived, c.delay); } catch (e) { problems.push(`oorzaak ${c.id}: ${(e as Error).message}`); }
+      try { ce.addCause(c.id, c.text, c.effects, derived, c.delay, { explain: c.explain, protected: c.protected, tag: c.tag }); } catch (e) { problems.push(`oorzaak ${c.id}: ${(e as Error).message}`); }
     }
     for (const w of cfg.writes ?? []) {
       const r = this.tagRef(w.to);

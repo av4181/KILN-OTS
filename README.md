@@ -177,6 +177,12 @@ NO, NO2 en NH3 lopen als sporen door de rookgasreiniging (emissies NOx en NH3 aa
 SNCR en/of SCR (`FgtCfg.denox`) met regeling `controller/denoxUnit.ts`. De tracer (`model/process/plant/tracer.ts`)
 verdeelt Cl, S, F, N, vliegas en warmte over de afvalstromen; tags `TRACER:…`.
 
+## Cause & effect-scherm
+
+L3-scherm onder FEED: de matrix C&E-01005 (vrijgave afvalvoeding, 23 oorzaken, 2 effecten) met live toelichting,
+first-out, uitleg per oorzaak en effect, inhibit/override alleen met een geschreven reden, en het register van actieve
+overbruggingen. Veiligheidsfuncties (noodstop, BMS, noodschoorsteen) zijn niet te overbruggen.
+
 De simulator rekent met een vaste stap (0,25 s tot 20×, 1 s bij 50×), zodat een run herhaalbaar is: een snapshot laden
 en verder rekenen geeft exact dezelfde toestand. De instructeur vindt dit bovenaan het instructeurspaneel.
 
