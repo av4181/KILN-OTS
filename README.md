@@ -171,6 +171,12 @@ Net, borden en MCC's met inkomende schakelaars en asynchrone motoren (aanloopstr
 beveiliging, aardfout, geblokkeerde rotor, startbeperking). Elke motor heeft in de DCS een vergrendeling "PWR";
 alarmen UV_ALM, TRIP_ALM en PROT_ALM. Eendraadsschema van Struga in `controller/electricalUnit.ts`.
 
+## Rookgasreiniging: NOx, DeNOx en tracer (fase 5)
+
+NO, NO2 en NH3 lopen als sporen door de rookgasreiniging (emissies NOx en NH3 aan de schouw). Optioneel per klant:
+SNCR en/of SCR (`FgtCfg.denox`) met regeling `controller/denoxUnit.ts`. De tracer (`model/process/plant/tracer.ts`)
+verdeelt Cl, S, F, N, vliegas en warmte over de afvalstromen; tags `TRACER:…`.
+
 De simulator rekent met een vaste stap (0,25 s tot 20×, 1 s bij 50×), zodat een run herhaalbaar is: een snapshot laden
 en verder rekenen geeft exact dezelfde toestand. De instructeur vindt dit bovenaan het instructeurspaneel.
 

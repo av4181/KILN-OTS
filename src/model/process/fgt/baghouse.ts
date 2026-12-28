@@ -19,7 +19,7 @@
  */
 import { I, cpFlow } from '../thermo/thermo';
 import { DEFAULT_SORBENT, adsorb, react, type SorbentCfg } from './sorbent';
-import { SOLIDS, am3, cloneStream, rhoGas, solidsTotal, zeroSolids, type FlueStream, type Solids } from './stream';
+import { SOLIDS, am3, cloneStream, rhoGas, solidsTotal, zeroSolids, zeroTraces, type FlueStream, type Solids } from './stream';
 
 export interface BaghouseCfg {
   name: string;
@@ -214,7 +214,7 @@ export class Baghouse {
     // ── stof, reactie, doorslag per rij ─────────────────────────────────────────────────────────────────────────
     const out = cloneStream(gin);
     out.n.fill(0);
-    out.tr = { SO3: 0, HBr: 0, Hg0: 0, Hg2: 0, PCDD: 0 };
+    out.tr = zeroTraces();
     out.s = zeroSolids();
     const dustIn = solidsTotal(gin.s);
     for (let k = 0; k < N; k++) {

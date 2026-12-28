@@ -551,5 +551,5 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
 function fgtInletOf(fgt: FgtTrain, gas: { n: ArrayLike<number>; t: number; p?: number }): FlueStream {
   // zelfde aanvulling als FgtTrain.stepGas, zonder te stappen
   const n = Float64Array.from(gas.n);
-  return { n, t: gas.t, p: gas.p ?? 1.0, tr: { SO3: 0, HBr: 0, Hg0: 0, Hg2: 0, PCDD: 0 }, s: { ...fgt.at.inlet.s }, liq: 0 };
+  return { n, t: gas.t, p: gas.p ?? 1.0, tr: { SO3: 0, HBr: 0, Hg0: 0, Hg2: 0, PCDD: 0, NO: 0, NO2: 0, NH3: 0 }, s: { ...fgt.at.inlet.s }, liq: 0 };
 }

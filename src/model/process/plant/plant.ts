@@ -44,6 +44,7 @@ import {
   type Vec,
 } from '../thermo/thermo';
 import { DESIGN, type Design } from './design';
+import { SourceTracer } from './tracer';
 
 export type IoKind = 'AI' | 'DI' | 'AO' | 'DO';
 export interface IoPoint {
@@ -153,6 +154,8 @@ export class RotaryKilnPlant {
   // ── afgeleide toestand ──
   /** samenstelling van het rookgas stroomafwaarts (genormaliseerd) – voor FGR */
   private fgComp: Vec = airVec(1);
+  /** molfractie NOx (als NO) in het rookgas stroomafwaarts, zelfde eerste orde als fgComp (voor de rookgasreiniging) */
+  fgXNOx = 0;
   noseT = 20; // °C temperatuur kiln-neus/afdichting (malfunctie: geen afdichtingslucht)
   /** rookgastemperatuur na de ketel [°C]: standaard het ontwerpgetal; met een gekoppeld ketelmodel  zet de
    *  eigenaar dit na elke ketelstap (één stap vertraging) */
@@ -172,6 +175,8 @@ export class RotaryKilnPlant {
   solidFeedAvg = 0; // kg/h
   /** gasanalyse kiln-/SCC-uitlaat, NOx, RAM-ladingen en bodemas (emissions.ts) */
   readonly emis = new Emissions();
+  /** herkomst van het rookgas per afvalstroom (Cl, S, F, N, as, warmte) */
+  readonly tracer = new SourceTracer();
   // ── instrumenten ──
   readonly tx = new Map<string, Transmitter>();
   readonly sw = new Map<string, Switch>();
@@ -293,6 +298,7 @@ export class RotaryKilnPlant {
       const f = this.fuels.get(id);
       this.kiln.addSolid(f, kg, tA, 0);
       this.emis.addAsh(f, kg);
+      this.tracer.add(id, f, kg / dt);
       solidKg += kg;
       solidKw += (kg * f.lhv) / dt;
     }
@@ -326,6 +332,7 @@ export class RotaryKilnPlant {
       if (l.kgs <= 0) continue;
       const f = this.fuels.get(l.cfg.fuelId);
       liqKw += l.kgs * f.lhv;
+      this.tracer.add(f.spec.id, f, l.kgs);
       const atom = l.cfg.atomizing ? l.quality : 0;
       const gasPart = l.kgs * atom;
       const dripPart = l.kgs - gasPart;
@@ -468,6 +475,9 @@ export class RotaryKilnPlant {
       for (let i = 0; i < this.kiln.ash.length; i++) ashInv += this.kiln.ash[i];
       const lfoK = kbuFuel.spec.id === 'LFO' ? kbuFuelKgs : 0;
       const lfoS = sbuFuel.spec.id === 'LFO' ? sbuFuelKgs : 0;
+      this.tracer.add(kbuFuel.spec.id, kbuFuel, kbuFuelKgs, lfoK > 0);
+      this.tracer.add(sbuFuel.spec.id, sbuFuel, sbuFuelKgs, lfoS > 0);
+      this.tracer.step(dt);
       this.emis.update(dt, {
         kilnGas: this.kiln.gasOut, sccGas: this.scc.out,
         nKiln: nKiln + this.kiln.nRelease + (kbuFuelKgs * kbuFuel.w.N) / 14.007,
@@ -480,6 +490,7 @@ export class RotaryKilnPlant {
       const target = norm(this.scc.out);
       const a = Math.min(1, dt / 20);
       for (let i = 0; i < target.length; i++) this.fgComp[i] += a * (target[i] - this.fgComp[i]);
+      this.fgXNOx += a * (this.emis.noScc / total(this.scc.out) - this.fgXNOx);
     }
 
     // ── 8. WAC ──

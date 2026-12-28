@@ -17,6 +17,7 @@ import type { ResidueCfg } from './residue';
 import type { LimeCfg } from './limeSystem';
 import type { GghCfg } from './ggh';
 import type { EmergencyTankCfg } from './emergencyTank';
+import type { ScrCfg, SncrCfg } from './denox';
 
 export interface FgtInletCfg {
   /** referentie-O2 voor concentraties (referentie 7 % droog) */
@@ -49,6 +50,8 @@ export interface FgtCfg {
   emergencyTank: EmergencyTankCfg;
   /** emissiegrenzen aan de schouw [mg/Nm³ droog bij o2Ref] (referentie tabel 10/11, nominaal/maximaal) */
   limits: { HCl: number; SOx: number; HF: number; HBr: number; dust: number };
+  /** DeNOx (optioneel, per klant): SNCR in de naverbrander en/of SCR achteraan na de wasser */
+  denox?: { sncr?: SncrCfg; scr?: ScrCfg };
 }
 
 export const PLANT_FGT: FgtCfg = {

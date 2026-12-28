@@ -65,6 +65,8 @@ import type { GasInlet } from '../model/process/boiler/boiler';
 import { registerMalfunctions } from './malfunctionRegistry';
 import { buildElectricalUnit } from './electricalUnit';
 import type { ElectricalSystem } from '../model/process/electrical/electrical';
+import { buildTracerUnit } from './tracerUnit';
+import { buildDenoxUnit } from './denoxUnit';
 
 /** ID-fan-toerental (%) tijdens een SIS-trip / open noodschoorsteen */
 export const ID_FAN_SIS_MIN = 25;
@@ -249,7 +251,9 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     const comp = k.flueComp;
     const m = Math.max(0, k.oFgt.m);
     const mw = mwMix(comp);
-    fgt.stepGas(dt, { n: comp.map((x) => (x * m) / mw), t: k.boilerOutT, p: k.nBoil.p / 1e5 });
+    const nTot = m / mw;
+    // NOx uit het model aan de SCC-uitlaat (molfractie, zelfde vertraging als de samenstelling); ± 5 % als NO2
+    fgt.stepGas(dt, { n: comp.map((x) => (x * m) / mw), t: k.boilerOutT, p: k.nBoil.p / 1e5, no: 0.95 * k.fgXNOx * nTot, no2: 0.05 * k.fgXNOx * nTot });
     const st = fgt.at.stack;
     if (m > 0.3) {
       const rhoM = k.oFgt.rhoOverride ?? (k.nBoil.rho + k.nIdf.rho) / 2;
@@ -905,6 +909,9 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     for (const d of [spray, steam1, steam2]) d.position = d.sp;
   }, 'DCS-IN');
 
+  // herkomst per afvalstroom (tags TRACER:…) en, als de FGT-configuratie er een heeft, de DeNOx-regeling
+  buildTracerUnit(plant, k.tracer, fgt);
+  buildDenoxUnit(plant, fgt, { tFurnace: () => plant.pid('TICAS-04001').pv });
   // elektrische verdeling: na alle DCS-toestellen, zodat elke motor zijn voedingsvergrendeling krijgt
   const el = buildElectricalUnit(plant, { hvIdf });
   k.extraMalf.push(...el.sources.values(), ...el.buses.values());
