@@ -186,6 +186,12 @@ overbruggingen. Veiligheidsfuncties (noodstop, BMS, noodschoorsteen) zijn niet t
 De simulator rekent met een vaste stap (0,25 s tot 20×, 1 s bij 50×), zodat een run herhaalbaar is: een snapshot laden
 en verder rekenen geeft exact dezelfde toestand. De instructeur vindt dit bovenaan het instructeurspaneel.
 
+## Pompen en ketellekken (`WIJZIGINGEN-pompen.md`)
+
+Centrifugaalpompmodel (`src/model/process/devices/pump.ts`) met curve, NPSH/cavitatie en storingen (slijtage,
+verstopping, vuile zeef, lagerschade) voor de voedingswater-, sproeiwater- en wasserpompen; nieuwe ketelstoringen
+economiserlek en oververhitterlek. Reservepomp start nu correct na een trip.
+
 ## Theorie → code
 
 | Onderwerp | Bron | Module | Wat |

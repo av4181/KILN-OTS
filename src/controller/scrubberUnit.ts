@@ -22,6 +22,7 @@ import type { DiscreteDevice } from '../model/control/discrete';
 import type { AnalogInput } from '../model/control/ai';
 import type { FgtTrain } from '../model/process/fgt/index';
 import { MOTOR_CFG, VALVE_CFG, W, dcsKit, med3 } from './dcsKit';
+import { CentrifugalPump } from '../model/process/devices/pump';
 
 export const SCRUB_SP = {
   quenchHH: 95, // FRP-trip 2oo3, 10 s
@@ -34,6 +35,8 @@ export const SCRUB_SP = {
 };
 
 export interface ScrubberUnit {
+  /** pompmodellen P-12002A/B (quench) en P-12001A/B (kolom): curve, NPSH uit de sump, storingen */
+  pumpModels: CentrifugalPump[];
   quenchPumps: [DiscreteDevice, DiscreteDevice];
   scrubberPumps: [DiscreteDevice, DiscreteDevice];
   ph: Pid;
@@ -95,6 +98,19 @@ export function buildScrubberUnit(plant: Plant, fgt: FgtTrain, flowing: () => bo
     dc('P-12001-B', 'Caustic scrubber pump B (M-12001-B)', U, 'MOTOR', MOTOR_CFG, 0),
   ];
   const run = (d: DiscreteDevice): boolean => d.position > 0.9 && !d.blockOn;
+  const mkPump = (tag: string, desc: string, qNom: number, hNom: number, npshr: number) =>
+    new CentrifugalPump({ tag, description: desc, qNom, hNom, hShutoff: 1.25 * hNom, npshr, eff: 0.7 });
+  const qPm = [mkPump('P-12002-A', 'Scrubber quench pump A', 58, 25, 2.5), mkPump('P-12002-B', 'Scrubber quench pump B', 58, 25, 2.5)];
+  const sPm = [mkPump('P-12001-A', 'Caustic scrubber pump A', 200, 30, 3), mkPump('P-12001-B', 'Caustic scrubber pump B', 200, 30, 3)];
+  /** NPSH beschikbaar uit de sump van R-12001: 1,5 m + 4 m × niveau */
+  const npshaSump = (): number => 1.5 + (4 * s.out.levelPct) / 100;
+  /** debietfactor van een pompgroep (de beste lopende pomp; zonder storing exact 1) */
+  const groupFactor = (devs: DiscreteDevice[], pm: CentrifugalPump[], qTot: number): number => {
+    const n = devs.filter(run).length;
+    pm.forEach((p, k) => { p.running = run(devs[k]); p.q = n ? qTot / n : 0; p.npsha = npshaSump(); p.step(0); });
+    const r = pm.filter((p) => p.running);
+    return r.length ? Math.max(...r.map((p) => p.flowFactor)) : 0;
+  };
   const nq = (): number => quenchPumps.filter(run).length;
   const ns = (): number => scrubberPumps.filter(run).length;
   const fq = ai('FSA-12003', 'Scrubber quench recirculation flow (FT-12003)', U, 'm3/h', 0, 100, [W('WARNING', 'HI_ALM', 75), W('WARNING', 'LO_ALM', 40), W('CRITICAL', 'LO_LO_ALM', SCRUB_SP.quenchFlowSLL)], () => (s.inputs.quenchFlow * 3600) / RHO, 1, 2);
@@ -172,8 +188,10 @@ export function buildScrubberUnit(plant: Plant, fgt: FgtTrain, flowing: () => bo
   };
 
   const write = (): void => {
-    s.inputs.quenchFlow = nq() > 0 ? 16 : 0;
-    s.inputs.scrubberFlow = ns() > 0 ? 56 : 0;
+    const fqm = groupFactor(quenchPumps, qPm, (16 * 3600) / RHO);
+    const fsm = groupFactor(scrubberPumps, sPm, (56 * 3600) / RHO);
+    s.inputs.quenchFlow = nq() > 0 ? (fqm === 1 ? 16 : 16 * fqm) : 0;
+    s.inputs.scrubberFlow = ns() > 0 ? (fsm === 1 ? 56 : 56 * fsm) : 0;
     s.inputs.naoh = ph.out / 100;
     s.inputs.bisulfite = 0;
     s.inputs.blowdown = bdFic.out / 100;
@@ -200,7 +218,7 @@ export function buildScrubberUnit(plant: Plant, fgt: FgtTrain, flowing: () => bo
   };
 
   return {
-    quenchPumps, scrubberPumps, ph, cond, bdFic, xvEm, xvWash, xvMakeup, vAir, vRefill, emergency: em, wash,
+    pumpModels: [...qPm, ...sPm], quenchPumps, scrubberPumps, ph, cond, bdFic, xvEm, xvWash, xvMakeup, vAir, vRefill, emergency: em, wash,
     trip: () => (S.tHH >= 10 ? 'FGT: scrubber quench outlet > 95 °C (FRP, 2oo3 TICAS-12002/3/4)' : null),
     releaseBlock: () => (tLvl.pv < 30 || tP.pv < 2 ? 'Emergency water T-12001 not available (LIAS-12002 / PIAS-12011 SLL)' : null),
     pre(dt) {

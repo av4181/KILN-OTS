@@ -981,7 +981,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   buildDenoxUnit(plant, fgt, { tFurnace: () => plant.pid('TICAS-04001').pv });
   // elektrische verdeling: na alle DCS-toestellen, zodat elke motor zijn voedingsvergrendeling krijgt
   const el = buildElectricalUnit(plant, { hvIdf });
-  k.extraMalf.push(...el.sources.values(), ...el.buses.values());
+  k.extraMalf.push(...el.sources.values(), ...el.buses.values(), ...bfwu.bfwPumps, ...fgtu.pumpModels);
   const world: KilnWorld = { plant, k, bc, feed, rk, scc, sccu, lances, ws, boiler: bu, bfw: bfwu, fgt, fgtu, idfu, seq, io, esd, feedAuto, notes, feedBlockReason, el };
   plant.addNetwork(k.net);
   plant.addNetwork(k.kbu.net);

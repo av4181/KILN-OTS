@@ -42,6 +42,7 @@ import { ConveyLine } from './conveyLine';
 import { buildLimeUnit, type LimeUnit } from './limeUnit';
 import { AshEvacuation, FilterCleaning, HgfSequence } from './filterCleaning';
 import { buildScrubberUnit, type ScrubberUnit } from './scrubberUnit';
+import { CentrifugalPump } from '../model/process/devices/pump';
 
 export const FGT_SIS = { quenchTHH: 95, evTHH: 260, evTAH: 230, quenchEmergency: 85 } as const;
 /** setpunten EV-cooler-watersysteem */
@@ -91,6 +92,8 @@ export interface FgtUnit {
   setAirLoss(v: boolean): void;
   quenchPumps: [DiscreteDevice, DiscreteDevice];
   scrubberPumps: [DiscreteDevice, DiscreteDevice];
+  /** pompmodellen P-09001-A/B, P-12002-A/B, P-12001-A/B */
+  pumpModels: CentrifugalPump[];
   trip(): string | null;
   pre(dt: number): void;
   /** begintoestand warm: fysica laten inlopen met de regelingen (zonder plant-tick) en de PID's stootvrij zetten */
@@ -181,6 +184,8 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
     kit.dc('P-09001-B', 'Scrubber quench pump B (M-12002-B)', U.QW, 'MOTOR', MOTOR_CFG, 0),
   ];
   for (const p of qwPumps) kit.cond(p, 'LSLL', 'T-09002 level low-low (LIAS-09001 SLL)', () => lvl.pv < QW_SP.levelSLL);
+  // pompmodellen P-09001-A/B: NPSH uit het niveau van T-09002 (1 m + 4 m × niveau)
+  const qwPumpModels = (['A', 'B'] as const).map((x) => new CentrifugalPump({ tag: `P-09001-${x}`, description: `EV cooler spray water pump P-09001-${x}`, qNom: 12, hNom: 90, hShutoff: 110, npshr: 2.5, eff: 0.55 }));
   kit.ai('PI-12001A', 'P-09001-A discharge pressure (PI-12001A)', U.QW, 'barg', 0, 12, [], () => (qwPumps[0].position > 0.9 ? qw.out.header : 0), 1, 2);
   kit.ai('PI-12001B', 'P-09001-B discharge pressure (PI-12001B)', U.QW, 'barg', 0, 12, [], () => (qwPumps[1].position > 0.9 ? qw.out.header : 0), 1, 2);
   const pt14 = kit.ai('PT-09014', 'Spray water header pressure (PT-09014)', U.QW, 'barg', 0, 12, [], () => qw.out.header, 1, 1);
@@ -416,6 +421,14 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
     else if ((lvl.pv > QW_SP.levelClose || lvl.pv > QW_SP.levelSHH) && xv09001.target === 'AUTO' && xv09001.sp === 1) xv09001.setSp(0);
     qw.inputs.makeup = xv09001.position > 0.5;
     qw.inputs.pumps = [run(qwPumps[0]), run(qwPumps[1])];
+    {
+      const n = qw.inputs.pumps.filter(Boolean).length;
+      qwPumpModels.forEach((pm, k) => { pm.running = qw.inputs.pumps[k]; pm.q = n ? (qw.out.pumpFlow * 3.6) / n : 0; pm.npsha = 1 + (4 * qw.out.levelPct) / 100; pm.step(dt); });
+      const r = qwPumpModels.filter((pm) => pm.running);
+      const healthy = r.every((pm) => pm.headFactor === 1 && pm.clogging === 0);
+      qw.inputs.pumpHead = r.length && !healthy ? Math.max(...r.map((pm) => pm.headFactor)) : undefined;
+      qw.inputs.pumpClog = r.length && !healthy ? Math.min(...r.map((pm) => pm.clogging)) : undefined;
+    }
     qw.inputs.spill = header.out / 100;
     // persdruk SLL: reservepomp starten (na 5 s)
     S.headerLowT = qwPumps.some(run) && pt14.pv < QW_SP.headerSLL ? S.headerLowT + dt : 0;
@@ -474,7 +487,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
     recircLine, transferLine, loading, tic, limeFic: lime.fic, lime, bicFic: bic.p, soxAic, carbonFic: carbon.p, header, qwPumps, cleaning, ash, hgf, oos, releaseBlock, scrub,
     isolated: (k: number) => xvOut[k].position < 0.05 && xvIn[k].position < 0.05 && gates[k].position < 0.05 && screws[k].position < 0.05,
     hgfStart: () => hgf.start(),
-    initiateClean: () => cleaning.initiate(), compMode, setCompMode, airTank, quenchPumps, scrubberPumps,
+    initiateClean: () => cleaning.initiate(), compMode, setCompMode, airTank, quenchPumps, scrubberPumps, pumpModels: [...qwPumpModels, ...scrub.pumpModels],
     setAirLoss: (v: boolean) => { S.airLoss = v; },
     trip,
     pre: (dt: number) => write(dt),

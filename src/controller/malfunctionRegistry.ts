@@ -10,6 +10,7 @@ import { GasValve } from '../model/process/burner/gasValve';
 import { Switch, Transmitter } from '../model/process/core/instruments';
 import { HvMotor } from '../model/process/plant/hvMotor';
 import { FieldResponse } from '../model/process/devices/fieldResponse';
+import { CentrifugalPump } from '../model/process/devices/pump';
 
 /** groep (soort toestel) van een storingsobject */
 export function malfunctionGroup(m: Malfunctional): string {
@@ -19,6 +20,7 @@ export function malfunctionGroup(m: Malfunctional): string {
   if (m instanceof Fan) return 'Ventilatoren';
   if (m instanceof HvMotor) return 'Motoren';
   if (m instanceof FieldResponse) return 'Terugkoppeling hulpsystemen';
+  if (m instanceof CentrifugalPump) return 'Pompen';
   return 'Proces';
 }
 

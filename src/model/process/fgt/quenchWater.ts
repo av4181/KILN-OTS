@@ -35,6 +35,9 @@ export interface QuenchWaterCfg {
 
 export interface QuenchWaterInputs {
   pumps: [boolean, boolean];
+  /** pompmodel: factor op de nuldebietdruk van de lopende pomp (slijtage, cavitatie) en extra weerstand (verstopping) */
+  pumpHead?: number;
+  pumpClog?: number;
   /** XV-09001 open */
   makeup: boolean;
   /** spillback PCV-09001 [0…1] */
@@ -111,10 +114,12 @@ export class QuenchWaterSystem {
       for (let k = 0; k < c.lances; k++) s += lanceAt(P, k);
       return s;
     };
-    const pump = (P: number): number => (n > 0 && suction ? n * c.pumpQmax * Math.sqrt(Math.max(0, 1 - P / c.pumpDp0)) : 0);
+    const dp0 = i.pumpHead === undefined ? c.pumpDp0 : c.pumpDp0 * i.pumpHead;
+    const qmax = i.pumpClog === undefined && i.pumpHead === undefined ? c.pumpQmax : c.pumpQmax * Math.sqrt((i.pumpHead ?? 1) / (1 + (i.pumpClog ?? 0)));
+    const pump = (P: number): number => (n > 0 && suction ? n * qmax * Math.sqrt(Math.max(0, 1 - P / dp0)) : 0);
     let P = 0;
     if (n > 0 && suction) {
-      let lo = 0, hi = c.pumpDp0;
+      let lo = 0, hi = dp0;
       for (let it = 0; it < 50; it++) {
         const mid = (lo + hi) / 2;
         if (pump(mid) > demand(mid)) lo = mid; else hi = mid;
