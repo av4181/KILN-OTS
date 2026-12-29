@@ -37,12 +37,13 @@ import type { Pid } from '../model/control/pid';
 import type { DiscreteDevice } from '../model/control/discrete';
 import type { AnalogInput } from '../model/control/ai';
 import { emission, type FgtTrain, type FlueStream, kgGas, quenchWater } from '../model/process/fgt/index';
-import { MOTOR_CFG, VALVE_CFG, W, dcsKit, med3 } from './dcsKit';
+import { MOTOR_CFG, VALVE_CFG, W, med3 } from './dcsKit';
 import { ConveyLine } from './conveyLine';
 import { buildLimeUnit, type LimeUnit } from './limeUnit';
 import { AshEvacuation, FilterCleaning, HgfSequence } from './filterCleaning';
 import { buildScrubberUnit, type ScrubberUnit } from './scrubberUnit';
 import { CentrifugalPump } from '../model/process/devices/pump';
+import type { ControlUnit, InitContext, UnitContext } from './unit';
 
 export const FGT_SIS = { quenchTHH: 95, evTHH: 260, evTAH: 230, quenchEmergency: 85 } as const;
 /** setpunten EV-cooler-watersysteem */
@@ -58,7 +59,7 @@ export const BHF_TAGS = {
   xsov: [11007, 11029, 11041, 11059, 11071, 11083],
 };
 
-export interface FgtUnit {
+export interface FgtUnit extends ControlUnit {
   tic: Pid;
   limeFic: Pid;
   bicFic: Pid;
@@ -97,9 +98,9 @@ export interface FgtUnit {
   trip(): string | null;
   pre(dt: number): void;
   /** begintoestand warm: fysica laten inlopen met de regelingen (zonder plant-tick) en de PID's stootvrij zetten */
-  initHot(gas: { n: ArrayLike<number>; t: number; p?: number }): void;
+  initHot(c: InitContext): void;
   /** begintoestand koud: alles op omgevingstemperatuur, pompen en regelingen klaar */
-  initCold(tAmb: number): void;
+  initCold(c: InitContext): void;
   units: { gct: string[]; qw: string[]; reactor: string[]; residue: string[]; silo: string[]; bhf: string[]; ash: string[]; scrubber: string[] };
   /** P&ID: recirculatie (F-10001/V-10001), transport naar de silo (F-10002/V-10002), uitladen */
   recircLine: ConveyLine;
@@ -110,13 +111,16 @@ export interface FgtUnit {
 /** typische samenstelling van het filterresidu (massafracties) voor de begintoestand */
 const RESIDUE_COMP = { ash: 0.45, CaOH2: 0.06, CaCl2: 0.05, NaCl: 0.2, Na2SO4: 0.1, Na2CO3: 0.1, AC: 0.01, CaSO4: 0.03 };
 
-export interface FgtEnv {
+export interface FgtPorts {
   /** ID-fan draait (145M112.1.sI) */
   idfRunning(): boolean;
 }
 
-export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRunning: () => true }): FgtUnit {
-  const kit = dcsKit(plant);
+/** warm opstarten: `initHot` heeft het rookgas aan de FGT-inlaat nodig (InitContext.flueGas) */
+export function buildFgtUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: FgtPorts = { idfRunning: () => true }): FgtUnit {
+  const { plant, kit } = ctx;
+  const { fgt } = proc;
+  const env = ports;
   const U = { GCT: 'T-09001', QW: 'T-09002', R: 'R-10001', RES: 'T-10001', SILO: 'T-10002', F: 'S-11001', ASH: 'C-11009', S: 'C46002', CEMS: 'CEMS-46' };
   const ok = (a: AnalogInput): { pv: number; status: 'GOOD' | 'BAD' } => ({ pv: a.pv, status: a.status === 'GOOD' ? 'GOOD' : 'BAD' });
   const c = fgt.cfg;
@@ -198,7 +202,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
     const p = kit.pid(tag, `${desc} [kg/h]`, U.R, 'kg/h', 0, max, () => ok(a), [], { kp: 0.3, ti: 8, direct: false }, { sp, out: (100 * sp) / max, mode });
     return { p, set: (v: number) => (fb = v) };
   };
-  const lime = buildLimeUnit(plant, fgt, env);
+  const lime = buildLimeUnit(ctx, { fgt }, { idfRunning: () => env.idfRunning(), supervise: () => S.lineSteps });
   const bic = feeder('FIC-46031', 'Sodium bicarbonate to dry reactor', 1200, 300, 'CAS');
   const carbon = feeder('FIC-46033', 'Activated carbon to dry reactor', 20, 5);
   const soxBh = kit.ai('AI-46032', 'SOx after bag filter (mg/Nm3 dry 7% O2)', U.R, 'mg/Nm3', 0, 3000, [W('WARNING', 'HI_ALM', 1000)], () => emission(fgt.at.baghouse, 'SOx', o2), 0, 20);
@@ -393,7 +397,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   plant.state.add('fgtUnit.loading', loading);
 
   // ── GGH / quench / scrubber ──
-  const scrub = buildScrubberUnit(plant, fgt, flowing);
+  const scrub = buildScrubberUnit(ctx, { fgt }, { gasFlowing: flowing });
   const { quenchPumps, scrubberPumps } = scrub;
 
   // ── SIS ──
@@ -434,7 +438,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
     S.headerLowT = qwPumps.some(run) && pt14.pv < QW_SP.headerSLL ? S.headerLowT + dt : 0;
     if (S.headerLowT > 5) { const sb = qwPumps.find((p) => !run(p) && p.sp === 0); if (sb) sb.setSp(1); S.headerLowT = 0; }
     // reagentia (doseerschroef volgt de uitgang)
-    lime.pre(dt, S.lineSteps);
+    lime.pre(dt);
     res.inputs.recircSpeed = Math.min(1, ARE.factor * lime.screwSpeed());
     bic.set((bic.p.out / 100) * 1200); carbon.set((carbon.p.out / 100) * 20);
     r.inputs.lime = fgt.lime.out.delivered;
@@ -484,6 +488,8 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   };
 
   return {
+    name: 'FGT-CTRL',
+    description: 'Rookgasreiniging: EV-koeler, reactor, doekfilter, residu, kalk, wasser',
     recircLine, transferLine, loading, tic, limeFic: lime.fic, lime, bicFic: bic.p, soxAic, carbonFic: carbon.p, header, qwPumps, cleaning, ash, hgf, oos, releaseBlock, scrub,
     isolated: (k: number) => xvOut[k].position < 0.05 && xvIn[k].position < 0.05 && gates[k].position < 0.05 && screws[k].position < 0.05,
     hgfStart: () => hgf.start(),
@@ -491,7 +497,9 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
     setAirLoss: (v: boolean) => { S.airLoss = v; },
     trip,
     pre: (dt: number) => write(dt),
-    initHot(gas) {
+    initHot(ic) {
+      const gas = ic.flueGas;
+      if (!gas) throw new Error('FGT initHot: het rookgas aan de inlaat (flueGas) ontbreekt');
       g.init(195, 190);
       b.init(185, { ash: 0.25, Na2CO3: 0.05, NaCl: 0.1, Na2SO4: 0.1, CaOH2: 0.01 });
       // samenstelling ≈ evenwicht bij de minimumspui (AIC-12002 ≈ 70 mS/cm < SP 80)
@@ -528,7 +536,8 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
       S.lineSteps = true;
       S.tBhh = 0;
     },
-    initCold(tAmb: number) {
+    initCold(ic) {
+      const tAmb = ic.tAmb;
       g.init(tAmb, tAmb);
       b.init(tAmb);
       s.init(tAmb, {});
@@ -538,7 +547,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
       header.out = header.ix = 60;
       soxAic.out = soxAic.ix = 0;
       bic.p.sp = 0; bic.p.out = bic.p.ix = 0;
-      scrub.initCold(tAmb);
+      scrub.initCold({ tAmb });
       res.init(0.2, RESIDUE_COMP, 30000, tAmb);
       recircLine.setStopped(); transferLine.setStopped(); loading.stop();
       filterInService(); ash.setStopped(); hgf.setStopped(); cleaning.start = false;

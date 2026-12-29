@@ -23,7 +23,8 @@ import type { Pid } from '../model/control/pid';
 import type { DiscreteDevice } from '../model/control/discrete';
 import { LanceSequence, type LanceSeqIo } from '../model/control/lanceSequence';
 import type { LiquidLance } from '../model/process/kiln/lance';
-import { VALVE_CFG, W, dcsKit } from './dcsKit';
+import { VALVE_CFG, W } from './dcsKit';
+import type { ControlUnit, UnitContext } from './unit';
 
 export interface LanceLine {
   /** lijn/lans, bv. 'L-02001' of 'L-02003A' (HCV) / 'L-02003B' (HCV halogen) */
@@ -43,7 +44,7 @@ export interface LanceLine {
   eStop: () => boolean;
 }
 
-export interface LanceUnit {
+export interface LanceUnit extends ControlUnit {
   line: LanceLine;
   xvA: DiscreteDevice;
   xvB: DiscreteDevice;
@@ -61,8 +62,11 @@ export interface LanceUnit {
   modules: string[];
 }
 
-export function buildLanceUnit(plant: Plant, L: LanceLine, shared?: LanceUnit): LanceUnit {
-  const kit = dcsKit(plant);
+/** per lijn: de configuratie (tags, lans, voorwaarden) zit in LanceLine; partner = lijn met gedeelde vernevelingslucht */
+export function buildLanceUnit(ctx: UnitContext, proc: { line: LanceLine }, ports: { partner?: LanceUnit } = {}): LanceUnit {
+  const { plant, kit } = ctx;
+  const L = proc.line;
+  const shared = ports.partner;
   const l = L.lanceObj, c = l.cfg, t = L.tags, U = L.lance;
   const max = c.maxKgh;
   // ── analoge ingangen ──
@@ -139,6 +143,8 @@ export function buildLanceUnit(plant: Plant, L: LanceLine, shared?: LanceUnit): 
   fica.limits.gate = () => xvA.position > 0.98 && xvB.position > 0.98;
   fica.track = () => (service() && xvA.position > 0.98 && xvB.position > 0.98 ? null : 0);
   const unit: LanceUnit = {
+    name: `${L.id}-CTRL`,
+    description: `Lans ${L.id}: ${L.name}`,
     line: L, xvA, xvB, fica, atomXv, atomFic, em,
     atomReq: () => io.out.atom,
     inService: () => service() && xvA.position > 0.98 && xvB.position > 0.98,

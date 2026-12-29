@@ -14,20 +14,32 @@ import type { Pid } from '../model/control/pid';
 import type { AnalogInput } from '../model/control/ai';
 import type { FgtTrain } from '../model/process/fgt/train';
 import { emission } from '../model/process/fgt/stream';
-import { dcsKit, W } from './dcsKit';
+import { W } from './dcsKit';
+import type { ControlUnit, UnitContext } from './unit';
 
-export interface DenoxUnit {
+export interface DenoxUnit extends ControlUnit {
   nox: AnalogInput;
   slip: AnalogInput;
   aic: Pid;
   /** waarom de dosering vergrendeld is (null = vrij) */
   blocked(): string | null;
+  /** fase POST: regelaaruitgang → reagensdosering SNCR/SCR */
+  post(): void;
 }
 
-export function buildDenoxUnit(plant: Plant, fgt: FgtTrain, opts: { unit?: string; tFurnace?: () => number; noxSp?: number } = {}): DenoxUnit | null {
+/** wat de DeNOx-regeling van de rest van de installatie nodig heeft */
+export interface DenoxPorts {
+  /** temperatuur in de naverbrander [°C] (SNCR-venster) */
+  tFurnace?: () => number;
+}
+
+/** null als de FGT-configuratie geen SNCR of SCR heeft; de oproeper neemt de unit op in het register (post) */
+export function buildDenoxUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: DenoxPorts = {}, cfg: { unit?: string; noxSp?: number } = {}): DenoxUnit | null {
+  const { plant, kit } = ctx;
+  const { fgt } = proc;
+  const opts = { ...cfg, ...ports };
   const sncr = fgt.sncr, scr = fgt.scr;
   if (!sncr && !scr) return null;
-  const kit = dcsKit(plant);
   const unit = opts.unit ?? 'DENOX';
   const o2Ref = fgt.cfg.inlet.o2Ref;
   const nox = kit.ai('AI-DNX01', 'NOx at stack (as NO2, dry, ref. O2)', unit, 'mg/Nm3', 0, 400, [W('WARNING', 'HI_ALM', 180), W('CRITICAL', 'HI_HI_ALM', 200)], () => fgt.emissions('stack').NOx, 0, 30);
@@ -47,14 +59,18 @@ export function buildDenoxUnit(plant: Plant, fgt: FgtTrain, opts: { unit?: strin
     return null;
   };
   aic.track = () => (blocked() ? 0 : null);
-  plant.onPost(() => {
-    const u = aic.out / 100;
-    if (sncr) {
-      if (opts.tFurnace) sncr.inputs.tFurnace = opts.tFurnace();
-      sncr.inputs.reagent = u;
-    }
-    if (scr) scr.inputs.reagent = sncr ? 0 : u;
-  }, 'DENOX-DOSING');
   for (const m of [sncr, scr]) if (m) plant.malfunctions.register(m, 'Rookgasreiniging');
-  return { nox, slip, aic, blocked };
+  return {
+    name: 'DENOX-CTRL',
+    description: `DeNOx-regeling (${sncr ? 'SNCR' : 'SCR'})`,
+    nox, slip, aic, blocked,
+    post() {
+      const u = aic.out / 100;
+      if (sncr) {
+        if (opts.tFurnace) sncr.inputs.tFurnace = opts.tFurnace();
+        sncr.inputs.reagent = u;
+      }
+      if (scr) scr.inputs.reagent = sncr ? 0 : u;
+    },
+  };
 }

@@ -19,14 +19,15 @@ import type { DiscreteDevice } from '../model/control/discrete';
 import type { AnalogInput } from '../model/control/ai';
 import type { WaterSteamCycle } from '../model/process/boiler/waterSteam';
 import { sat } from '../model/process/boiler/vessel';
-import { MOTOR_CFG, W, dcsKit } from './dcsKit';
+import { MOTOR_CFG, W } from './dcsKit';
 import { CentrifugalPump } from '../model/process/devices/pump';
 import * as Wt from '../model/process/thermo/water';
+import type { ControlUnit, UnitContext } from './unit';
 
 const BARG = 1.01325;
 export const BFW_LIMITS = { daSLL: -500, bufSLL: 15, pAL: 45, pSLL: 35 };
 
-export interface BfwUnit {
+export interface BfwUnit extends ControlUnit {
   licas01: Pid;
   licas03: Pid;
   pica07: Pid;
@@ -42,8 +43,9 @@ export interface BfwUnit {
   units: { buffer: string[]; da: string[]; pumps: string[] };
 }
 
-export function buildBfwUnit(plant: Plant, ws: WaterSteamCycle): BfwUnit {
-  const kit = dcsKit(plant);
+export function buildBfwUnit(ctx: UnitContext, proc: { ws: WaterSteamCycle }): BfwUnit {
+  const { plant, kit } = ctx;
+  const { ws } = proc;
   const U = { BUF: 'T-07001', DA: 'DA-07001', P1: 'P-07001', P5: 'P-07005' };
   const ok = (a: AnalogInput): { pv: number; status: 'GOOD' | 'BAD' } => ({ pv: a.pv, status: a.status === 'GOOD' ? 'GOOD' : 'BAD' });
   const da = ws.da;
@@ -141,6 +143,8 @@ export function buildBfwUnit(plant: Plant, ws: WaterSteamCycle): BfwUnit {
   plant.state.add('bfwUnit.timers', { tB, tT });
 
   return {
+    name: 'BFW-CTRL',
+    description: 'Voedingswater: buffertank, ontgasser, voedingspompen',
     licas01, licas03, pica07, tica06, transfer, bfw, bfwPumps, autoStandby,
     units: {
       buffer: ['LT-07001', 'LICAS-07001', 'TIA-07002', 'FI-07CR', 'P-07001A', 'P-07001B'],

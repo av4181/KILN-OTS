@@ -25,7 +25,8 @@ import type { AnalogInput } from '../model/control/ai';
 import type { AlarmDef } from '../model/control/types';
 import { I } from '../model/process/thermo/thermo';
 import { emission, type FgtTrain } from '../model/process/fgt/index';
-import { MOTOR_CFG, VALVE_CFG, W, dcsKit } from './dcsKit';
+import { MOTOR_CFG, VALVE_CFG, W } from './dcsKit';
+import type { ControlUnit, UnitContext } from './unit';
 
 export type LsdLineId = 'A' | 'B';
 type LineStep = 0 | 1 | 2 | 4 | 5 | 6 | 7 | 8;
@@ -48,7 +49,7 @@ export interface LsdLine {
   stepName(): string;
 }
 
-export interface LimeUnit {
+export interface LimeUnit extends ControlUnit {
   lines: [LsdLine, LsdLine];
   selection: LsdLineId;
   fic: Pid;
@@ -66,8 +67,7 @@ export interface LimeUnit {
   /** LSF */
   lsf: { step: 0 | 1 | 2 | 3; lamp: 'red' | 'green' | 'orange'; start(): { ok: boolean; reason?: string }; stop(): void; status(): string };
   truckArrives(): void;
-  /** @param supervise lijnfouten bewaken (niet tijdens de inloop van de begintoestand) */
-  pre(dt: number, supervise?: boolean): void;
+  pre(dt: number): void;
   initHot(): void;
   initCold(): void;
   /** ruwe sync van de apparaten in de inloop zonder plant-tick */
@@ -77,8 +77,18 @@ export interface LimeUnit {
   par: { sr: number; range: number; hclSp: number };
 }
 
-export function buildLimeUnit(plant: Plant, fgt: FgtTrain, env: { idfRunning(): boolean }): LimeUnit {
-  const kit = dcsKit(plant);
+/** wat de kalkdosering van de rest van de installatie nodig heeft */
+export interface LimePorts {
+  /** ID-ventilator draait */
+  idfRunning: () => boolean;
+  /** lijnfouten bewaken (niet tijdens de inloop van de begintoestand); standaard altijd */
+  supervise?: () => boolean;
+}
+
+export function buildLimeUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: LimePorts): LimeUnit {
+  const { plant, kit } = ctx;
+  const { fgt } = proc;
+  const env = ports;
   const L = fgt.lime, cfg = fgt.cfg.lime;
   const U = { LSD: 'T-16001', LSF: 'LSF-16' };
   const sw = (v: boolean): number => (v ? 1 : 0);
@@ -211,6 +221,8 @@ export function buildLimeUnit(plant: Plant, fgt: FgtTrain, env: { idfRunning(): 
   };
 
   const api: LimeUnit = {
+    name: 'LIME-CTRL',
+    description: 'Kalkopslag en -dosering LSD/LSF',
     lines: [A, B],
     get selection() { return S.selection; },
     fic, aic, par,
@@ -254,7 +266,8 @@ export function buildLimeUnit(plant: Plant, fgt: FgtTrain, env: { idfRunning(): 
       status() { return `${api.lsf.step} ${['Initialisation', 'Release cleaning controller & open pinch valve', 'LSF released (filling)', 'Stop LSF'][api.lsf.step]} · lamp ${api.lsf.lamp.toUpperCase()}`; },
     },
     truckArrives() { L.truckArrives(); },
-    pre(dt, supervise = true) {
+    pre(dt) {
+      const supervise = ports.supervise?.() ?? true;
       S.idfDownT = env.idfRunning() || !supervise ? 0 : S.idfDownT + dt;
       // theoretische behoefte: 20-min gemiddelde van de zuurlast aan de FGT-inlaat
       const n = fgt.at.inlet.n;

@@ -30,9 +30,10 @@ import type { Pid } from '../model/control/pid';
 import type { DiscreteDevice } from '../model/control/discrete';
 import type { AnalogInput } from '../model/control/ai';
 import type { RotaryKilnPlant } from '../model/process/plant/plant';
-import { MOTOR_CFG, VALVE_CFG, W, dcsKit, med3 } from './dcsKit';
+import { MOTOR_CFG, VALVE_CFG, W, med3 } from './dcsKit';
+import type { ControlUnit, UnitContext } from './unit';
 
-export interface SccUnit {
+export interface SccUnit extends ControlUnit {
   ticas: Pid;
   tics: Pid;
   tic04: Pid;
@@ -61,8 +62,22 @@ export interface SccUnit {
   units: { scc: string[]; fan: string[]; wac: string[] };
 }
 
-export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () => boolean; o2LL: () => boolean; sccSeqReleased: () => boolean; rkSeqReleased: () => boolean; boilerTrip?: () => string | null }): SccUnit {
-  const kit = dcsKit(plant);
+/** wat de SCC-regeling van de rest van de installatie nodig heeft */
+export interface SccPorts {
+  /** een noodstop is ingedrukt */
+  eStop: () => boolean;
+  /** O2 laag-laag na de SCC met de kilnbrander vrijgegeven */
+  o2LL: () => boolean;
+  sccSeqReleased: () => boolean;
+  rkSeqReleased: () => boolean;
+  /** trip van ketel of rookgasreiniging (reden of null) */
+  boilerTrip?: () => string | null;
+}
+
+export function buildSccUnit(ctx: UnitContext, proc: { k: RotaryKilnPlant }, ports: SccPorts): SccUnit {
+  const { plant, kit } = ctx;
+  const { k } = proc;
+  const o = ports;
   const U = { SCC: 'I-04001', FAN: 'F-04001', WAC: 'C-04001' };
   // ── SCC boven ──
   const ti = ['A', 'B', 'C'].map((x, i) => kit.ai(`TI-04001${x}`, `SCC outlet temperature ${x} (TT-04001${x}, SIS)`, U.SCC, 'degC', 0, 1600, [], () => k.num(['145TT-2322', '145TT-2323', '145TT-2324'][i]), 0));
@@ -147,6 +162,8 @@ export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () =>
   };
 
   return {
+    name: 'SCC-CTRL',
+    description: 'Naverbrandingskamer: temperatuur, luchtventilator F-04001, noodschoorsteen UC-04001, ontslakker',
     releaseActive: liveCause, releaseRemedy, resetRelease,
     ticas, tics, tic04, sic04, aic04: aic, sicWac, mFan, mWac, xvRelease, xvWater, tia04002, release, sccTemp, kilnOutTemp,
     tChamberHH: () => tia04002.filter((a) => a.pv > 1300).length >= 2,

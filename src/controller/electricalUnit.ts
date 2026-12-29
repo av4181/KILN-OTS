@@ -20,6 +20,7 @@ import type { DiscreteDevice } from '../model/control/discrete';
 import type { AlarmDef } from '../model/control/types';
 import { ElectricalSystem, type ElectricalCfg, type MotorCfg } from '../model/process/electrical/electrical';
 import type { HvMotor } from '../model/process/plant/hvMotor';
+import type { UnitContext } from './unit';
 
 const M = (tag: string, bus: string, kw: number, start: MotorCfg['start'] = 'DOL', extra: Partial<MotorCfg> = {}): MotorCfg => ({ tag, bus, kw, volt: 400, start, ...extra });
 
@@ -52,9 +53,15 @@ export const STRUGA_ELECTRICAL: ElectricalCfg = {
   ],
 };
 
-export function buildElectricalUnit(plant: Plant, opts: { hvIdf?: HvMotor; cfg?: ElectricalCfg } = {}): ElectricalSystem {
-  const el = new ElectricalSystem(opts.cfg ?? STRUGA_ELECTRICAL);
-  const ctx = plant.ctx;
+/**
+ * Geen regelunit maar het procesmodel van de elektrische verdeling met zijn koppeling aan de DCS-motoren
+ * (voedingsvergrendeling, stroommeting, alarmen); daarom zelf aangemeld als procesblok ELECTRICAL.
+ */
+export function buildElectricalUnit(ctx: UnitContext, proc: { hvIdf?: HvMotor } = {}, cfg: ElectricalCfg = STRUGA_ELECTRICAL): ElectricalSystem {
+  const { plant } = ctx;
+  const opts = proc;
+  const el = new ElectricalSystem(cfg);
+  const sim = plant.ctx;
   const problems: string[] = [];
   const devs = new Map<string, DiscreteDevice>();
   for (const m of el.motors.values()) {
@@ -77,12 +84,12 @@ export function buildElectricalUnit(plant: Plant, opts: { hvIdf?: HvMotor; cfg?:
 
   // alarmen en journaal
   const def = (module: string, param: string, description: string, unit: string, priority: AlarmDef['priority']): AlarmDef =>
-    ({ module, param, description, unit, area: ctx.area, node: ctx.node, type: 'DEVICE', priority });
+    ({ module, param, description, unit, area: sim.area, node: sim.node, type: 'DEVICE', priority });
   const busDefs = [...el.buses.values()].map((b) => ({ b, uv: def(b.tag, 'UV_ALM', b.cfg.description ?? b.tag, b.tag, 'CRITICAL'), trip: def(b.tag, 'TRIP_ALM', `Inkomende schakelaar ${b.cfg.breaker}`, b.tag, 'WARNING') }));
   const motorDefs = [...el.motors.values()].map((m) => ({ m, prot: def(m.cfg.tag, 'PROT_ALM', devs.get(m.cfg.tag)?.description ?? m.cfg.tag, devs.get(m.cfg.tag)?.unit ?? m.cfg.bus, 'WARNING') }));
   const last = new Map<string, string | null>();
   const log = (module: string, parameter: string, state: string, text: string) =>
-    plant.journal.add({ type: 'EVENT', category: 'ELECTRICAL', area: ctx.area, node: ctx.node, module, parameter, state, desc1: '', desc2: text });
+    plant.journal.add({ type: 'EVENT', category: 'ELECTRICAL', area: sim.area, node: sim.node, module, parameter, state, desc1: '', desc2: text });
   plant.onPost(() => {
     for (const { b, uv, trip } of busDefs) {
       plant.alarms.set(uv, !b.energised, b.v <= 0 ? 'Spanningsloos' : `Onderspanning ${b.v.toFixed(2)} pu`, b.v);

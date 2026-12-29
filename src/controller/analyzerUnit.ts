@@ -12,6 +12,7 @@ import type { LimitSpec } from '../model/control/limits';
 import type { GasAnalysis } from '../model/process/plant/emissions';
 import type { RotaryKilnPlant as ProcessPlant } from '../model/process/plant/plant';
 import { W } from './dcsKit';
+import type { ControlUnit, UnitContext } from './unit';
 
 export const ANALYSER_KEYS = ['O2', 'CO2', 'H2O', 'N2', 'CO', 'NO', 'NO2', 'SO2', 'HCl', 'HF'] as const;
 export type AnalyserKey = (typeof ANALYSER_KEYS)[number];
@@ -46,12 +47,15 @@ const ALARMS: Record<'kiln' | 'scc', Partial<Record<AnalyserKey, LimitSpec[]>>> 
   scc: { CO: [W('WARNING', 'HI_ALM', 100), W('CRITICAL', 'HI_HI_ALM', 500)], O2: [W('WARNING', 'LO_ALM', 6), W('CRITICAL', 'LO_LO_ALM', 3)] },
 };
 
-export interface AnalyserUnit {
+export interface AnalyserUnit extends ControlUnit {
   pre(dt: number): void;
   modules: string[];
 }
 
-export function buildAnalysers(plant: Plant, k: ProcessPlant, unit: string): AnalyserUnit {
+export function buildAnalyserUnit(ctx: UnitContext, proc: { k: ProcessPlant }, cfg: { unit: string }): AnalyserUnit {
+  const { plant } = ctx;
+  const { k } = proc;
+  const { unit } = cfg;
   const DEAD = 20; // s monsterleiding
   // monsterleidingbuffer en klok staan in een geregistreerd toestandsobject (snapshots)
   const S = plant.state.add('analysers', { t: 0, buf: { kiln: [], scc: [] } as Record<'kiln' | 'scc', { t: number; a: GasAnalysis }[]> });
@@ -73,6 +77,8 @@ export function buildAnalysers(plant: Plant, k: ProcessPlant, unit: string): Ana
     }
   }
   return {
+    name: 'ANALYSERS',
+    description: 'Gasanalysers kiln en SCC (monsterleiding)',
     modules,
     pre(dt: number): void {
       S.t += dt;

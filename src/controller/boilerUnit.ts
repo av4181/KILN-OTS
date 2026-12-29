@@ -34,7 +34,8 @@ import type { DiscreteDevice } from '../model/control/discrete';
 import type { AnalogInput } from '../model/control/ai';
 import type { RotaryKilnPlant } from '../model/process/plant/plant';
 import type { WaterSteamCycle } from '../model/process/boiler/waterSteam';
-import { VALVE_CFG, W, dcsKit } from './dcsKit';
+import { VALVE_CFG, W } from './dcsKit';
+import type { ControlUnit, UnitContext } from './unit';
 
 const BARG = 1.01325;
 /** last waaronder de driepuntsregeling naar éénpunts schakelt [t/h] (met hysterese tot 1,5×) */
@@ -48,7 +49,7 @@ export const BOILER_SIS = { pSHH: 43.5, lSLL: -250, lSHH: 200, delay: { level: 3
 /** DCS-startvoorwaarde branders: trommelniveau boven AL */
 export const BOILER_START_LEVEL = -100;
 
-export interface BoilerUnit {
+export interface BoilerUnit extends ControlUnit {
   licas: Pid;
   fic: Pid;
   picas: Pid;
@@ -72,8 +73,9 @@ export interface BoilerUnit {
   units: { drum: string[]; boiler: string[]; bdv: string[] };
 }
 
-export function buildBoilerUnit(plant: Plant, k: RotaryKilnPlant, ws: WaterSteamCycle): BoilerUnit {
-  const kit = dcsKit(plant);
+export function buildBoilerUnit(ctx: UnitContext, proc: { k: RotaryKilnPlant; ws: WaterSteamCycle }): BoilerUnit {
+  const { plant, kit } = ctx;
+  const { k, ws } = proc;
   const U = { DRUM: 'G-08001', BOILER: 'B-08001', BDV: 'T-08001' };
   const b = ws.boiler;
   const lv = (): number => b.out.drum.levelMm;
@@ -154,6 +156,8 @@ export function buildBoilerUnit(plant: Plant, k: RotaryKilnPlant, ws: WaterSteam
 
   // ── SIS-logica ──
   return {
+    name: 'BOILER-CTRL',
+    description: 'Ketel B-08001: trommelniveau, stoomdruk, beveiligingen',
     licas, fic, picas, tic12, lica07, hcCbd, xvRendering, xvPreheater, xvIbd, xvSoot,
     threeElement: () => S.three,
     trip: () => S.cause,

@@ -23,11 +23,12 @@ import type { FgtTrain } from '../model/process/fgt/index';
 import { emission, kmolDry, o2Dry, refFactor, xH2O } from '../model/process/fgt/index';
 import type { RotaryKilnPlant as ProcessPlant } from '../model/process/plant/plant';
 import type { HvMotor } from '../model/process/plant/hvMotor';
-import { MOTOR_CFG, W, dcsKit } from './dcsKit';
+import { MOTOR_CFG, W } from './dcsKit';
+import type { ControlUnit, UnitContext } from './unit';
 
 export const IDF_PROT = { tBrgH: 85, tBrgHH: 95, tWdgH: 130, tWdgHH: 145, vibH: 4.5, vibHH: 7.1, delay: 3, startsCold: 3, startsHot: 2 };
 
-export interface IdFanUnit {
+export interface IdFanUnit extends ControlUnit {
   motor: DiscreteDevice;
   sic: Pid;
   hv: HvMotor;
@@ -40,8 +41,15 @@ export interface IdFanUnit {
   modules: { idf: string[]; stack: string[] };
 }
 
-export function buildIdFanUnit(plant: Plant, k: ProcessPlant, fgt: FgtTrain, hv: HvMotor, pic: Pid): IdFanUnit {
-  const kit = dcsKit(plant);
+/** wat de ID-ventilator van de rest van de installatie nodig heeft */
+export interface IdFanPorts {
+  /** toerentalvraag [%] voor SIC-14001 in CAS: de uitgang van de kilndrukregeling PIC-02006 */
+  speedDemand: () => number;
+}
+
+export function buildIdFanUnit(ctx: UnitContext, proc: { k: ProcessPlant; fgt: FgtTrain; hv: HvMotor }, ports: IdFanPorts): IdFanUnit {
+  const { plant, kit } = ctx;
+  const { k, fgt, hv } = proc;
   const U = 'F-14001', S = 'T-14001';
   const fan = k.fIdf;
   const o = hv.out;
@@ -52,7 +60,7 @@ export function buildIdFanUnit(plant: Plant, k: ProcessPlant, fgt: FgtTrain, hv:
   idf.push('M-14001');
   const sic = kit.pid('SIC-14001', 'ID fan speed (VSD, SE-14001) – SP in cascade from PIC-02006', U, '%', 0, 100, () => ({ pv: 100 * fan.speed, status: 'GOOD' }), [], { kp: 0.05, ti: 600, direct: false }, { sp: 50, out: 50, mode: 'CAS' });
   idf.push('SIC-14001');
-  sic.casSpProvider = () => pic.out;
+  sic.casSpProvider = ports.speedDemand;
   (sic.cfg as { ff?: () => number }).ff = () => sic.sp;
   sic.ix = 0;
 
@@ -108,6 +116,8 @@ export function buildIdFanUnit(plant: Plant, k: ProcessPlant, fgt: FgtTrain, hv:
 
   const running = (): boolean => motor.position > 0.9 && !motor.blockOn && fan.running;
   return {
+    name: 'IDF-CTRL',
+    description: 'ID-ventilator F-14001 en schoorsteen: VSD, beveiligingen, herstartblokkering',
     motor, sic, hv, lastTrip, running,
     inhibit: () => ST.inhibitText,
     pre(dt) {

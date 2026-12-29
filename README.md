@@ -198,6 +198,13 @@ economiserlek en oververhitterlek. Reservepomp start nu correct na een trip.
 met een convergentierapport per oproep. Alle solvers van het model (netwerken, IF97, gas- en luchttemperatuur, pH,
 sproeiwater, olieskid) gebruiken deze module; niet-convergentie komt in het journaal en het snapshotpaneel.
 
+## Regelunits (`WIJZIGINGEN-units.md`)
+
+Elke regelunit volgt één contract (`src/controller/unit.ts`: naam, `pre`/`post`, `initCold`/`initHot`, `trip`) en de
+bouwvorm `buildXxxUnit(ctx, proc, ports?, cfg?)`. Het register (`world.units`) maakt van elke unit een blok in de
+geordende lijst. De instructeur kan een unit buiten dienst zetten (logica uit) of bevriezen (ook haar DCS-modules),
+via de instructeurslade of een scenarioactie.
+
 ## Theorie → code
 
 | Onderwerp | Bron | Module | Wat |

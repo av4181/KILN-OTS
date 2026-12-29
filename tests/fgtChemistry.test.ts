@@ -12,6 +12,7 @@ import { SourceTracer } from '../src/model/process/plant/tracer';
 import { FuelLibrary } from '../src/model/process/thermo/fuel';
 import { Plant } from '../src/model/control/plant';
 import { buildDenoxUnit } from '../src/controller/denoxUnit';
+import { UnitRegistry, unitContext } from '../src/controller/unit';
 import { buildKilnWorld } from '../src/controller/kilnWorld';
 
 /** rookgas na de ketel: ± 0,5 kmol/s, 10 % O2 droog, 15 % H2O, NOx ± 400 mg/Nm³ (7 % O2) */
@@ -92,7 +93,9 @@ describe('DeNOx-regeling (controller) op een FGT met SCR', () => {
     fgt.scr!.inputs.reheatT = 240;
     const g = flue(150, 400);
     plant.addBlock({ tag: 'FGT', module: 'Test', execute: (dt) => { fgt.step(dt, cloneStream(g)); }, target: fgt });
-    const u = buildDenoxUnit(plant, fgt)!;
+    const units = new UnitRegistry(plant);
+    const u = units.build(() => buildDenoxUnit(unitContext(plant), { fgt }))!;
+    units.post(u);
     const run = (s: number) => { for (let i = 0; i < s * 4; i++) plant.tick(0.25); };
     run(2400);
     const e = fgt.emissions('stack');
@@ -115,7 +118,9 @@ describe('DeNOx-regeling (controller) op een FGT met SCR', () => {
     const g = flue(150, 400);
     let tScc = 950;
     plant.addBlock({ tag: 'FGT', module: 'Test', execute: (dt) => { fgt.step(dt, cloneStream(g)); }, target: fgt });
-    const u = buildDenoxUnit(plant, fgt, { tFurnace: () => tScc })!;
+    const units = new UnitRegistry(plant);
+    const u = units.build(() => buildDenoxUnit(unitContext(plant), { fgt }, { tFurnace: () => tScc }))!;
+    units.post(u);
     const run = (s: number) => { for (let i = 0; i < s * 4; i++) plant.tick(0.25); };
     run(1800);
     expect(fgt.emissions('stack').NOx).toBeLessThan(250);
@@ -125,7 +130,7 @@ describe('DeNOx-regeling (controller) op een FGT met SCR', () => {
     expect(fgt.sncr!.inputs.reagent).toBe(0);
   });
   it('zonder DeNOx in de configuratie: geen regeling', () => {
-    expect(buildDenoxUnit(new Plant('X'), new FgtTrain(PLANT_FGT))).toBeNull();
+    expect(buildDenoxUnit(unitContext(new Plant('X')), { fgt: new FgtTrain(PLANT_FGT) })).toBeNull();
   });
 });
 

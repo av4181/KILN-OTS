@@ -13,6 +13,7 @@ import type { Tag } from '../model/core/tags';
 import type { FgtTrain } from '../model/process/fgt/train';
 import type { EmissionKey } from '../model/process/fgt/stream';
 import { TRACER_ELEMENTS, type SourceTracer, type TracerElement } from '../model/process/plant/tracer';
+import type { UnitContext } from './unit';
 
 /** welk element bepaalt de herkomst van welke emissie */
 export const TRACER_EMISSIONS: Partial<Record<EmissionKey, TracerElement>> = { HCl: 'Cl', SOx: 'S', HF: 'F', NOx: 'N', dust: 'ash' };
@@ -24,7 +25,10 @@ export interface TracerView {
   top(key: EmissionKey): { source: string; share: number };
 }
 
-export function buildTracerUnit(plant: Plant, tracer: SourceTracer, fgt: FgtTrain): TracerView {
+/** geen regelunit maar een rekenblok met tags (TRACER:…), daarom zelf aangemeld in fase POST */
+export function buildTracerUnit(ctx: UnitContext, proc: { tracer: SourceTracer; fgt: FgtTrain }): TracerView {
+  const { plant } = ctx;
+  const { tracer, fgt } = proc;
   const view: TracerView = {
     shares: (e) => tracer.shares(e),
     stack: (key) => {

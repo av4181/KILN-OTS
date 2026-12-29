@@ -25,6 +25,7 @@
  *   { "track": { "peak": "PIC-08008:pv" }, "mode": "max" }          maximum (of minimum) volgen vanaf nu
  *   { "stopTrack": ["peak"] }
  *   { "malfunction": { "tag": "B-08001", "id": "evapLeak", "value": 1, "delay": 120, "ramp": 600 } }
+ *   { "unit": "BOILER-CTRL", "status": "OFF" }        regelunit buiten dienst ("DYNAMIC" | "OFF" | "FROZEN")
  *   { "clearMalfunctions": true }
  */
 import type { GuideDef, GuidePhase, GuideStep, ScenarioDef, ScenarioEngine, TimelineEvent, World } from './engine';
@@ -40,7 +41,8 @@ export type ScriptAction =
   | { track: Record<string, string>; mode?: 'max' | 'min' }
   | { stopTrack: string[] }
   | { malfunction: { tag: string; id: string; value: number; delay?: number; ramp?: number } }
-  | { clearMalfunctions: true };
+  | { clearMalfunctions: true }
+  | { unit: string; status: 'DYNAMIC' | 'OFF' | 'FROZEN' };
 
 export type ScriptCond =
   | { label: string; expr: string; latch?: boolean }
@@ -457,6 +459,11 @@ function compileAction(a: ScriptAction, where: string, parse: (src: string, wher
     return (rt) => { rt.t.plant.malfunctions.schedule(m.tag, m.id, m.value, { delay: m.delay, ramp: m.ramp }); };
   }
   if ('clearMalfunctions' in a) return (rt) => rt.t.plant.malfunctions.clearAll();
+  if ('unit' in a) {
+    const { unit, status } = a;
+    if (!['DYNAMIC', 'OFF', 'FROZEN'].includes(status)) problems.push(`${where}: unitstatus ${String(status)} (DYNAMIC, OFF of FROZEN)`);
+    return (rt) => { rt.t.units.setStatus(unit, status, 'SCENARIO'); };
+  }
   problems.push(`${where}: onbekende actie ${JSON.stringify(a)}`);
   return () => {};
 }

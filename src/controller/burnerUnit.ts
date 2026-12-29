@@ -26,26 +26,22 @@ import type { RotaryKilnPlant } from '../model/process/plant/plant';
 import type { OilBurnerSkid } from '../model/process/burner/oilSkid';
 import type { GasValve } from '../model/process/burner/gasValve';
 import type { Damper, Fan, GasNode } from '../model/process/gas/gasnet';
-import { IGN_CFG, MOTOR_CFG, VALVE_CFG, W, dcsKit } from './dcsKit';
+import { IGN_CFG, MOTOR_CFG, VALVE_CFG, W } from './dcsKit';
+import type { ControlUnit, UnitContext } from './unit';
 
 export const LAMBDA_BURNER = 1.15;
 
-export interface BurnerUnitOpts {
-  plant: Plant;
+/** procesmodellen van één brander */
+export interface BurnerProc {
   k: RotaryKilnPlant;
   skid: OilBurnerSkid;
-  n: '05' | '06';
-  /** unit-tag voor alarmen en displays, bv. 'B-02001' */
-  unit: string;
-  fanUnit: string;
   fan: Fan;
-  fanIo: string; // '145M005.1' | '145M017.1'
-  damper: Damper; // FCV-0x003
-  /** regelkring branderlucht: FICAS-05004 of FICAS-06008 */
-  airTag: string;
-  seqCfg: BurnerSeqCfg;
-  /** module-tag van de brandersequentie: SEQ-02001 (B-02001) of SEQ-04001 (B-04001) */
-  seqTag: string;
+  /** FCV-0x003 */
+  damper: Damper;
+}
+
+/** wat de branderunit van de kamer en de rest van de installatie nodig heeft */
+export interface BurnerPorts {
   /** kamer: temperatuur (TIC-PV), HH, kamerdruk HH, voeding in rust, noodstop, externe trip */
   chamber: {
     tChamber: () => number;
@@ -62,13 +58,30 @@ export interface BurnerUnitOpts {
   blowerExtra?: () => boolean;
   /** brandstofvraag in bedrijf: TCV-stand 0..100 % (van TICS-04002 / TICAS-04001) */
   demand: () => number;
-  /** BMS-luchtvraag gaat naar de branderlucht (SCC) i.p.v. naar de primaire lucht (kiln) */
-  airForceToBurner: boolean;
   /** extra vergrendelingen (FD 02.10 SIS/DCS-interlocks): trip zolang de brander loopt, startvoorwaarde in rust */
   trips?: { id: string; text: string; active: () => boolean }[];
 }
 
-export interface BurnerUnit {
+/** instellingen van één brander (B-02001 kilnbrander, B-04001 SCC-brander) */
+export interface BurnerCfg {
+  /** blocktag van de unit, bv. RK-BURNER */
+  name: string;
+  description: string;
+  n: '05' | '06';
+  /** unit-tag voor alarmen en displays, bv. 'B-02001' */
+  unit: string;
+  fanUnit: string;
+  fanIo: string; // '145M005.1' | '145M017.1'
+  /** regelkring branderlucht: FICAS-05004 of FICAS-06008 */
+  airTag: string;
+  seqCfg: BurnerSeqCfg;
+  /** module-tag van de brandersequentie: SEQ-02001 (B-02001) of SEQ-04001 (B-04001) */
+  seqTag: string;
+  /** BMS-luchtvraag gaat naar de branderlucht (SCC) i.p.v. naar de primaire lucht (kiln) */
+  airForceToBurner: boolean;
+}
+
+export interface BurnerUnit extends ControlUnit {
   n: '05' | '06';
   unit: string;
   skid: OilBurnerSkid;
@@ -94,9 +107,10 @@ export interface BurnerUnit {
   fanModules: string[];
 }
 
-export function buildBurnerUnit(o: BurnerUnitOpts): BurnerUnit {
-  const { plant, k, skid, n, unit, fanUnit, fan } = o;
-  const kit = dcsKit(plant);
+export function buildBurnerUnit(ctx: UnitContext, proc: BurnerProc, ports: BurnerPorts, cfg: BurnerCfg): BurnerUnit {
+  const { plant, kit } = ctx;
+  const o = { ...proc, ...ports, ...cfg };
+  const { k, skid, n, unit, fanUnit, fan } = o;
   const m = skid.meas;
   const U = unit;
   const SPLC = (s: string): string => `${s} (SPLC)`;
@@ -159,7 +173,7 @@ export function buildBurnerUnit(o: BurnerUnitOpts): BurnerUnit {
   const lfoAir = (): number => k.fuels.get('LFO').airStoichNm3;
   // ── extra vergrendelingen: lambda-bewaking (BMS-beschrijving "Supervision Lambda"), klepterugmelding (FD 02.10 forced stop), installatie ──
   const LAMBDA_MIN = 0.9, LAMBDA_T = 10;
-  const S = o.plant.state.add(`burnerUnit.${o.unit}`, { lambdaLowT: 0, tcvCmd: 0 });
+  const S = plant.state.add(`burnerUnit.${o.unit}`, { lambdaLowT: 0, tcvCmd: 0 });
   const lambda = (): number => {
     const st = plant.ai(`FIA-${n}003`).pv * lfoAir();
     return st > 1 ? ficasAir.pv / st : 9.99;
@@ -186,6 +200,8 @@ export function buildBurnerUnit(o: BurnerUnitOpts): BurnerUnit {
   picas.track = () => (fan.running ? null : 40);
   /** TCV-0x001 stand [%] */
   return {
+    name: cfg.name,
+    description: cfg.description,
     n, unit, skid, seq, io, mFan, sic, picas, ficasAir, ficasClean, ficasPilot, bmsValves, ais,
     aux: { air: airXv, clean: cleanXv, pilotAir: pilotAirXv, ign },
     airNm3h: () => ficasAir.pv,

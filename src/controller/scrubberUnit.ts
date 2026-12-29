@@ -21,8 +21,9 @@ import type { Pid } from '../model/control/pid';
 import type { DiscreteDevice } from '../model/control/discrete';
 import type { AnalogInput } from '../model/control/ai';
 import type { FgtTrain } from '../model/process/fgt/index';
-import { MOTOR_CFG, VALVE_CFG, W, dcsKit, med3 } from './dcsKit';
+import { MOTOR_CFG, VALVE_CFG, W, med3 } from './dcsKit';
 import { CentrifugalPump } from '../model/process/devices/pump';
+import type { ControlUnit, InitContext, UnitContext } from './unit';
 
 export const SCRUB_SP = {
   quenchHH: 95, // FRP-trip 2oo3, 10 s
@@ -34,7 +35,7 @@ export const SCRUB_SP = {
   quenchFlowSLL: 25, // m³/h
 };
 
-export interface ScrubberUnit {
+export interface ScrubberUnit extends ControlUnit {
   /** pompmodellen P-12002A/B (quench) en P-12001A/B (kolom): curve, NPSH uit de sump, storingen */
   pumpModels: CentrifugalPump[];
   quenchPumps: [DiscreteDevice, DiscreteDevice];
@@ -61,12 +62,20 @@ export interface ScrubberUnit {
   initHot(): void;
   /** na de inloop: spui op het minimum (de inloop met vast ketelgas laat AIC-12002 opwinden) */
   endInit(): void;
-  initCold(tAmb: number): void;
+  initCold(c: InitContext): void;
   modules: string[];
 }
 
-export function buildScrubberUnit(plant: Plant, fgt: FgtTrain, flowing: () => boolean): ScrubberUnit {
-  const kit = dcsKit(plant);
+/** wat de wasser van de rest van de installatie nodig heeft */
+export interface ScrubberPorts {
+  /** er stroomt rookgas door de rookgasreiniging */
+  gasFlowing: () => boolean;
+}
+
+export function buildScrubberUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: ScrubberPorts): ScrubberUnit {
+  const { plant, kit } = ctx;
+  const { fgt } = proc;
+  const flowing = ports.gasFlowing;
   const U = 'R-12001';
   const s = fgt.scrubber, gh = fgt.ggh, tank = fgt.emTank, c = fgt.cfg;
   const ok = (a: AnalogInput): { pv: number; status: 'GOOD' | 'BAD' } => ({ pv: a.pv, status: a.status === 'GOOD' ? 'GOOD' : 'BAD' });
@@ -218,6 +227,8 @@ export function buildScrubberUnit(plant: Plant, fgt: FgtTrain, flowing: () => bo
   };
 
   return {
+    name: 'SCRUBBER-CTRL',
+    description: 'Natte wasser: quench, kolom, pH, geleidbaarheid, noodwater',
     pumpModels: [...qPm, ...sPm], quenchPumps, scrubberPumps, ph, cond, bdFic, xvEm, xvWash, xvMakeup, vAir, vRefill, emergency: em, wash,
     trip: () => (S.tHH >= 10 ? 'FGT: scrubber quench outlet > 95 °C (FRP, 2oo3 TICAS-12002/3/4)' : null),
     releaseBlock: () => (tLvl.pv < 30 || tP.pv < 2 ? 'Emergency water T-12001 not available (LIAS-12002 / PIAS-12011 SLL)' : null),

@@ -13,6 +13,7 @@ import type { Gem } from './gems';
 import { Horn } from './horn';
 import { buildScenarioPanel } from './scenarioPanel';
 import { buildSnapshotSection } from './snapshotPanel';
+import { buildUnitSection } from './unitPanel';
 import { buildGuide } from './guidePanel';
 import { SCENARIOS } from '../training/library';
 import { buildPhv } from './trend';
@@ -479,6 +480,7 @@ export class App {
       h('div', { class: 'watch-head' }, 'INSTRUCTOR STATION – ROTARY KILN'),
       h('div', { class: 'inst-body' },
         buildSnapshotSection(this),
+        buildUnitSection(this),
         h('div', { class: 'watch-head' }, 'Aanvoer afval (klant / veld)'),
         h('div', { class: 'kv' }, h('span', { class: 'k' }, 'Bunkerafval (kraan)'), blendSel),
         chk('Bunkerkraan houdt de trechter C-01002 gevuld', () => f.craneAuto, (v) => (f.craneAuto = v)),
