@@ -30,9 +30,10 @@ import type { Pid } from '../model/control/pid';
 import type { DiscreteDevice } from '../model/control/discrete';
 import type { AnalogInput } from '../model/control/ai';
 import type { RotaryKilnPlant } from '../model/process/plant/plant';
-import { MOTOR_CFG, VALVE_CFG, W, dcsKit, med3 } from './dcsKit';
+import { MOTOR_CFG, VALVE_CFG, W, med3 } from './dcsKit';
+import type { ControlUnit, UnitContext } from './unit';
 
-export interface SccUnit {
+export interface SccUnit extends ControlUnit {
   ticas: Pid;
   tics: Pid;
   tic04: Pid;
@@ -61,8 +62,22 @@ export interface SccUnit {
   units: { scc: string[]; fan: string[]; wac: string[] };
 }
 
-export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () => boolean; o2LL: () => boolean; sccSeqReleased: () => boolean; rkSeqReleased: () => boolean; boilerTrip?: () => string | null }): SccUnit {
-  const kit = dcsKit(plant);
+/** wat de SCC-regeling van de rest van de installatie nodig heeft */
+export interface SccPorts {
+  /** een noodstop is ingedrukt */
+  eStop: () => boolean;
+  /** O2 laag-laag na de SCC met de kilnbrander vrijgegeven */
+  o2LL: () => boolean;
+  sccSeqReleased: () => boolean;
+  rkSeqReleased: () => boolean;
+  /** trip van ketel of rookgasreiniging (reden of null) */
+  boilerTrip?: () => string | null;
+}
+
+export function buildSccUnit(ctx: UnitContext, proc: { k: RotaryKilnPlant }, ports: SccPorts): SccUnit {
+  const { plant, kit } = ctx;
+  const { k } = proc;
+  const o = ports;
   const U = { SCC: 'I-04001', FAN: 'F-04001', WAC: 'C-04001' };
   // ── SCC boven ──
   const ti = ['A', 'B', 'C'].map((x, i) => kit.ai(`TI-04001${x}`, `SCC outlet temperature ${x} (TT-04001${x}, SIS)`, U.SCC, 'degC', 0, 1600, [], () => k.num(['145TT-2322', '145TT-2323', '145TT-2324'][i]), 0));
@@ -91,11 +106,6 @@ export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () =>
   const mFan = kit.dc('M-04001', 'F-04001 SCC combustion air fan (VSD, XL-04001)', U.FAN, 'MOTOR', MOTOR_CFG, 0);
   mFan.meter = { amps: () => (k.fSca.running ? 1.7 * Math.max(2, k.fSca.power) : 0), rpm: () => 1485 * k.fSca.speed };
   const sic04 = kit.pid('SIC-04001', 'F-04001 fan speed (VSD, OTS tag)', U.FAN, '%', 0, 100, () => ({ pv: 100 * k.fSca.speed, status: 'GOOD' }), [], { kp: 0.6, ti: 2, direct: false }, { sp: 30, out: 30, mode: 'CAS' });
-  /*
-  *Dit is de pvSource van de PID: een functie die het meetsignaal en de status teruggeeft. Hier leest ze het toerental 
-  van het ventilatormodel k.fSca. Twee regels verder krijgt AIC-04001 een pvSource die een andere AI leest 
-  (plant.ai('AIAS-08004')). Voor de PID maakt dat geen verschil.
-  */
   const FAN_MIN = 30;
   const aic = kit.pid('AIC-04001', 'O2 control SCC air F-04001 (OTS tag, PV AIAS-08004)', U.FAN, 'vol%', 0, 25, () => { const a = plant.ai('AIAS-08004'); return { pv: a.pv, status: a.status }; }, [], { kp: 4, ti: 120, direct: false }, { sp: 6, out: FAN_MIN, mode: 'AUTO' });
   aic.outLo = FAN_MIN;
@@ -104,9 +114,7 @@ export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () =>
     .limits.gate = () => k.fSca.running;
   const tic04 = kit.pid('TIC-04001', 'SCC cooling air via TCV-04001 (OTS tag, PV TICAS-04001)', U.FAN, 'degC', 0, 1600, sccTemp, [], { kp: 0.8, ti: 120, direct: true }, { sp: 1150, out: 20, mode: 'AUTO' });
   tic04.outLo = 20;
-  /** SY-04001 maximumselector → SIC-04001 
-   * cascade setpoint halen uit AIC-04001, TIC-04001 en 30 % (FAN_MIN) – FD part 3 §3.2.1
-  */
+  /** SY-04001 maximumselector → SIC-04001 */
   const sy = (): number => Math.max(FAN_MIN, aic.out, tic04.out);
   sic04.casSpProvider = sy;
   kit.ai('TZI-04001', 'TCV-04001 position (TZT-04001)', U.FAN, '%', 0, 100, [], () => 100 * k.oScaNz.pos, 0, 0.2);
@@ -154,6 +162,8 @@ export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () =>
   };
 
   return {
+    name: 'SCC-CTRL',
+    description: 'Naverbrandingskamer: temperatuur, luchtventilator F-04001, noodschoorsteen UC-04001, ontslakker',
     releaseActive: liveCause, releaseRemedy, resetRelease,
     ticas, tics, tic04, sic04, aic04: aic, sicWac, mFan, mWac, xvRelease, xvWater, tia04002, release, sccTemp, kilnOutTemp,
     tChamberHH: () => tia04002.filter((a) => a.pv > 1300).length >= 2,

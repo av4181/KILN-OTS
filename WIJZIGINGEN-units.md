@@ -67,3 +67,8 @@ Bewust níet gedaan:
 `tests/units.test.ts` (6 tests): contract en volgorde, eigendom van de modules (geen overlap), OFF en FROZEN,
 echt gevolg (zonder `FEED-CTRL` start de voedingscyclus niet), snapshot en journaal, scenarioactie.
 `tests/fgtChemistry.test.ts` aangepast aan de nieuwe DeNOx-signatuur.
+
+## Opstartfout zichtbaar
+
+`src/main.ts`: gooit de app bij het opstarten een fout, dan staat die met de volledige stack op het scherm (en in de
+console) in plaats van een leeg grijs scherm.
