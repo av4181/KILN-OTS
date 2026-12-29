@@ -8,6 +8,7 @@
  *  - Fan       : ventilator met kwadratische karakteristiek, affiniteitswetten (Δp ∝ n²·ρ), VSD-ramp, start/stop, trip.
  *  - Source    : opgelegde massabron (gasproductie door verbranding/verdamping in een knoop).
  */
+import { newtonSystem } from '../../core/roots';
 import { DEFAULT_SOLVER, type NetworkReport, type NonConvergence, type SolverSettings } from '../../core/networks';
 import { PressNode, type FlowElement, type FlowEval, type MalfunctionDef, type Malfunctional } from './network';
 
@@ -292,9 +293,10 @@ export class GasNetwork implements NetworkReport {
     return e;
   }
   /**
-   * Eén tijdstap: Newton-Raphson tot het grootste knoopresidu kleiner is dan de tolerantie. Neemt een volle stap het
-   * residu niet genoeg af (bv. rond nuldebiet, waar de debietkarakteristiek S-vormig is), dan wordt teruggestapt langs
-   * de Newton-richting (line search met backtracking, Numerical Recipes; K-Spice PressureFlowNetwork 3.3).
+   * Eén tijdstap: Newton-Raphson (core/roots newtonSystem) tot het grootste knoopresidu kleiner is dan de tolerantie.
+   * Neemt een volle stap het residu niet genoeg af (bv. rond nuldebiet, waar de debietkarakteristiek S-vormig is), dan
+   * wordt teruggestapt langs de Newton-richting (line search met backtracking, Numerical Recipes; K-Spice
+   * PressureFlowNetwork 3.3).
    * De argumenten overschrijven de instellingen voor deze ene stap (compatibel met bestaande oproepen).
    */
   step(dt: number, maxIt = this.settings.maxIterations, tolKg = this.settings.tolerance): void {
@@ -303,84 +305,53 @@ export class GasNetwork implements NetworkReport {
     const free = this.nodes.filter((n) => !n.fixed);
     const idx = new Map<PressNode, number>();
     free.forEach((n, i) => idx.set(n, i));
-    const N = free.length;
     const p0 = free.map((n) => n.p);
     const kc = free.map((n) => n.kcomp / dt);
-    let it = 0;
-    let res = 0;
-    let worst = -1;
-    let prevF = -1;
-    let lam = 1;
-    let prevP: number[] = [];
-    let prevStep: Float64Array = new Float64Array(0);
-    this.backtracks = 0;
-    this.converged = false;
-    for (; it < maxIt; it++) {
-      const A = Array.from({ length: N }, () => new Float64Array(N));
-      const r = new Float64Array(N); // residu: Σin − Σuit − K(p−p0)
+    const x = Float64Array.from(p0);
+    // residu r_i = K_i(p_i − p_i⁰)/dt + Σuit m − Σin m; Jacobiaan ∂r/∂p: +g op de diagonaal, −g naar de buurknoop
+    const evaluate = (xv: Float64Array, r: Float64Array, J: Float64Array[]): void => {
       free.forEach((n, i) => {
-        r[i] = -kc[i] * (n.p - p0[i]);
-        A[i][i] += kc[i];
+        n.p = xv[i];
+        r[i] = kc[i] * (xv[i] - p0[i]);
+        J[i][i] += kc[i];
       });
       for (const e of this.elements) {
-        const dp = e.from.p - e.to.p;
-        const ev = e.eval(dp);
+        const ev = e.eval(e.from.p - e.to.p);
         e.m = ev.m;
         const i = idx.get(e.from);
         const j = idx.get(e.to);
         if (i !== undefined) {
-          r[i] -= ev.m;
-          A[i][i] += ev.g;
-          if (j !== undefined) A[i][j] -= ev.g;
+          r[i] += ev.m;
+          J[i][i] += ev.g;
+          if (j !== undefined) J[i][j] -= ev.g;
         }
         if (j !== undefined) {
-          r[j] += ev.m;
-          A[j][j] += ev.g;
-          if (i !== undefined) A[j][i] -= ev.g;
+          r[j] -= ev.m;
+          J[j][j] += ev.g;
+          if (i !== undefined) J[j][i] -= ev.g;
         }
       }
-      res = 0;
-      worst = -1;
-      let f = 0;
-      for (let i = 0; i < N; i++) {
-        const a = Math.abs(r[i]);
-        f += 0.5 * r[i] * r[i];
-        if (a > res) { res = a; worst = i; }
-      }
-      if (res < tolKg) {
-        this.converged = true;
-        break;
-      }
-      // line search: de vorige stap nam f = ½|r|² niet voldoende af → terugstappen langs dezelfde richting
-      if (prevF >= 0 && f > prevF * (1 - 2 * S.alpha * lam) && this.backtracks < S.maxBacktracks) {
-        const lq = (prevF * lam * lam) / Math.max(1e-300, f - prevF + 2 * prevF * lam);
-        const ln = Math.min(0.5 * lam, Math.max(0.1 * lam, lq));
-        free.forEach((n, i) => {
-          n.p = Math.min(S.maxPressure, Math.max(S.minPressure, prevP[i] + ln * prevStep[i]));
-        });
-        lam = ln;
-        this.backtracks++;
-        continue;
-      }
-      const dP = solveDense(A, r);
-      // demping: max. drukverandering per iteratie
-      let mx = 0;
-      for (let i = 0; i < N; i++) mx = Math.max(mx, Math.abs(dP[i]));
-      const fd = mx > S.maxStep ? S.maxStep / mx : 1;
-      prevF = f;
-      prevP = free.map((n) => n.p);
-      prevStep = dP.map((x) => fd * x);
-      lam = 1;
-      free.forEach((n, i) => {
-        n.p = Math.min(S.maxPressure, Math.max(S.minPressure, n.p + fd * dP[i]));
-      });
-    }
-    this.iterations = it;
-    this.residual = res;
-    this.worstNode = worst >= 0 ? free[worst].tag : null;
+    };
+    const res = newtonSystem(x, evaluate, {
+      name: this.name,
+      report: false, // het netwerk meldt zelf (NetworkRegistry)
+      maxIterations: maxIt,
+      tolerance: tolKg,
+      maxStep: S.maxStep,
+      lower: S.minPressure,
+      upper: S.maxPressure,
+      alpha: S.alpha,
+      maxBacktracks: S.maxBacktracks,
+    });
+    free.forEach((n, i) => { n.p = x[i]; });
+    this.iterations = res.iterations;
+    this.residual = res.residual;
+    this.backtracks = res.backtracks;
+    this.converged = res.converged;
+    this.worstNode = res.worst >= 0 ? free[res.worst].tag : null;
     if (!this.converged) {
       this.failures++;
-      this.onNonConvergence?.({ network: this.name, residual: res, worstNode: this.worstNode, iterations: it });
+      this.onNonConvergence?.({ network: this.name, residual: res.residual, worstNode: this.worstNode, iterations: res.iterations });
     }
     for (const nd of this.nodes) nd.netFlow = 0;
     for (const e of this.elements) {
@@ -388,31 +359,4 @@ export class GasNetwork implements NetworkReport {
       e.to.netFlow += e.m;
     }
   }
-}
-
-function solveDense(A: Float64Array[], b: Float64Array): Float64Array {
-  const n = b.length;
-  const M = A.map((row, i) => {
-    const r = new Float64Array(n + 1);
-    r.set(row);
-    r[n] = b[i];
-    return r;
-  });
-  for (let c = 0; c < n; c++) {
-    let piv = c;
-    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
-    [M[c], M[piv]] = [M[piv], M[c]];
-    const d = M[c][c] || 1e-30;
-    for (let r = c + 1; r < n; r++) {
-      const f = M[r][c] / d;
-      if (f !== 0) for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
-    }
-  }
-  const x = new Float64Array(n);
-  for (let r = n - 1; r >= 0; r--) {
-    let s = M[r][n];
-    for (let k = r + 1; k < n; k++) s -= M[r][k] * x[k];
-    x[r] = s / (M[r][r] || 1e-30);
-  }
-  return x;
 }

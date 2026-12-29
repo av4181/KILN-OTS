@@ -26,6 +26,7 @@ import type { MalfunctionDef, Malfunctional } from '../gas/network';
 import { I, addTo, airVec, hFlow, massFlow, o2Demand, oxidationEta, oxidize } from '../thermo/thermo';
 import type { ResolvedFuel } from '../thermo/fuel';
 import type { GasIn } from '../gas/zone';
+import { brent } from '../../core/roots';
 
 export interface OilSkidCfg {
   /** uitrusting, bv. 'B-02001' */
@@ -222,7 +223,7 @@ export class OilBurnerSkid implements Malfunctional {
     return { gas: { n, h }, airKgs: this.airKgs, fuelKgs, fuel: f, qFire, pilotAirKgs: comprKmol * airMw };
   }
 
-  /** druk tussen de blokkleppen: kleine capaciteit C = V/K, expliciet met bisectie bij tekenwissel (stijf als een klep open is) */
+  /** druk tussen de blokkleppen: kleine capaciteit C = V/K, expliciet met Brent bij tekenwissel (stijf als een klep open is; core/roots) */
   private stepMid(dt: number, P1: number, Pf: number, cvDown: number, rho: number): void {
     const C = this.cfg.vpsVolume / this.cfg.vpsBulk; // m³/Pa
     const net = (Pm: number): number => (liquidFlowCv(this.xvA.cv, P1 - Pm, rho) - liquidFlowCv(cvDown, Pm - Pf, rho)) / rho; // m³/s
@@ -233,13 +234,7 @@ export class OilBurnerSkid implements Malfunctional {
       const f0 = net(this.pMid);
       const Pn = this.pMid + (h * f0) / C;
       if (f0 !== 0 && Math.sign(net(Pn)) !== Math.sign(f0)) {
-        let lo = Math.min(this.pMid, Pn), hi = Math.max(this.pMid, Pn);
-        for (let j = 0; j < 50; j++) {
-          const m = (lo + hi) / 2;
-          if (net(m) > 0) lo = m;
-          else hi = m;
-        }
-        this.pMid = (lo + hi) / 2;
+        this.pMid = brent(net, Math.min(this.pMid, Pn), Math.max(this.pMid, Pn), { xtol: 1e-6, name: 'oil.pMid' }).x;
       } else this.pMid = clamp(Pn, 0.5 * P_ATM, P1 + 5e5);
     }
   }

@@ -18,6 +18,7 @@ import { NetworkRegistry, type NetworkReport, type NonConvergence } from '../cor
 import { SnapshotManager } from '../core/snapshots';
 import { StateRoots, markExcluded } from '../core/state';
 import { resolvePath, type Tag, type TagValue } from '../core/tags';
+import { SolverStats, withSolverStats, type SolverFailure } from '../core/roots';
 
 export interface UnitDef {
   tag: string;
@@ -57,6 +58,8 @@ export class Plant {
   readonly state = new StateRoots();
   /** druk-debietnetwerken (convergentie, Overview | P/F Networks) */
   readonly networks = new NetworkRegistry();
+  /** convergentie van alle nulpuntsolvers (core/roots) tijdens de tijdstappen van deze plant */
+  readonly solvers = new SolverStats();
   /** snapshots en startcondities (geladen kan enkel als het model bevroren is) */
   readonly snapshots: SnapshotManager;
   /** uitvoeringstoestand van de simulator (geen modeltoestand: een snapshot laden verandert ze niet) */
@@ -111,6 +114,7 @@ export class Plant {
       this.journal.add({ type: 'EVENT', category: 'SIMULATOR', module: 'SNAPSHOT', parameter: s.kind.toUpperCase(), state: 'LOADED', desc1: `${s.name} #${s.id}`, desc2: `t = ${Math.round(s.elapsed)} s` });
     });
     this.networks.listeners.push((e) => this.nonConvergence(e));
+    this.solvers.onFailure = (f) => this.solverFailure(f);
     this.malfunctions.logger = (tag, id, state, text) =>
       this.journal.add({ type: 'EVENT', category: 'MALFUNCTION', area: this.ctx.area, node: this.ctx.node, module: tag, parameter: id, state, desc1: this.user, desc2: text });
     this.state.add('plant', this);
@@ -125,6 +129,15 @@ export class Plant {
       this.journal.add({ type: 'EVENT', category: 'SIMULATOR', module: e.network, parameter: 'NETWORK', state: 'NOT CONVERGED', desc1: `residual ${e.residual.toExponential(2)} kg/s after ${e.iterations} iterations`, desc2: e.worstNode ? `worst node ${e.worstNode}` : '' });
     }
     if (this.freezeOnNonConvergence) this.frozen = true;
+  }
+
+  private solverFailure(f: SolverFailure): void {
+    const key = `solver:${f.solver}`;
+    const last = this.convLog.get(key) ?? -Infinity;
+    if (this.clock.elapsed - last < 60) return;
+    this.convLog.set(key, this.clock.elapsed);
+    const why = f.reason === 'no-bracket' ? 'no sign change in interval' : f.reason === 'non-finite' ? 'non-finite value' : `${f.iterations} iterations`;
+    this.journal.add({ type: 'EVENT', category: 'SIMULATOR', module: f.solver, parameter: 'SOLVER', state: 'NOT CONVERGED', desc1: `${f.method}: ${why}, residual ${f.residual.toExponential(2)}`, desc2: `x = ${f.x.toPrecision(6)}` });
   }
 
   /** druk-debietnetwerk registreren; niet-convergentie wordt gemeld */
@@ -327,7 +340,7 @@ export class Plant {
   tick(dt: number): void {
     if (this.frozen) return;
     this.malfunctions.tick(dt);
-    this.model.execute(dt);
+    withSolverStats(this.solvers, () => this.model.execute(dt));
     for (const n of this.nodes) {
       const bad = !n.primaryOk || !n.secondaryOk;
       const msg = !n.primaryOk && !n.secondaryOk ? 'Communication lost (both networks)' : !n.primaryOk ? 'Primary network failure' : 'Secondary network failure';

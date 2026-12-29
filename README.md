@@ -192,6 +192,12 @@ Centrifugaalpompmodel (`src/model/process/devices/pump.ts`) met curve, NPSH/cavi
 verstopping, vuile zeef, lagerschade) voor de voedingswater-, sproeiwater- en wasserpompen; nieuwe ketelstoringen
 economiserlek en oververhitterlek. Reservepomp start nu correct na een trip.
 
+## Nulpuntsolvers (`WIJZIGINGEN-roots.md`)
+
+`src/model/core/roots.ts`: Brent met interval zoeken, beveiligde Newton, Newton-stelsel met line search en Gauss,
+met een convergentierapport per oproep. Alle solvers van het model (netwerken, IF97, gas- en luchttemperatuur, pH,
+sproeiwater, olieskid) gebruiken deze module; niet-convergentie komt in het journaal en het snapshotpaneel.
+
 ## Theorie → code
 
 | Onderwerp | Bron | Module | Wat |

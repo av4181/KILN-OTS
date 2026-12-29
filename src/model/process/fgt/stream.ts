@@ -14,6 +14,7 @@
  * 2010/75 voor afvalverbranding 11 %), 0 °C / 1,01325 bar. SO3 telt bij SOx mee als SO2.
  */
 import { I, MW_VEC, MW, NS, V_MOL_N, hFlow, type Vec } from '../thermo/thermo';
+import { newtonSafe } from '../../core/roots';
 
 /** atmosferische druk [bar abs] */
 export const P_ATM_FGT = 1.01325;
@@ -114,17 +115,16 @@ export function mixInto(a: FlueStream, b: FlueStream): FlueStream {
   return a;
 }
 
-/** temperatuur bij voelbare enthalpie H [kW]: Newton op hFlow (snel en monotoon in het FGT-bereik) */
+/** temperatuur bij voelbare enthalpie H [kW]: Newton op hFlow (snel en monotoon in het FGT-bereik; core/roots) */
 export function solveGasT(n: ArrayLike<number>, H: number, guess = 150): number {
-  let t = guess;
-  for (let k = 0; k < 30; k++) {
-    const f = hFlow(n, t) - H;
-    const c = (hFlow(n, t + 0.5) - hFlow(n, t - 0.5)) || 1e-9;
-    const dt = f / c;
-    t -= Math.max(-200, Math.min(200, dt));
-    if (Math.abs(dt) < 1e-6) break;
-  }
-  return t;
+  return newtonSafe((t) => hFlow(n, t) - H, {
+    guess,
+    df: (t) => (hFlow(n, t + 0.5) - hFlow(n, t - 0.5)) || 1e-9,
+    maxStep: 200,
+    xtol: 1e-6,
+    maxIter: 30,
+    name: 'fgt.T(H)',
+  }).x;
 }
 
 // ── emissies ──────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -35,7 +35,9 @@ export function buildSnapshotSection(host: SnapshotPanelHost): HTMLElement {
     snapSel.replaceChildren(...sn.list().map((s) => h('option', { value: String(s.id) }, `#${s.id} ${s.kind === 'auto' ? 'auto' : s.name} – t ${mmss(s.elapsed)}`)));
     icSel.replaceChildren(...sn.initialConditions().map((s) => h('option', { value: String(s.id) }, `${s.name}${s.protected ? ' 🔒' : ''} – t ${mmss(s.elapsed)}`)));
     const nets = plant().networks.list().map((n) => `${n.name}: ${n.converged ? 'OK' : 'NIET GECONVERGEERD'} (${n.iterations} it., ${n.residual.toExponential(1)} kg/s${n.failures ? `, ${n.failures}× fout` : ''})`);
-    status.textContent = `Model ${plant().frozen ? 'BEVROREN' : 'loopt'} · ${plant().model.blocks().length} blokken · ${nets.join(' · ')}`;
+    const bad = plant().solvers.list().filter((e) => e.failures > 0).map((e) => `${e.solver} ${e.failures}×`);
+    const solvers = `solvers: ${bad.length ? `NIET GECONVERGEERD ${bad.join(', ')}` : 'OK'}`;
+    status.textContent = `Model ${plant().frozen ? 'BEVROREN' : 'loopt'} · ${plant().model.blocks().length} blokken · ${nets.join(' · ')} · ${solvers}`;
   };
   const act = (label: string, fn: () => string): void => {
     try {
