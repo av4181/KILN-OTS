@@ -1,0 +1,649 @@
+{
+  "id": "K8-KILN",
+  "title": "K8 · Kilngedrag begrijpen (toerental, puffs, vocht, valse lucht, hete plek)",
+  "level": "gevorderd",
+  "initial": "hot",
+  "briefing": "De installatie draait warm met de voeding in automaat. Je leert hoe de draaitrommeloven zich gedraagt: wat het toerental doet met de verblijftijd en het bed, wat er gebeurt als een vat met solventen in de kiln valt en hoe je dat voorkomt, waarom nat afval capaciteit kost, hoe valse lucht binnenkomt en hoe je een beschadigde bekleding herkent aan de mantelscanner. Gebruik de trendgroepen \"Kilngedrag\", \"Puffs\" en \"Mantelscanner\". Simulatie op 5×.",
+  "instructorNote": "Bronnen: Brunner (opleidingsmap Rotary kiln incineration systems: verblijftijd, warmtebelasting 745 MJ/m³·h, vocht en capaciteit, slakvorming), Leger 1992 (puffs bij vaten, valse lucht via het laadluik, bedbeweging en de vorm van de puff), Boateng 2008 (bedregimes volgens het Froudegetal, mantelverlies en hete plekken), Lombardi 2013 (luchtovermaat en bekleding). Het scenario levert zelf de vaten aan (350 kg solventresidu, PKG) en zet de storingen: afdichting kiln-ingang ×8 (fase E) en bekleding zone 3 beschadigd (fase F). De bekleding blijft beschadigd tot het einde; zet de storing in de instructeurslade terug als je verder wil oefenen. Vat 1 mag tot overdruk leiden (leerdoel); vat 2 moet in onderdruk blijven (strafpunten).",
+  "maxTime": 9000,
+  "speedHint": 5,
+  "guide": {
+    "title": "KILNGEDRAG",
+    "strict": true,
+    "intro": "De kiln is de enige plaats waar vast afval verbrandt. Wat je er doet (toerental, lucht, trek, voeding) zie je pas na minuten terug, en sommige gevolgen (een puff, een hete plek) wil je vóór zijn. Werk per fase: kijk eerst, verander één ding, kijk wat er gebeurt.",
+    "phases": [
+      {
+        "id": "A",
+        "title": "A · De kiln lezen",
+        "why": "Weet waar je kijkt: de kilnvoorkant (TIA-02001) en de uitgang (TICS-04002) meten elk één plaats in een sterk gelaagde gasstroom. Kilndruk, lucht, toerental, verblijftijd en mantel vertellen samen wat er binnen gebeurt."
+      },
+      {
+        "id": "B",
+        "title": "B · Toerental",
+        "why": "Het toerental is de knop voor de verblijftijd (omgekeerd evenredig) en voor de beweging van het bed. Het is geen temperatuurknop: sneller draaien ververst het bedoppervlak (sneller uitbranden, meer stof), maar het afval is ook korter in de kiln."
+      },
+      {
+        "id": "C",
+        "title": "C · Puffs: vaten met vluchtig afval",
+        "why": "Een vat met solventen ontgast in één à twee minuten. De gasproductie overtreft even de trek en de lucht: overdruk, rookgas langs de afdichting, O2-dip, temperatuurpiek. Een puff voorkom je vóór het vat valt, niet erna."
+      },
+      {
+        "id": "D",
+        "title": "D · Nat afval",
+        "why": "Vocht moet verdampen met warmte uit het afval of de brander. Bij een vaste warmtegrens van de kiln betekent natter afval: minder warmte per kg, minder lucht nodig, meer steunbrandstof per ton, en dus minder afvalcapaciteit."
+      },
+      {
+        "id": "E",
+        "title": "E · Valse lucht",
+        "why": "Lucht die niet via de regelkringen binnenkomt (luik, afdichting) zit niet in FY-02001: ze koelt de kiln, verhoogt de O2 en kost trek. Bij overdruk werken dezelfde openingen in de andere richting."
+      },
+      {
+        "id": "F",
+        "title": "F · Hete plek op de mantel",
+        "why": "Een beschadigde bekleding verraadt zich langzaam via de mantelscanner, lang vóór het alarm. De trommel moet blijven draaien: een stilstaande hete trommel vervormt. Belasting verlagen, melden, stilstand plannen."
+      }
+    ],
+    "sheet": [
+      {
+        "label": "Toerental normaal",
+        "value": "0,4 tpm (CAS vanuit het toerentalprogramma)"
+      },
+      {
+        "label": "Verblijftijd (Brunner)",
+        "value": "τ = 1,77·√β·L / (S·N·D) ≈ 73 min bij 0,4 tpm"
+      },
+      {
+        "label": "Bedregime",
+        "value": "Fr = ω²R/g: < 0,39·10⁻³ glijden, daarboven rollen"
+      },
+      {
+        "label": "Warmtebelasting",
+        "value": "ontwerpgrens ± 207 kW/m³ (745 MJ/m³·h)"
+      },
+      {
+        "label": "Kilndruk",
+        "value": "−1 mbar; > 0 mbar = rookgas langs afdichting en luik"
+      },
+      {
+        "label": "Manteltemperatuur",
+        "value": "normaal 150–200 °C; alarm 300 °C, hoog-hoog 400 °C"
+      }
+    ],
+    "keyTags": [
+      "SIC-02003",
+      "TQI-02001",
+      "XI-02001",
+      "PICS-02001",
+      "AI-04011",
+      "TICS-04002",
+      "TIA-02001",
+      "QI-02001",
+      "TI-02103"
+    ]
+  },
+  "steps": [
+    {
+      "id": "read",
+      "phase": "A",
+      "title": "Open het KILN-scherm, de faceplate SIC-02003 en de trendgroep \"Kilngedrag\"",
+      "doit": "Open het KILN-scherm en klik op SIC-02003 (toerental). Open de trendgroep \"Kilngedrag: toerental, bed en verblijftijd\". Zoek de verblijftijd TQI-02001, het bedregime XI-02001 (2 = glijden, 3 = rollen) en de warmtebelasting QI-02001.",
+      "why": "De kiln draait op 0,4 tpm: het afval blijft ± 73 minuten binnen en het bed glijdt (slumping): het bed gaat mee met de wand tot het in een golf naar beneden schuift. De warmtebelasting ligt ruim onder de ontwerpgrens.",
+      "watch": [
+        "SIC-02003",
+        "TQI-02001",
+        "XI-02001",
+        "QI-02001"
+      ],
+      "screen": "KILN",
+      "conds": [
+        {
+          "display": "KILN"
+        },
+        {
+          "faceplate": "SIC-02003"
+        },
+        {
+          "trend": "KILNBEH",
+          "title": "Kilngedrag"
+        }
+      ],
+      "onStart": [
+        {
+          "baseline": {
+            "q0": "ema(QI-02001:pv, 120)"
+          }
+        }
+      ]
+    },
+    {
+      "id": "where",
+      "phase": "A",
+      "title": "Waar meet je wat? Open de trendgroepen \"Mantelscanner\" en \"Gasanalyse\"",
+      "doit": "Open de trendgroep \"Mantelscanner kiln (5 zones)\" en de trendgroep \"Gasanalyse kiln-uitlaat / SCC-uitlaat\". Bevestig daarna in de gids dat je het besproken hebt met de instructeur.",
+      "why": "Het gas aan de kilnuitgang is gelaagd: bovenaan heter en armer aan O2 dan onderaan (Leger: verschillen tot honderden °C, door de opwaartse kracht van het hete gas). Eén thermokoppel of één analysepunt ziet maar één laag. De mantelscanner meet de buitenkant: traag, maar de enige blik op de bekleding.",
+      "watch": [
+        "TI-02101",
+        "TI-02103",
+        "TI-02105",
+        "AI-04011",
+        "AI-04015"
+      ],
+      "confirm": true,
+      "conds": [
+        {
+          "trend": "SHELL",
+          "title": "Mantelscanner"
+        },
+        {
+          "trend": "ANALYSIS",
+          "title": "Gasanalyse"
+        }
+      ]
+    },
+    {
+      "id": "fast",
+      "phase": "B",
+      "title": "Sneller draaien: SIC-02003 in AUTO op 0,8 tpm",
+      "doit": "Zet SIC-02003 in AUTO en het setpoint op 0,8 tpm. Volg in \"Kilngedrag\" de verblijftijd, het bedregime en de warmtebelasting. Wacht ± 5 minuten.",
+      "why": "Dubbel zo snel draaien halveert de verblijftijd (Brunner). Het bed gaat van glijden naar rollen: een continue laag aan het oppervlak die voortdurend vernieuwt. Dat brengt meer afval in contact met het hete gas: de warmteontwikkeling stijgt, de uitgang wordt warmer. Keerzijde: korter in de kiln (risico op onverbrand in de as) en meer stof naar de SCC.",
+      "watch": [
+        "SIC-02003",
+        "TQI-02001",
+        "XI-02001",
+        "QI-02001",
+        "TICS-04002"
+      ],
+      "screen": "KILN",
+      "onStart": [
+        {
+          "baseline": {
+            "q": "ema(QI-02001:pv, 120)",
+            "tau": "TQI-02001:pv"
+          }
+        }
+      ],
+      "conds": [
+        {
+          "label": "SIC-02003 in AUTO",
+          "expr": "SIC-02003:target == \"AUTO\""
+        },
+        {
+          "label": "Toerental ≥ 0,75 tpm",
+          "expr": "SIC-02003:pv >= 0.75"
+        },
+        {
+          "label": "Bed rolt (XI-02001 = 3)",
+          "expr": "XI-02001:pv >= 2.5"
+        },
+        {
+          "label": "Verblijftijd minstens gehalveerd",
+          "expr": "TQI-02001:pv <= base(tau) * 0.55"
+        },
+        {
+          "label": "Warmteontwikkeling QI-02001 ≥ 10 kW/m³ gestegen",
+          "expr": "ema(QI-02001:pv, 120) >= base(q) + 10",
+          "latch": true
+        }
+      ]
+    },
+    {
+      "id": "slow",
+      "phase": "B",
+      "title": "Traag draaien: setpoint 0,2 tpm",
+      "doit": "Zet het setpoint van SIC-02003 op 0,2 tpm. Volg de verblijftijd en het bedregime. Wacht ± 5 minuten.",
+      "why": "Op 0,2 tpm verdubbelt de verblijftijd tegenover normaal: het afval heeft alle tijd om uit te branden, maar het bed glijdt weer en ververst zijn oppervlak slecht. Traag draaien helpt bij moeilijk uitbrandend afval en, zoals je in fase C ziet, bij vaten met vluchtig afval.",
+      "watch": [
+        "SIC-02003",
+        "TQI-02001",
+        "XI-02001",
+        "QI-02001"
+      ],
+      "screen": "KILN",
+      "conds": [
+        {
+          "label": "Toerental ≤ 0,25 tpm",
+          "expr": "SIC-02003:pv <= 0.25"
+        },
+        {
+          "label": "Bed glijdt (XI-02001 = 2)",
+          "expr": "XI-02001:pv >= 1.5 and XI-02001:pv < 2.5"
+        },
+        {
+          "label": "Verblijftijd ≥ 120 min",
+          "expr": "TQI-02001:pv >= 120"
+        },
+        {
+          "label": "Minstens 5 minuten waargenomen",
+          "expr": "steptime() >= 300"
+        }
+      ]
+    },
+    {
+      "id": "cas",
+      "phase": "B",
+      "title": "SIC-02003 terug in CAS (toerentalprogramma)",
+      "doit": "Zet SIC-02003 terug in CAS: het programma brengt de kiln met een helling terug naar 0,4 tpm.",
+      "why": "In CAS volgt het toerental het programma (helling, en de beveiliging die de kiln laat draaien zolang ze heet is). Een vergeten AUTO houdt het toerental vast, ook als het programma iets anders vraagt.",
+      "watch": [
+        "SIC-02003"
+      ],
+      "screen": "KILN",
+      "conds": [
+        {
+          "label": "SIC-02003 in CAS",
+          "expr": "SIC-02003:target == \"CAS\""
+        }
+      ]
+    },
+    {
+      "id": "drum1",
+      "phase": "C",
+      "title": "Vat 1 (350 kg solventresidu) laden zonder voorbereiding",
+      "doit": "Er staat een vat van 350 kg met solventresidu op de vatenlift C-01001. Open de trendgroep \"Puffs: vat of lading in de kiln\" en start op het FEED-scherm de laadcyclus EM-01001 (LOAD). Kijk wat er gebeurt als het vat in de kiln valt (± 2–4 minuten na het laden). Wacht tot de kiln weer rustig is.",
+      "why": "Het vat ontgast in één à twee minuten. Even komt er meer gas vrij dan de ID-fan kan wegzuigen: de kilndruk wordt positief en rookgas lekt langs de afdichting en het luik (FI-02001F). De O2 aan de kiln-uitlaat zakt, de temperaturen pieken. Een sneller draaiende kiln maakt de puff groter (Leger).",
+      "watch": [
+        "PICS-02001",
+        "FI-02001F",
+        "AI-04011",
+        "AI-04015",
+        "TICS-04002"
+      ],
+      "screen": "FEED",
+      "onStart": [
+        {
+          "drum": {
+            "fuel": "PKG",
+            "kg": 350
+          }
+        },
+        {
+          "track": {
+            "p1": "PICS-02001:pv",
+            "w1": "WIS-01002:pv"
+          },
+          "mode": "max"
+        },
+        {
+          "track": {
+            "o1": "AI-04011:pv"
+          },
+          "mode": "min"
+        }
+      ],
+      "conds": [
+        {
+          "trend": "PUFF",
+          "title": "Puffs"
+        },
+        {
+          "label": "Vat gewogen en geladen (WIS-01002 > 300 kg)",
+          "expr": "peak(w1) > 300"
+        },
+        {
+          "label": "Puff gezien: kilndruk-piek boven −0,3 mbar",
+          "expr": "peak(p1) > -0.3"
+        },
+        {
+          "label": "Kiln weer rustig (kilndruk < −0,6 mbar, 10 min na de start)",
+          "expr": "steptime() >= 600 and ema(PICS-02001:pv, 60) < -0.6"
+        }
+      ]
+    },
+    {
+      "id": "drum2",
+      "phase": "C",
+      "title": "Vat 2: eerst de kiln voorbereiden, dan laden",
+      "doit": "Bereid de kiln voor vóór je het vat laadt: zet PIC-02006 (kilndruk) in AUTO op −2,5 mbar en SIC-02003 in AUTO op 0,2 tpm. Wacht tot de kilndruk het nieuwe setpoint volgt. Start dan EM-01001 (LOAD) voor het tweede vat. De kilndruk moet negatief blijven.",
+      "why": "Meer trek geeft de ID-fan reserve om de gasstoot op te vangen; traag draaien laat het vat geleidelijker openbreken en ontgassen (slumping: kleinere, gespreide pieken in plaats van één grote). In de praktijk beperk je ook de hoeveelheid vluchtige stof per vat, prik je vaten door en voed je niet dicht bij de ontwerplast.",
+      "watch": [
+        "PIC-02006",
+        "SIC-02003",
+        "PICS-02001",
+        "FI-02001F",
+        "AI-04011"
+      ],
+      "screen": "FEED",
+      "caution": "Laad het vat pas als de trek en het toerental op hun nieuwe waarde staan.",
+      "onStart": [
+        {
+          "drum": {
+            "fuel": "PKG",
+            "kg": 350
+          }
+        },
+        {
+          "track": {
+            "p2": "PICS-02001:pv",
+            "w2": "WIS-01002:pv"
+          },
+          "mode": "max"
+        }
+      ],
+      "conds": [
+        {
+          "label": "PIC-02006 setpoint ≤ −2 mbar",
+          "expr": "PIC-02006:sp <= -2",
+          "latch": true
+        },
+        {
+          "label": "Toerental ≤ 0,25 tpm",
+          "expr": "SIC-02003:pv <= 0.25",
+          "latch": true
+        },
+        {
+          "label": "Vat gewogen en geladen (WIS-01002 > 300 kg)",
+          "expr": "peak(w2) > 300"
+        },
+        {
+          "label": "Vat verwerkt (10 min na het laden), kilndruk bleef negatief",
+          "expr": "peak(w2) > 300 and steptime() >= 900 and peak(p2) < 0"
+        }
+      ]
+    },
+    {
+      "id": "drumback",
+      "phase": "C",
+      "title": "Trek en toerental terug naar normaal",
+      "doit": "Zet het setpoint van PIC-02006 terug op −1 mbar en SIC-02003 terug in CAS.",
+      "why": "Meer trek dan nodig trekt extra valse lucht binnen en kost ID-fanvermogen; het toerental hoort bij het programma.",
+      "watch": [
+        "PIC-02006",
+        "SIC-02003"
+      ],
+      "onStart": [
+        {
+          "stopTrack": [
+            "p1",
+            "w1",
+            "o1",
+            "p2",
+            "w2"
+          ]
+        }
+      ],
+      "conds": [
+        {
+          "label": "PIC-02006 setpoint −1 mbar (± 0,2)",
+          "expr": "abs(PIC-02006:sp + 1) <= 0.2"
+        },
+        {
+          "label": "SIC-02003 in CAS",
+          "expr": "SIC-02003:target == \"CAS\""
+        }
+      ]
+    },
+    {
+      "id": "wet",
+      "phase": "D",
+      "title": "Nat afval: volg wat de kiln doet",
+      "doit": "Het afval in de bunker wordt veel natter (± 50 % vocht, 6 MJ/kg). Volg in \"Kilngedrag\" de warmteontwikkeling QI-02001, in de trendgroep \"Primaire lucht\" de luchtvraag en de O2, en de brander FIA-05003. Bespreek na ± 15 minuten met de instructeur wat er gebeurt.",
+      "why": "Per kg nat afval komt minder warmte vrij en is er minder lucht nodig: FY-02001 neemt de lucht terug, de warmteontwikkeling daalt sterk. Wil je dezelfde stoomproductie halen, dan moet je meer kilo's door de kiln en verdampt er meer water: de kiln loopt dan tegen haar warmte- en volumegrens aan, en de brander moet bijspringen. Minder cadans spaart geen brandstof: de brander vult de ontbrekende warmte aan. Vocht kost capaciteit (Brunner).",
+      "watch": [
+        "QI-02001",
+        "FICAS-02001",
+        "AI-04011",
+        "FIA-05003",
+        "TICS-04002"
+      ],
+      "screen": "KILN",
+      "confirm": true,
+      "onStart": [
+        {
+          "waste": "SW1",
+          "lhv": 6,
+          "moisture": 50,
+          "ash": 12
+        }
+      ],
+      "conds": [
+        {
+          "trend": "AIR",
+          "title": "Primaire lucht"
+        },
+        {
+          "label": "Warmteontwikkeling QI-02001 ≥ 25 % onder normaal (begin van het scenario)",
+          "expr": "ema(QI-02001:pv, 120) <= base(q0) * 0.75",
+          "latch": true
+        },
+        {
+          "label": "Minstens 15 minuten gevolgd",
+          "expr": "steptime() >= 900"
+        }
+      ]
+    },
+    {
+      "id": "dry",
+      "phase": "D",
+      "title": "Normaal afval terug",
+      "doit": "Het afval is weer normaal. Wacht tot de warmteontwikkeling terug is (± 15 minuten).",
+      "why": "Het 20-minutengemiddelde van de voeding (FY-02001) volgt traag: de lucht komt geleidelijk terug.",
+      "watch": [
+        "QI-02001",
+        "FICAS-02001"
+      ],
+      "onStart": [
+        {
+          "restoreWaste": "SW1"
+        }
+      ],
+      "conds": [
+        {
+          "label": "Warmteontwikkeling terug (≥ 90 % van normaal)",
+          "expr": "ema(QI-02001:pv, 120) >= base(q0) * 0.9"
+        }
+      ]
+    },
+    {
+      "id": "hatch",
+      "phase": "E",
+      "title": "Valse lucht via het voedingsluik",
+      "doit": "Volg in de trendgroep \"RAM-ladingen\" de O2 aan de kiln-uitlaat (AI-04011) tijdens een voedingscyclus: kijk wat er gebeurt terwijl het luik open staat (ZSO-01011).",
+      "why": "Zolang het luik open staat, zuigt de onderdruk lucht door de chute de kiln in (Leger mat valse lucht tot drie keer de gemeten verbrandingslucht). Die lucht zit niet in FY-02001: de O2 stijgt kort, de kilnvoorkant koelt. Daarom moet het luik snel open en dicht.",
+      "watch": [
+        "AI-04011",
+        "TIA-02001",
+        "PICS-02001"
+      ],
+      "screen": "FEED",
+      "onStart": [
+        {
+          "track": {
+            "hatch": "world:feed.hatch.pos"
+          },
+          "mode": "max"
+        }
+      ],
+      "conds": [
+        {
+          "trend": "RAM",
+          "title": "RAM-ladingen"
+        },
+        {
+          "label": "Luik ging open tijdens deze stap",
+          "expr": "peak(hatch) > 0.9"
+        },
+        {
+          "label": "O2-stijging gezien terwijl het luik open staat (≥ 0,5 % boven het gemiddelde van 5 min)",
+          "expr": "world:feed.hatch.pos > 0.5 and AI-04011:pv >= ema(AI-04011:pv, 300) + 0.5",
+          "latch": true
+        }
+      ]
+    },
+    {
+      "id": "seal",
+      "phase": "E",
+      "title": "Er komt meer valse lucht binnen: zoek de oorzaak",
+      "doit": "Iets in de kiln verandert langzaam. Vergelijk in de trendgroep \"Trek: onderdruk kiln → ID-fan\" het toerental van de ID-fan met eerder, en kijk naar de kilnvoorkant TIA-02001. Bespreek je diagnose met de instructeur.",
+      "why": "Een versleten afdichting aan de kiln-ingang laat continu lucht binnen. De ID-fan moet harder draaien om dezelfde onderdruk te houden, de kilnvoorkant koelt, en de lucht onder de kiln (FICAS-02001) verandert niet: de extra lucht komt niet via de regeling. Herstel kan alleen bij stilstand; meld het en volg het verbruik van de ID-fan.",
+      "watch": [
+        "SIC-14001",
+        "TIA-02001",
+        "FICAS-02001",
+        "AI-04011"
+      ],
+      "screen": "KILN",
+      "confirm": true,
+      "onStart": [
+        {
+          "malfunction": {
+            "tag": "SEAL.IN",
+            "id": "factor",
+            "value": 8,
+            "ramp": 300
+          }
+        },
+        {
+          "baseline": {
+            "idf": "ema(SIC-14001:pv, 120)",
+            "tf": "ema(TIA-02001:pv, 120)"
+          }
+        }
+      ],
+      "conds": [
+        {
+          "trend": "DRAFT",
+          "title": "Trek"
+        },
+        {
+          "label": "ID-fan draait harder (≥ 2 % boven de basis)",
+          "expr": "ema(SIC-14001:pv, 120) >= base(idf) + 2",
+          "latch": true
+        },
+        {
+          "label": "Minstens 8 minuten gevolgd",
+          "expr": "steptime() >= 480"
+        }
+      ]
+    },
+    {
+      "id": "sealfix",
+      "phase": "E",
+      "title": "Afdichting hersteld (tijdens een geplande stop)",
+      "doit": "De afdichting is hersteld. Volg 5 minuten het ID-fantoerental en de kilnvoorkant in de trendgroep \"Trek\".",
+      "why": "Met minder valse lucht heeft de ID-fan weer reserve, en dat is precies wat je nodig hebt bij een puff.",
+      "watch": [
+        "SIC-14001"
+      ],
+      "onStart": [
+        {
+          "malfunction": {
+            "tag": "SEAL.IN",
+            "id": "factor",
+            "value": 1
+          }
+        }
+      ],
+      "conds": [
+        {
+          "label": "5 minuten gevolgd",
+          "expr": "steptime() >= 300"
+        }
+      ]
+    },
+    {
+      "id": "spot",
+      "phase": "F",
+      "title": "Mantelscanner: herken de hete plek vóór het alarm",
+      "doit": "Houd de trendgroep \"Mantelscanner kiln (5 zones)\" in het oog. Zodra één zone duidelijk boven de andere uitstijgt: verlaag de belasting (cadans naar ≤ 8 cycli/h) en laat de trommel draaien.",
+      "why": "Uitgebroken stenen laten de hete gassen dichter bij de staalmantel: die zone warmt op over tientallen minuten. Wie het pas bij het alarm (300 °C) ziet, heeft al veel van de reserve verbruikt. Minder belasting verlaagt de wandtemperatuur; stilzetten mag niet zolang de kiln heet is (vervorming, SIF-02001).",
+      "watch": [
+        "TI-02101",
+        "TI-02102",
+        "TI-02103",
+        "TI-02104",
+        "TI-02105"
+      ],
+      "screen": "KILN",
+      "caution": "Zet de kiln niet stil: een hete trommel die stilstaat, vervormt.",
+      "onStart": [
+        {
+          "malfunction": {
+            "tag": "KILN",
+            "id": "refr3",
+            "value": 1
+          }
+        },
+        {
+          "baseline": {
+            "z3": "TI-02103:pv"
+          }
+        }
+      ],
+      "conds": [
+        {
+          "trend": "SHELL",
+          "title": "Mantelscanner"
+        },
+        {
+          "label": "Zone 3 stijgt (≥ 40 °C boven de basis)",
+          "expr": "TI-02103:pv >= base(z3) + 40",
+          "latch": true
+        },
+        {
+          "label": "Belasting verlaagd: cadans ≤ 8 cycli/h",
+          "expr": "world:feedAuto.perHour <= 8",
+          "latch": true
+        },
+        {
+          "label": "Belasting verlaagd vóór het alarm (TI-02103 < 300 °C)",
+          "expr": "world:feedAuto.perHour <= 8 and TI-02103:pv < 300",
+          "latch": true
+        },
+        {
+          "label": "Trommel draait (≥ 0,2 tpm)",
+          "expr": "SIC-02003:pv >= 0.2"
+        }
+      ]
+    },
+    {
+      "id": "report",
+      "phase": "F",
+      "title": "Melden en de stilstand voorbereiden",
+      "doit": "Meld de hete plek (zone, temperatuur, trend) aan de ploegleider en bespreek met de instructeur de volgende stappen: afkoelen met draaiende trommel, voeding stoppen volgens procedure, inspectie.",
+      "why": "Een hete plek herstel je niet in bedrijf. Het doel is een gecontroleerde stop vóór de mantel te heet wordt: de staalmantel verliest boven ± 400 °C snel sterkte. Tot dan: lagere belasting, draaiende trommel, de zone blijven volgen.",
+      "watch": [
+        "TI-02103",
+        "SIC-02003"
+      ],
+      "confirm": true,
+      "conds": [
+        {
+          "label": "Trommel draait nog",
+          "expr": "SIC-02003:pv >= 0.2"
+        }
+      ]
+    }
+  ],
+  "penalties": [
+    {
+      "id": "trip",
+      "text": "Brandertrip",
+      "points": 20,
+      "when": "world:seq.tripped or world:scc.seq.tripped"
+    },
+    {
+      "id": "puff2",
+      "text": "Vat 2: kilndruk werd positief (onvoldoende voorbereid)",
+      "points": 15,
+      "when": "peak(p2) > 0"
+    },
+    {
+      "id": "hotstop",
+      "text": "Kiln stilgezet terwijl ze heet is",
+      "points": 25,
+      "when": "SIC-02003:pv < 0.05 and TIA-02001:pv > 500"
+    },
+    {
+      "id": "shellhh",
+      "text": "Manteltemperatuur hoog-hoog (TI-02103 > 400 °C)",
+      "points": 15,
+      "when": "TI-02103:pv > 400"
+    },
+    {
+      "id": "co",
+      "text": "CO aan de SCC-uitlaat > 50 mg/Nm³",
+      "points": 10,
+      "when": "AI-04035:pv > 50"
+    }
+  ]
+}

@@ -26,6 +26,7 @@
  *   { "stopTrack": ["peak"] }
  *   { "malfunction": { "tag": "B-08001", "id": "evapLeak", "value": 1, "delay": 120, "ramp": 600 } }
  *   { "unit": "BOILER-CTRL", "status": "OFF" }        regelunit buiten dienst ("DYNAMIC" | "OFF" | "FROZEN")
+ *   { "drum": { "fuel": "PKG", "kg": 350 } }          vat aanleveren op de vatenlift C-01001 (de operator laadt het met EM-01001)
  *   { "clearMalfunctions": true }
  */
 import type { GuideDef, GuidePhase, GuideStep, ScenarioDef, ScenarioEngine, TimelineEvent, World } from './engine';
@@ -42,7 +43,8 @@ export type ScriptAction =
   | { stopTrack: string[] }
   | { malfunction: { tag: string; id: string; value: number; delay?: number; ramp?: number } }
   | { clearMalfunctions: true }
-  | { unit: string; status: 'DYNAMIC' | 'OFF' | 'FROZEN' };
+  | { unit: string; status: 'DYNAMIC' | 'OFF' | 'FROZEN' }
+  | { drum: { fuel?: string; kg: number } };
 
 export type ScriptCond =
   | { label: string; expr: string; latch?: boolean }
@@ -459,6 +461,11 @@ function compileAction(a: ScriptAction, where: string, parse: (src: string, wher
     return (rt) => { rt.t.plant.malfunctions.schedule(m.tag, m.id, m.value, { delay: m.delay, ramp: m.ramp }); };
   }
   if ('clearMalfunctions' in a) return (rt) => rt.t.plant.malfunctions.clearAll();
+  if ('drum' in a) {
+    const { fuel, kg } = a.drum;
+    if (!(kg > 0)) problems.push(`${where}: vatgewicht ${String(kg)} kg`);
+    return (rt) => { rt.t.feed.addDrum(fuel ?? rt.t.feed.drumFuel, kg); };
+  }
   if ('unit' in a) {
     const { unit, status } = a;
     if (!['DYNAMIC', 'OFF', 'FROZEN'].includes(status)) problems.push(`${where}: unitstatus ${String(status)} (DYNAMIC, OFF of FROZEN)`);

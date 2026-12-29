@@ -426,6 +426,9 @@ export class RotaryKilnPlant {
     }
     const airMassKiln = Math.max(0, this.tv2304.m) + Math.max(0, this.oSealIn.m) + Math.max(0, this.oRam.m) + Math.max(0, this.oKbuReg.m);
     this.kiln.step(dt, front, this.fuels, this.poolFuel);
+    // warmteontwikkeling in de kiln (brander + gasfase + char op het bed) en rookgas dat bij overdruk naar buiten lekt
+    this.kilnReleaseKw = kbuQFire + this.kiln.qRx + this.kiln.qBedChar;
+    this.fugitiveKgh = 3600 * (Math.max(0, -this.oSealIn.m) + Math.max(0, -this.oRam.m));
     const kilnGen = massFlow(this.kiln.gasOut) - airMassKiln;
 
     // ── 5. ontslakkingskamer onder (DC1) ──
@@ -621,6 +624,22 @@ export class RotaryKilnPlant {
   /** wettelijke verblijftijd: ≥ 2 s boven 850 °C (1100 °C bij > 1 % Cl in het gevaarlijk afval) in de SCC-effectieve zone */
   sccCompliant(minT = 850): boolean {
     return this.scc.T >= minT && this.scc.residence >= 2;
+  }
+  /** warmteontwikkeling in de kiln [kW]: brander + oxidatie in de gasfase + charverbranding op het bed */
+  kilnReleaseKw = 0;
+  /** rookgas dat bij overdruk langs de afdichting en het open luik naar buiten lekt [kg/h] */
+  fugitiveKgh = 0;
+  /** specifieke warmteontwikkeling [kW/m³] (Brunner: ontwerpgrens ± 745 MJ/m³·h = 207 kW/m³) */
+  get kilnHeatRelease(): number {
+    return this.kilnReleaseKw / this.kiln.volume;
+  }
+  /** manteltemperatuur per zone (scanner): het maximum van de cellen in de zone, zones van gelijke lengte */
+  shellZone(z: number, zones = 5): number {
+    const n = this.kiln.walls.length;
+    const a = Math.floor((z * n) / zones), b = Math.floor(((z + 1) * n) / zones);
+    let t = -Infinity;
+    for (let i = a; i < b; i++) t = Math.max(t, this.kiln.walls[i].tShell);
+    return t;
   }
   /** onverbrand in de bodemas (loss on ignition, massa-%) */
   get ashLOI(): number {
@@ -960,13 +979,29 @@ const WATER: ResolvedFuel = (() => {
   return f.get('WATER');
 })();
 
+/** vijf zones van gelijke lengte voor de mantelscanner en de storing "bekleding beschadigd" */
+const REFR_ZONES = [0, 1, 2, 3, 4];
+const refrZone = (id: string): number | null => (/^refr[1-5]$/.test(id) ? Number(id.slice(4)) - 1 : null);
+function zoneWalls(k: RotaryKiln, z: number): Wall[] {
+  const n = k.walls.length;
+  return k.walls.slice(Math.floor((z * n) / 5), Math.floor(((z + 1) * n) / 5));
+}
+
 function kilnMalf(k: RotaryKiln): Malfunctional {
   return {
     tag: 'KILN',
-    malfunctions: () => [{ id: 'ring', label: 'Ringvorming / aankoeking (verblijftijd ×)', min: 0, max: 2, default: 0 }],
-    setMalfunction: (_id, v) => {
-      k.ringFactor = Math.max(0, v);
+    malfunctions: () => [
+      { id: 'ring', label: 'Ringvorming / aankoeking (verblijftijd ×)', min: 0, max: 2, default: 0 },
+      ...REFR_ZONES.map((z) => ({ id: `refr${z + 1}`, label: `Bekleding beschadigd zone ${z + 1} (hete plek op de mantel)`, min: 0, max: 1, default: 0 })),
+    ],
+    setMalfunction: (id, v) => {
+      if (id === 'ring') k.ringFactor = Math.max(0, v);
+      const z = refrZone(id);
+      if (z !== null) for (const w of zoneWalls(k, z)) w.setDamage(v);
     },
-    getMalfunction: () => k.ringFactor,
+    getMalfunction: (id) => {
+      const z = refrZone(id);
+      return z === null ? k.ringFactor : (zoneWalls(k, z)[0]?.damage ?? 0);
+    },
   };
 }

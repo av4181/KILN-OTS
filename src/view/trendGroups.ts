@@ -109,6 +109,21 @@ export const TREND_GROUPS: TrendGroup[] = [
     note: 'PIC-02006 houdt de kiln op −1 mbar door het toerental van de ID-fan (SIC-14001, cascade). Elk apparaat stroomafwaarts kost drukval: EV-cooler (PIA-09013), filter in/uit (PT-11008 / PIAS-11009), GGH en scrubber (PIAS-12010) tot de zuigzijde van de fan (PIA-14001). Een stijgend verschil over één apparaat wijst op vervuiling of verstopping daar.',
     pens: [pv('PIC-02006', 'Kiln mbar', -10, 10), sp('PIC-02006', 'SP', -10, 10), pv('SIC-14001', 'ID-fan %', 0, 100), ai('PIA-09013', 'Na EV-cooler', -150, 20), ai('PT-11008', 'Filter in', -150, 20), ai('PIAS-11009', 'Filter uit', -150, 20), ai('PIAS-12010', 'Na scrubber', -150, 20), ai('PIA-14001', 'Zuig ID-fan', -150, 20)],
   },
+  {
+    id: 'KILNBEH', title: 'Kilngedrag: toerental, bed en verblijftijd', span: 3600,
+    note: 'Het toerental SIC-02003 bepaalt de verblijftijd (TQI-02001, Brunner: omgekeerd evenredig met de tpm) en het bedregime XI-02001 (2 glijden, 3 rollen; Froude ×1000 NI-02001). Rollen ververst het bedoppervlak beter: sneller uitbranden, meer stof. QI-02001 is de warmteontwikkeling per m³ (ontwerpgrens 207 kW/m³), LQI-02001 de vulling.',
+    pens: [pv('SIC-02003', 'Toerental tpm', 0, 1), ai('TQI-02001', 'Verblijftijd min', 0, 300), ai('XI-02001', 'Bedregime', 0, 6), ai('QI-02001', 'Warmte kW/m³', 0, 300), ai('LQI-02001', 'Vulling %', 0, 5), ai('TIA-02001', 'T kiln (front)', 0, 1400), pv('TICS-04002', 'T kiln-uitlaat', 0, 1400)],
+  },
+  {
+    id: 'SHELL', title: 'Mantelscanner kiln (5 zones)', span: 7200,
+    note: 'Manteltemperatuur per zone van voor (1) naar achter (5). Normaal 150–200 °C. Een stijgende zone wijst op beschadigde bekleding (hete plek): vuurbelasting verlagen, de trommel blijven draaien (stilstand vervormt de mantel) en melden. Alarm 300 °C, hoog-hoog 400 °C.',
+    pens: [ai('TI-02101', 'Zone 1', 0, 500), ai('TI-02102', 'Zone 2', 0, 500), ai('TI-02103', 'Zone 3', 0, 500), ai('TI-02104', 'Zone 4', 0, 500), ai('TI-02105', 'Zone 5', 0, 500), ai('TIA-02001', 'T kiln (front)', 0, 1400)],
+  },
+  {
+    id: 'PUFF', title: 'Puffs: vat of lading in de kiln', span: 900,
+    note: 'Een vat met vluchtig afval ontgast in één à twee minuten: kilndruk PICS-02001 stijgt (bij overdruk lekt rookgas langs de afdichting: FI-02001F), O2 kiln-uitlaat zakt, CO stijgt, de temperaturen pieken. Voorbereiden: meer trek (PIC-02006 SP −2 mbar), meer lucht, lager toerental.',
+    pens: [ai('PICS-02001', 'P kiln mbar', -5, 5), sp('PIC-02006', 'SP trek', -5, 5), ai('FI-02001F', 'Lekgas kg/h', 0, 500), ai('AI-04011', 'O2 kiln %d', 0, 25), ai('AI-04015', 'CO kiln mg', 0, 2000), pv('TICS-04002', 'T kiln-uitlaat', 0, 1400), pv('TICAS-04001', 'T SCC', 0, 1400)],
+  },
 ];
 
 /** Trendvenster met een groepskeuze, vaste pennen, tijdspanne en live-legenda. */

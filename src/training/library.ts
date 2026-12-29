@@ -14,6 +14,7 @@ import type { FuelSpec } from '../model/process/thermo/fuel';
 import { setPlantDark } from '../controller/kilnWorld';
 import { compileScenario, type ScenarioScript } from './script';
 import k7Script from './scripts/k7-tour.json';
+import k8Script from './scripts/k8-kiln.json';
 
 const dcSp = (t: World, tag: string): number => t.plant.dc(tag).sp;
 const dcPv = (t: World, tag: string): number | null => t.plant.dc(tag).pv;
@@ -734,4 +735,7 @@ export const K7_TS = K7_GUIDE;
 /** K7 als scenarioscript (configuratie): `scripts/k7-tour.json` */
 export const K7_SCRIPT = compileScenario(k7Script as ScenarioScript);
 
-export const SCENARIOS: ScenarioDef[] = [K1_GUIDE, K2_GUIDE, K3_GUIDE, K4, K6, K7_SCRIPT];
+/** K8 kilngedrag als scenarioscript: `scripts/k8-kiln.json` */
+export const K8_SCRIPT = compileScenario(k8Script as ScenarioScript);
+
+export const SCENARIOS: ScenarioDef[] = [K1_GUIDE, K2_GUIDE, K3_GUIDE, K4, K6, K7_SCRIPT, K8_SCRIPT];

@@ -308,6 +308,17 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
   const tiC = ai('TI-02001C', 'Rotary kiln temperature C', U.KILN, 'degC', 0, 1600, [], () => k.num('145TT-2203'), 0);
   const tia = ai('TIA-02001', 'Rotary kiln temperature (2oo3 median)', U.KILN, 'degC', 0, 1600, [W('ADVISORY', 'LO_ALM', 700), W('WARNING', 'HI_ALM', 1150), W('CRITICAL', 'HI_HI_ALM', 1250)], () => med3(tiA.pv, tiB.pv, tiC.pv), 0, 0.2);
   tia.limits.gate = () => seqRef().step >= 80 && !seqRef().tripped; // bewaking zodra de brander de kiln opwarmt
+  // ── kilngedrag (OTS-tags, scenario K8): mantelscanner per zone, bedregime, verblijftijd, vulling, warmtebelasting ──
+  for (let z = 0; z < 5; z++) {
+    ai(`TI-021${String(z + 1).padStart(2, '0')}`, `Kiln shell temperature zone ${z + 1} (shell scanner, OTS)`, U.KILN, 'degC', 0, 600,
+      [W('WARNING', 'HI_ALM', 300), W('CRITICAL', 'HI_HI_ALM', 400)], () => k.shellZone(z), 0, 2);
+  }
+  ai('XI-02001', 'Kiln bed regime: 0 stop, 1 slipping, 2 slumping, 3 rolling, 4 cascading (OTS)', U.KILN, '-', 0, 6, [], () => k.kiln.bedRegime, 0, 0.1);
+  ai('NI-02001', 'Kiln rotational Froude number ×1000 (OTS)', U.KILN, '-', 0, 50, [], () => 1000 * k.kiln.froude, 3, 0.1);
+  ai('TQI-02001', 'Solids residence time in the kiln (Brunner, OTS)', U.KILN, 'min', 0, 600, [], () => Math.min(600, k.kiln.residenceMin), 0, 0.5);
+  ai('LQI-02001', 'Kiln holding rate (bed volume / kiln volume, OTS)', U.KILN, '%', 0, 20, [W('WARNING', 'HI_ALM', 15)], () => k.kiln.holdup, 2, 5);
+  ai('QI-02001', 'Kiln specific heat release (design max 207 kW/m3, OTS)', U.KILN, 'kW/m3', 0, 400, [W('WARNING', 'HI_ALM', 207)], () => k.kilnHeatRelease, 0, 5);
+  ai('FI-02001F', 'Fugitive flue gas at kiln seals and hatch (overpressure, OTS)', U.KILN, 'kg/h', 0, 5000, [W('WARNING', 'HI_ALM', 50)], () => k.fugitiveKgh, 0, 1);
   // druk primaire lucht na TCV-02001: kilndruk + drukval over de spleet in het frontpaneel (deel van de totale klepweerstand)
   const pAfterTcv = (): number => {
     const dmp = k.tv2304;
@@ -784,7 +795,7 @@ export function buildKilnWorld(state: 'cold' | 'hot' = 'cold'): KilnWorld {
     { tag: U.BIN1, description: 'Waste bin elevator C-01003', area: 'RK_AREA', modules: ['C-01003', 'XV-01023', 'XY-01025', 'WIA-01003', 'EM-01003'] },
     { tag: U.BIN2, description: 'Waste bin elevator C-01004', area: 'RK_AREA', modules: ['C-01004', 'XV-01032', 'XY-01034', 'WIA-01004', 'EM-01004'] },
     { tag: U.HYD, description: 'Hydraulic package P-01001-A/B', area: 'RK_AREA', modules: ['M-01001-A', 'M-01001-B', 'PIA-01001', 'TIAS-01003'] },
-    { tag: U.KILN, description: 'Rotary kiln H-02001', area: 'RK_AREA', modules: ['PI-02001A', 'PI-02001B', 'PI-02001C', 'PICS-02001', 'TI-02001A', 'TI-02001B', 'TI-02001C', 'TIA-02001', 'PIC-02006', 'SAL-02001', 'GA-02001', 'M-02003', 'M-02004', 'SIC-02003', 'EM-02001', 'XA-02001', 'TICS-04002', 'TIC-02001', 'TIC-02002', 'AIC-08004', 'AIAS-08004'] },
+    { tag: U.KILN, description: 'Rotary kiln H-02001', area: 'RK_AREA', modules: ['PI-02001A', 'PI-02001B', 'PI-02001C', 'PICS-02001', 'TI-02001A', 'TI-02001B', 'TI-02001C', 'TIA-02001', 'PIC-02006', 'SAL-02001', 'GA-02001', 'M-02003', 'M-02004', 'SIC-02003', 'EM-02001', 'XA-02001', 'TICS-04002', 'TIC-02001', 'TIC-02002', 'AIC-08004', 'AIAS-08004', 'TI-02101', 'TI-02102', 'TI-02103', 'TI-02104', 'TI-02105', 'XI-02001', 'NI-02001', 'TQI-02001', 'LQI-02001', 'QI-02001', 'FI-02001F'] },
     { tag: U.PAF, description: 'RK primary combustion air fan F-02001', area: 'RK_AREA', modules: ['M-02001', 'SIC-02002', 'FICAS-02001', 'PIAS-02003', 'PICAS-02004', 'PIA-02005', 'VIA-02002', 'TIAS-02003'] },
     { tag: U.SEAL, description: 'RK sealing cooling air blower F-02002', area: 'RK_AREA', modules: ['M-02002', 'SIC-02001', 'PIA-02002', 'VIA-02001', 'TIAS-02002'] },
     { tag: 'B-02001', description: 'RK support burner B-02001 + LFO skid 1', area: 'RK_AREA', modules: rk.modules },

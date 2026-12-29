@@ -205,6 +205,12 @@ bouwvorm `buildXxxUnit(ctx, proc, ports?, cfg?)`. Het register (`world.units`) m
 geordende lijst. De instructeur kan een unit buiten dienst zetten (logica uit) of bevriezen (ook haar DCS-modules),
 via de instructeurslade of een scenarioactie.
 
+## Kilngedrag en scenario K8 (`WIJZIGINGEN-kiln.md`)
+
+Bedregime volgens het Froudegetal, mantelscanner per zone met de storing "bekleding beschadigd", warmtebelasting
+(kW/m³), verblijftijd, vullingsgraad en lekkend rookgas bij overdruk. Scenario K8 traint toerental, puffs bij vaten,
+nat afval, valse lucht en een hete plek op de mantel.
+
 ## Theorie → code
 
 | Onderwerp | Bron | Module | Wat |
