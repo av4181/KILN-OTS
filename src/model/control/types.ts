@@ -24,12 +24,6 @@ export interface AlarmDef {
   node: string;
   type: AlarmType;
   priority: Priority;
-  /** K-Spice AlarmAnalog / DeltaV: alarm pas na zoveel seconden ononderbroken conditie (ON_DELAY) */
-  onDelay?: number;
-  /** alarm pas inactief na zoveel seconden zonder conditie (OFF_DELAY) */
-  offDelay?: number;
-  /** vergrendeld alarm: blijft actief tot een reset, ook als de conditie weg is */
-  latch?: boolean;
 }
 
 export interface AlarmState {
@@ -43,8 +37,6 @@ export interface AlarmState {
   message: string;
   value: number | null;
   shelvedUntil: number | null;
-  /** vergrendeld alarm waarvan de conditie al weg is: wacht op een reset */
-  latched?: boolean;
 }
 
 export interface SimModule {

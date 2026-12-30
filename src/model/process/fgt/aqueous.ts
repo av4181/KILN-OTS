@@ -5,7 +5,7 @@
  * Totalen [mol/kg water]: Na (NaOH, NaHSO3), Cl, Br, F, S(IV) (SO2 + HSO3⁻ + SO3²⁻), S(VI) (HSO4⁻ + SO4²⁻),
  * C (CO2(aq) + HCO3⁻ + CO3²⁻).
  *
- *  pH uit de ladingsbalans (Brent op log[H⁺], core/roots):
+ *  pH uit de ladingsbalans (bisectie op log[H⁺]):
  *    Na + H = Cl + Br + F⁻ + HSO3⁻ + 2 SO3²⁻ + HSO4⁻ + 2 SO4²⁻ + HCO3⁻ + 2 CO3²⁻ + OH⁻
  *  evenwichtsconstanten met temperatuurafhankelijkheid (van 't Hoff vanaf 25 °C; Kw volgens Harned-Owen):
  *    H2SO3  pKa1 1,86 (ΔH −17,8 kJ/mol), pKa2 7,17 (−3,7)   HSO4⁻ pKa 1,99 (−22,6)   HF pKa 3,17 (−13,3)
@@ -15,7 +15,6 @@
  *  Redoxpotentiaal (OTS-kalibratie, te toetsen aan inbedrijfstellingsdata): daalt met de S(IV)-concentratie
  *  (bisulfiet) en met de pH.
  */
-import { brent } from '../../core/roots';
 export interface Liquor {
   Na: number;
   Cl: number;
@@ -101,8 +100,13 @@ const LAMBDA = { H: 349.8, OH: 198.6, Na: 50.1, Cl: 76.3, Br: 78.1, F: 55.4, HSO
 
 export function speciate(l: Liquor, tC: number, orp: OrpCfg = DEFAULT_ORP): Speciation {
   const k = constants(tC);
-  // ladingsbalans op log10 h in [−15, 1] (Brent, core/roots); buiten het bereik: het dichtste eindpunt
-  const h = 10 ** brent((x) => chargeBalance(l, 10 ** x, k), -15, 1, { xtol: 1e-12, name: 'fgt.pH' }).x;
+  // bisectie op log10 h in [−15, 1]
+  let lo = -15, hi = 1;
+  for (let it = 0; it < 80; it++) {
+    const mid = (lo + hi) / 2;
+    if (chargeBalance(l, 10 ** mid, k) > 0) hi = mid; else lo = mid;
+  }
+  const h = 10 ** ((lo + hi) / 2);
   const dS = h * h + k.Ka1S * h + k.Ka1S * k.Ka2S;
   const dC = h * h + k.K1C * h + k.K1C * k.K2C;
   const so2aq = (l.S4 * h * h) / dS;

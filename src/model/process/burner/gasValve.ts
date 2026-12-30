@@ -11,7 +11,6 @@
  */
 import type { Malfunctional, MalfunctionDef } from '../gas/network';
 import { clamp } from '../core/units';
-import { ActuatorFaults } from '../core/actuator';
 
 export type GasCharact = 'LINEAR' | 'EQUAL_PCT' | 'QUICK_OPEN' | 'BUTTERFLY';
 
@@ -65,8 +64,6 @@ export class GasValve implements Malfunctional {
   iaLoss = false;
   stuck = false;
   leak = 0;
-  /** standaardstoringen van de aandrijving (vast op stand, traag, stiction, positionerafwijking) */
-  readonly faults = new ActuatorFaults();
   readonly cfg: Required<GasValveCfg>;
   constructor(readonly tag: string, c: GasValveCfg, vsp0 = 0) {
     this.cfg = { charact: 'EQUAL_PCT', rangeability: 50, xT: 0.7, openTime: 10, closeTime: 10, failPos: 0, seatLeak: 1e-4, ...c };
@@ -78,8 +75,8 @@ export class GasValve implements Malfunctional {
   get closed(): boolean { return this.vsp < 0.02; }
   step(dt: number): void {
     if (this.stuck) return;
-    const req = this.faults.target(this.required, this.vsp);
-    const rate = dt / Math.max((req > this.vsp ? this.cfg.openTime : this.cfg.closeTime) * this.faults.slow, 1e-3);
+    const req = this.required;
+    const rate = dt / Math.max(req > this.vsp ? this.cfg.openTime : this.cfg.closeTime, 1e-3);
     this.vsp = clamp(this.vsp + clamp(req - this.vsp, -rate, rate), 0, 1);
   }
   /** effectieve Cv bij de huidige stand */
@@ -95,18 +92,14 @@ export class GasValve implements Malfunctional {
       { id: 'airFail', label: 'Loss of instrument air (fail position)', min: 0, max: 1, default: 0 },
       { id: 'stuck', label: 'Stem stuck', min: 0, max: 1, default: 0 },
       { id: 'leak', label: 'Internal leakage / passing (fraction of Cv)', min: 0, max: 0.5, default: 0 },
-      ...this.faults.defs(),
     ];
   }
   setMalfunction(id: string, v: number): void {
-    if (this.faults.set(id, v)) return;
     if (id === 'airFail') this.airFail = v >= 0.5;
     else if (id === 'stuck') this.stuck = v >= 0.5;
     else if (id === 'leak') this.leak = clamp(v, 0, 0.5);
   }
   getMalfunction(id: string): number {
-    const f = this.faults.get(id);
-    if (f !== undefined) return f;
     return id === 'airFail' ? +this.airFail : id === 'stuck' ? +this.stuck : id === 'leak' ? this.leak : 0;
   }
 }

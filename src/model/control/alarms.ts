@@ -7,9 +7,6 @@ import { PRIORITY_LEVEL, PRIORITY_RANK, type AlarmDef, type AlarmState, type Pri
  *  - toestanden: active/unack, active/ack, inactive/unack (grijs), daarna verdwijnt het alarm
  *  - rangschikking: unack > active > prioriteit > nieuwste
  *  - horn (aan/uit, silence), shelving, area-filtering, unit-alarmen (consolidatie)
- *  - naar K-Spice AlarmAnalog: onderdrukken (alarm werkt en wordt gelogd, maar is verborgen tot het weer vrijgegeven
- *    wordt), blokkeren/disable (de conditie wordt genegeerd), vergrendelde alarmen (blijven tot reset) en
- *    in- en uitschakelvertraging per alarm (onDelay/offDelay in de alarmdefinitie)
  */
 export interface BannerItem {
   key: string;
@@ -33,14 +30,6 @@ export class AlarmManager {
   hornSilenced = false;
   consolidateByUnit = false;
   readonly disabledAreas = new Set<string>();
-  /** onderdrukte alarmen (zonder einddatum, in tegenstelling tot shelving) */
-  readonly suppressed = new Set<string>();
-  /** geblokkeerde alarmen: de conditie wordt genegeerd */
-  readonly disabled = new Set<string>();
-  /** begintijd (ms) van een conditie die nog in de inschakelvertraging zit */
-  readonly onPending = new Map<string, number>();
-  /** begintijd (ms) van het wegvallen van een conditie in de uitschakelvertraging */
-  readonly offPending = new Map<string, number>();
   private seq = 0;
   /** wordt door de UI gezet zodat user-events de juiste naam dragen */
   user: () => string = () => 'SYSTEM';
@@ -55,12 +44,10 @@ export class AlarmManager {
   }
 
   /** Door modules elke tick aangeroepen met de actuele alarmconditie. */
-  set(def: AlarmDef, cond: boolean, message = '', value: number | null = null): void {
+  set(def: AlarmDef, active: boolean, message = '', value: number | null = null): void {
     const id = AlarmManager.id(def);
     let a = this.alarms.get(id);
     const now = this.clock.now();
-    const active = this.filter(id, def, cond && !this.disabled.has(id), a?.active ?? false, now);
-    if (a && a.latched && active) a.latched = false;
     if (active) {
       if (!a) {
         a = { id, def, active: false, acked: true, timeIn: now, timeChange: now, seq: 0, message, value, shelvedUntil: null };
@@ -77,77 +64,12 @@ export class AlarmManager {
       }
       a.message = message;
       a.value = value;
-    } else if (a && a.active && def.latch) {
-      // vergrendeld: blijft actief tot reset; alleen het bericht en de waarde worden bijgewerkt
-      if (!a.latched) { a.latched = true; this.log(a, 'LATCHED'); }
-      a.value = value;
     } else if (a && a.active) {
       a.active = false;
       a.timeChange = now;
       this.log(a, 'INACTIVE');
       if (a.acked || a.shelvedUntil !== null) this.alarms.delete(id);
     }
-  }
-
-  /** in- en uitschakelvertraging: geeft de effectieve alarmtoestand terug */
-  private filter(id: string, def: AlarmDef, cond: boolean, was: boolean, now: number): boolean {
-    const on = (def.onDelay ?? 0) * 1000, off = (def.offDelay ?? 0) * 1000;
-    if (on <= 0 && off <= 0) return cond;
-    if (cond) {
-      this.offPending.delete(id);
-      if (was || on <= 0) { this.onPending.delete(id); return true; }
-      const t0 = this.onPending.get(id) ?? now;
-      this.onPending.set(id, t0);
-      if (now - t0 >= on - 1e-6) { this.onPending.delete(id); return true; }
-      return false;
-    }
-    this.onPending.delete(id);
-    if (!was || off <= 0) { this.offPending.delete(id); return false; }
-    const t0 = this.offPending.get(id) ?? now;
-    this.offPending.set(id, t0);
-    if (now - t0 >= off - 1e-6) { this.offPending.delete(id); return false; }
-    return true;
-  }
-
-  /** onderdrukken (true) of vrijgeven (false): het alarm blijft werken en gelogd, maar verdwijnt uit banner en lijst */
-  suppress(id: string, on: boolean): void {
-    if (on === this.suppressed.has(id)) return;
-    if (on) this.suppressed.add(id);
-    else this.suppressed.delete(id);
-    this.logId(id, on ? 'SUPPRESSED' : 'UNSUPPRESSED');
-  }
-
-  /** blokkeren (true) of vrijgeven (false): de alarmconditie wordt genegeerd; een actief alarm gaat bij de volgende evaluatie uit */
-  disable(id: string, on: boolean): void {
-    if (on === this.disabled.has(id)) return;
-    if (on) this.disabled.add(id);
-    else this.disabled.delete(id);
-    this.logId(id, on ? 'DISABLED' : 'ENABLED');
-    const a = this.alarms.get(id);
-    if (on && a) {
-      a.latched = false;
-      if (a.active) { a.active = false; a.timeChange = this.clock.now(); this.log(a, 'INACTIVE'); }
-      if (a.acked) this.alarms.delete(id);
-    }
-  }
-
-  /** reset van een vergrendeld alarm waarvan de conditie weg is */
-  resetLatch(id: string): boolean {
-    const a = this.alarms.get(id);
-    if (!a || !a.latched) return false;
-    a.latched = false;
-    a.active = false;
-    a.timeChange = this.clock.now();
-    this.log(a, 'RESET', this.user());
-    if (a.acked || a.shelvedUntil !== null) this.alarms.delete(id);
-    return true;
-  }
-
-  private logId(id: string, state: string): void {
-    const a = this.alarms.get(id);
-    if (a) { this.log(a, state, this.user()); return; }
-    const [module, parameter] = id.split('/');
-    this.journal.add({ type: 'EVENT', category: 'ALARM', module, parameter, state, desc1: this.user() });
   }
 
   private log(a: AlarmState, state: string, user = ''): void {
@@ -212,7 +134,7 @@ export class AlarmManager {
   }
 
   isSuppressed(a: AlarmState): boolean {
-    return (a.shelvedUntil !== null && a.shelvedUntil > this.clock.now()) || this.suppressed.has(a.id);
+    return a.shelvedUntil !== null && a.shelvedUntil > this.clock.now();
   }
   isAreaHidden(a: AlarmState): boolean {
     return this.disabledAreas.has(a.def.area);

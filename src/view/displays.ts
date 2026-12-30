@@ -9,7 +9,6 @@ import { analysisDisplay } from './analysisDisplay';
 import { bfwDisplay, boilerDisplay } from './boilerDisplays';
 import { bagCleaningDisplay, bagFilterDisplay, limeDisplay, quenchDisplay, reactorDisplay } from './fgtDisplays';
 import { idfDisplay, scrubberDisplay } from './scrubberDisplays';
-import { ceDisplay } from './ceDisplay';
 import { h, makeStage } from './dom';
 import { title } from './draw';
 import { TrendChart } from './trend';
@@ -69,7 +68,7 @@ export const DISPLAYS: DisplayDef[] = [
   homeDisplay, feedDisplay, kilnDisplay, sccDisplay, lancesDisplay, boilerDisplay, quenchDisplay, reactorDisplay, limeDisplay, bagFilterDisplay, scrubberDisplay, idfDisplay,
   rkLancesDisplay, rkBurnerDisplay, bmsDisplay,
   sccLancesDisplay, sccBurnerDisplay, bmsSccDisplay,
-  bfwDisplay, bagCleaningDisplay, ceDisplay,
+  bfwDisplay, bagCleaningDisplay,
   ...LANCE_SEQ_DISPLAYS,
   analysisDisplay,
   trendDisplay,

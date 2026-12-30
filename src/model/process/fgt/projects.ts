@@ -17,7 +17,6 @@ import type { ResidueCfg } from './residue';
 import type { LimeCfg } from './limeSystem';
 import type { GghCfg } from './ggh';
 import type { EmergencyTankCfg } from './emergencyTank';
-import type { ScrCfg, SncrCfg } from './denox';
 
 export interface FgtInletCfg {
   /** referentie-O2 voor concentraties (referentie 7 % droog) */
@@ -50,8 +49,6 @@ export interface FgtCfg {
   emergencyTank: EmergencyTankCfg;
   /** emissiegrenzen aan de schouw [mg/Nm³ droog bij o2Ref] (referentie tabel 10/11, nominaal/maximaal) */
   limits: { HCl: number; SOx: number; HF: number; HBr: number; dust: number };
-  /** DeNOx (optioneel, per klant): SNCR in de naverbrander en/of SCR achteraan na de wasser */
-  denox?: { sncr?: SncrCfg; scr?: ScrCfg };
 }
 
 export const PLANT_FGT: FgtCfg = {
@@ -88,11 +85,11 @@ export const PLANT_FGT: FgtCfg = {
     column: {
       d: 3.6, packingH: 4, ntuRef: 6, gRef: 18.2, lRef: 55.6, gExp: 0.3, lExp: 0.4,
       f: { HCl: 1, HF: 1, HBr: 1, SO2: 0.85, SO3: 0.08, Hg2: 0.7, Hg0: 0.01, PCDD: 0.02 },
-      cDp: 41, cL: 0.02, fFlood0: 3.2, fFloodSlope: 0.008, dpDemister: 150,
+      cDp: 41, cL: 0.02, fFlood0: 4.1, fFloodSlope: 0.0076, dpDemister: 150,
     },
     sump: { area: 10.18, levelMax: 2.2, levelNom: 1.5 },
     dosing: { naohMax: 0.1, naohWt: 0.25, bisulfiteMax: 0.01, bisulfiteWt: 0.38, makeupMax: 3, makeupT: 20, blowdownMax: 1.5, demisterWash: 1 },
-    kOx: 3e-4, co2Exchange: 200, uaLoss: 0.5,
+    ox: { max: 0.09, ks: 0.02 }, co2Exchange: 200, uaLoss: 0.5,
   },
   // Afmetingen niet op de P&ID: OTS-aannames. Persdruk ~7 barg (PICAS-09014), lucht 4 barg (PCV-09002).
   quenchWater: {

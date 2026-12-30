@@ -251,3 +251,33 @@ describe('FGT: keten referentie', () => {
     expect(t.dp).toBeLessThan(6000);
   }, 120000);
 });
+
+describe('scrubber – wasvloeistof en sulfietoxidatie', () => {
+  it('liquorProps: dichtheid en wateractiviteit stijgen resp. dalen met het zoutgehalte', async () => {
+    const { liquorProps } = await import('../src/model/process/fgt/scrubber');
+    const clean = liquorProps({ Na: 0, Cl: 0, Br: 0, F: 0, S4: 0, S6: 0, C: 0 }, 20);
+    expect(clean.rho).toBeCloseTo(998.2, 0);
+    expect(clean.aw).toBe(1);
+    const salty = liquorProps({ Na: 1, Cl: 1, Br: 0, F: 0, S4: 0, S6: 0, C: 0 }, 20); // 1 mol/kg NaCl ≈ 5,5 %
+    expect(salty.rho).toBeGreaterThan(1035);
+    expect(salty.rho).toBeLessThan(1042);
+    expect(salty.aw).toBeGreaterThan(0.955);
+    expect(salty.aw).toBeLessThan(0.975);
+  });
+  it('oxidatie is begrensd: bij veel sulfiet blijft ze onder r_max', async () => {
+    const { WetScrubber } = await import('../src/model/process/fgt/scrubber');
+    const { PLANT_FGT } = await import('../src/model/process/fgt/projects');
+    const sc = new WetScrubber(PLANT_FGT.scrubber);
+    sc.init(60, { Na: 1.5, S4: 1 });
+    const g = refInlet();
+    g.t = 60;
+    sc.step(1, g);
+    expect(sc.out.oxidation).toBeGreaterThan(0.95 * PLANT_FGT.scrubber.ox.max);
+    expect(sc.out.oxidation).toBeLessThanOrEqual(PLANT_FGT.scrubber.ox.max);
+    sc.init(60, { Na: 0.01, S4: 0.002 });
+    sc.step(1, g);
+    // weinig sulfiet: r = r_max·S/(K_s + S) ≈ 0,09·0,002/0,022 ≈ 0,008 mol/s
+    expect(sc.out.oxidation).toBeGreaterThan(0.005);
+    expect(sc.out.oxidation).toBeLessThan(0.012);
+  });
+});

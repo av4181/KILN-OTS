@@ -19,23 +19,18 @@ import type { DiscreteDevice } from '../model/control/discrete';
 import type { AnalogInput } from '../model/control/ai';
 import type { WaterSteamCycle } from '../model/process/boiler/waterSteam';
 import { sat } from '../model/process/boiler/vessel';
-import { MOTOR_CFG, W } from './dcsKit';
-import { CentrifugalPump } from '../model/process/devices/pump';
-import * as Wt from '../model/process/thermo/water';
-import type { ControlUnit, UnitContext } from './unit';
+import { MOTOR_CFG, W, dcsKit } from './dcsKit';
 
 const BARG = 1.01325;
 export const BFW_LIMITS = { daSLL: -500, bufSLL: 15, pAL: 45, pSLL: 35 };
 
-export interface BfwUnit extends ControlUnit {
+export interface BfwUnit {
   licas01: Pid;
   licas03: Pid;
   pica07: Pid;
   tica06: Pid;
   transfer: [DiscreteDevice, DiscreteDevice];
   bfw: [DiscreteDevice, DiscreteDevice];
-  /** pompmodellen P-07005A/B (curve, NPSH, cavitatie, trilling, lager) */
-  bfwPumps: [CentrifugalPump, CentrifugalPump];
   /** automatische start van de reservepomp (per pompgroep) */
   autoStandby: { bfw: boolean; transfer: boolean };
   pre(dt: number): void;
@@ -43,9 +38,8 @@ export interface BfwUnit extends ControlUnit {
   units: { buffer: string[]; da: string[]; pumps: string[] };
 }
 
-export function buildBfwUnit(ctx: UnitContext, proc: { ws: WaterSteamCycle }): BfwUnit {
-  const { plant, kit } = ctx;
-  const { ws } = proc;
+export function buildBfwUnit(plant: Plant, ws: WaterSteamCycle): BfwUnit {
+  const kit = dcsKit(plant);
   const U = { BUF: 'T-07001', DA: 'DA-07001', P1: 'P-07001', P5: 'P-07005' };
   const ok = (a: AnalogInput): { pv: number; status: 'GOOD' | 'BAD' } => ({ pv: a.pv, status: a.status === 'GOOD' ? 'GOOD' : 'BAD' });
   const da = ws.da;
@@ -85,22 +79,8 @@ export function buildBfwUnit(ctx: UnitContext, proc: { ws: WaterSteamCycle }): B
     kit.dc('P-07005A', 'Boiler feed water pump P-07005-A', U.P5, 'MOTOR', MOTOR_CFG, 0),
     kit.dc('P-07005B', 'Boiler feed water pump P-07005-B', U.P5, 'MOTOR', MOTOR_CFG, 0),
   ];
-  // pompmodellen: curve uit de ketelconfiguratie (nuldebietdruk, pompconstante), NPSH uit de ontgasser
-  const fwc = ws.boiler.cfg.feedwater;
-  const RHO_FW = 950, Q_NOM = 14;
-  const mNom = (Q_NOM * RHO_FW) / 3600;
-  const hOf = (dpBar: number): number => (dpBar * 1e5) / (RHO_FW * 9.81);
-  const bfwPumps: [CentrifugalPump, CentrifugalPump] = [0, 1].map((i) => new CentrifugalPump({
-    tag: `P-07005${'AB'[i]}`, description: `Boiler feed water pump P-07005-${'AB'[i]}`, qNom: Q_NOM, hShutoff: hOf(fwc.pShutoff - 1.4), hNom: hOf(fwc.pShutoff - 1.4 - fwc.pumpK * mNom * mNom),
-    npshr: 3.5, eff: 0.6, rho: RHO_FW, vibNormal: 2.2 + 0.4 * i, bearingNormal: 60,
-  })) as [CentrifugalPump, CentrifugalPump];
-  /** NPSH beschikbaar: statische hoogte ontgasser (7 m + niveau) + (p_ontgasser − p_damp(T)) */
-  const npshaDa = (): number => {
-    const t = Math.min(200, Math.max(1, da.out.bfwT));
-    return 7 + da.out.levelMm / 1000 + ((da.out.state.p - Wt.ps(t)) * 1e5) / (RHO_FW * 9.81);
-  };
-  const vib = ['VIA-07001', 'VIA-07002'].map((t, i) => kit.ai(t, `P-07005-${'AB'[i]} vibration (VT-0700${i + 1})`, U.P5, 'mm/s', 0, 20, [W('WARNING', 'HI_ALM', 7.1), W('CRITICAL', 'HI_HI_ALM', 11)], () => (bfw[i].position > 0.5 ? (bfwPumps[i].running ? bfwPumps[i].vibration : 2.2 + 0.4 * i) : 0.1), 1, 3));
-  const tmp = ['TIA-07009', 'TIA-07010'].map((t, i) => kit.ai(t, `P-07005-${'AB'[i]} bearing temperature (TT-0700${9 + i})`, U.P5, 'degC', 0, 150, [W('WARNING', 'HI_ALM', 85), W('CRITICAL', 'HI_HI_ALM', 95)], () => (bfw[i].position > 0.5 ? (bfwPumps[i].running ? bfwPumps[i].bearingT : 60) : 25), 0, 120));
+  const vib = ['VIA-07001', 'VIA-07002'].map((t, i) => kit.ai(t, `P-07005-${'AB'[i]} vibration (VT-0700${i + 1})`, U.P5, 'mm/s', 0, 20, [W('WARNING', 'HI_ALM', 7.1), W('CRITICAL', 'HI_HI_ALM', 11)], () => (bfw[i].position > 0.5 ? 2.2 + 0.4 * i : 0.1), 1, 3));
+  const tmp = ['TIA-07009', 'TIA-07010'].map((t, i) => kit.ai(t, `P-07005-${'AB'[i]} bearing temperature (TT-0700${9 + i})`, U.P5, 'degC', 0, 150, [W('WARNING', 'HI_ALM', 85), W('CRITICAL', 'HI_HI_ALM', 95)], () => 25 + (bfw[i].position > 0.5 ? 35 : 0), 0, 120));
   bfw.forEach((p, i) => {
     kit.cond(p, 'LSLL', 'Deaerator level low-low (LICAS-07003 SLL / LSL-07005)', () => lt03.pv < BFW_LIMITS.daSLL || lsl05.pv > 0.5);
     kit.cond(p, 'VHH', `Pump vibration high-high (${vib[i].tag})`, () => vib[i].pv > 11);
@@ -112,8 +92,7 @@ export function buildBfwUnit(ctx: UnitContext, proc: { ws: WaterSteamCycle }): B
     if (!ws.pumpRunning) return da.out.state.p - BARG + 0.3;
     const f = ws.boiler.cfg.feedwater;
     const m = ws.flows.bfw;
-    const h = ws.inputs.bfwHead ?? 1, k = 1 + (ws.inputs.bfwClog ?? 0);
-    return Math.max(0, f.pShutoff * h - f.pumpK * k * m * m) - BARG;
+    return Math.max(0, f.pShutoff - f.pumpK * m * m) - BARG;
   };
   const piDis = kit.ai('PIAS-07012', 'BFW pumps discharge pressure (PIT-07012)', U.P5, 'barg', 0, 80, [W('WARNING', 'LO_ALM', BFW_LIMITS.pAL), W('CRITICAL', 'LO_LO_ALM', BFW_LIMITS.pSLL)], pDisch, 1, 1);
   piDis.limits.gate = () => bfw.some((p) => p.sp === 1);
@@ -121,31 +100,24 @@ export function buildBfwUnit(ctx: UnitContext, proc: { ws: WaterSteamCycle }): B
     .limits.gate = inService;
 
   const autoStandby = { bfw: true, transfer: true };
-  plant.state.add('bfwUnit.autoStandby', autoStandby);
   /** reservepomp: start de andere pomp als de lopende uitvalt (trip/blokkering, geen pomp meer in bedrijf; 5 s) of de
    *  persdruk laag blijft terwijl er een pomp draait (10 s). Een pomp die de operator stopt, start de reserve niet. */
   const standby = (grp: [DiscreteDevice, DiscreteDevice], low: () => boolean, name: string, t: { v: number }, dt: number): void => {
     const running = grp.filter((p) => p.position > 0.9 && !p.blockOn);
-    // uitval: geen pomp meer in bedrijf en een pomp is getript (blokkering, vergrendeling of een first-out die nog niet
-    // gereset is – een trilling- of temperatuurvergrendeling verdwijnt zodra de pomp stilstaat, de first-out niet)
-    const lost = running.length === 0 && grp.some((p) => p.blockOn || p.interlockLatch || p.firstOut !== null);
+    const lost = running.length === 0 && grp.some((p) => p.blockOn || p.interlockLatch);
     const lowP = running.length > 0 && low();
     t.v = lost || lowP ? t.v + dt : 0;
     if (t.v < (lost ? 5 : 10)) return;
-    // reserve: niet de pomp die net getript is (first-out nog niet gereset)
-    const spare = grp.find((p) => p.sp === 0 && !p.blockOn && p.blocking.length === 0 && p.target === 'AUTO' && p.firstOut === null);
+    const spare = grp.find((p) => p.sp === 0 && !p.blockOn && p.blocking.length === 0 && p.target === 'AUTO');
     if (spare && spare.setSp(1).ok) {
       plant.journal.add({ type: 'EVENT', category: 'PROCESS', area: plant.ctx.area, node: plant.ctx.node, unit: name, module: spare.tag, moduleDesc: spare.description, parameter: 'AUTOSTART', state: 'START', desc1: lost ? 'Standby pump started (duty pump lost)' : 'Standby pump started (low discharge pressure)' });
     }
     t.v = 0;
   };
   const tB = { v: 0 }, tT = { v: 0 };
-  plant.state.add('bfwUnit.timers', { tB, tT });
 
   return {
-    name: 'BFW-CTRL',
-    description: 'Voedingswater: buffertank, ontgasser, voedingspompen',
-    licas01, licas03, pica07, tica06, transfer, bfw, bfwPumps, autoStandby,
+    licas01, licas03, pica07, tica06, transfer, bfw, autoStandby,
     units: {
       buffer: ['LT-07001', 'LICAS-07001', 'TIA-07002', 'FI-07CR', 'P-07001A', 'P-07001B'],
       da: ['LT-07003', 'LICAS-07003', 'LSL-07005', 'LI-07004', 'PT-07007', 'PICA-07007', 'TT-07006', 'TICA-07006', 'TICA-07004', 'PI-07006', 'QI-07O2'],
@@ -156,14 +128,6 @@ export function buildBfwUnit(ctx: UnitContext, proc: { ws: WaterSteamCycle }): B
       if (autoStandby.transfer) standby(transfer, () => false, U.P1, tT, dt);
       const i = ws.inputs;
       i.bfwPumps = [bfw[0].position > 0.9 && !bfw[0].blockOn, bfw[1].position > 0.9 && !bfw[1].blockOn];
-      // pompmodellen: debiet verdeeld over de lopende pompen; de beste lopende pomp bepaalt de curve
-      const nRun = i.bfwPumps.filter(Boolean).length;
-      const npsha = npshaDa();
-      bfwPumps.forEach((p, k) => { p.running = i.bfwPumps[k]; p.q = nRun ? (ws.flows.bfw * 3600) / RHO_FW / nRun : 0; p.npsha = npsha; p.step(dt); });
-      const run = bfwPumps.filter((p) => p.running);
-      const healthy = run.every((p) => p.headFactor === 1 && p.clogging === 0);
-      i.bfwHead = run.length && !healthy ? Math.max(...run.map((p) => p.headFactor)) : undefined;
-      i.bfwClog = run.length && !healthy ? Math.min(...run.map((p) => p.clogging)) : undefined;
       i.transferPumps = [transfer[0].position > 0.9 && !transfer[0].blockOn, transfer[1].position > 0.9 && !transfer[1].blockOn];
       i.lcv07001 = licas01.out / 100;
       i.lcv07002 = licas03.out / 100;

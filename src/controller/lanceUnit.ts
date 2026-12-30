@@ -23,8 +23,7 @@ import type { Pid } from '../model/control/pid';
 import type { DiscreteDevice } from '../model/control/discrete';
 import { LanceSequence, type LanceSeqIo } from '../model/control/lanceSequence';
 import type { LiquidLance } from '../model/process/kiln/lance';
-import { VALVE_CFG, W } from './dcsKit';
-import type { ControlUnit, UnitContext } from './unit';
+import { VALVE_CFG, W, dcsKit } from './dcsKit';
 
 export interface LanceLine {
   /** lijn/lans, bv. 'L-02001' of 'L-02003A' (HCV) / 'L-02003B' (HCV halogen) */
@@ -44,7 +43,7 @@ export interface LanceLine {
   eStop: () => boolean;
 }
 
-export interface LanceUnit extends ControlUnit {
+export interface LanceUnit {
   line: LanceLine;
   xvA: DiscreteDevice;
   xvB: DiscreteDevice;
@@ -62,11 +61,8 @@ export interface LanceUnit extends ControlUnit {
   modules: string[];
 }
 
-/** per lijn: de configuratie (tags, lans, voorwaarden) zit in LanceLine; partner = lijn met gedeelde vernevelingslucht */
-export function buildLanceUnit(ctx: UnitContext, proc: { line: LanceLine }, ports: { partner?: LanceUnit } = {}): LanceUnit {
-  const { plant, kit } = ctx;
-  const L = proc.line;
-  const shared = ports.partner;
+export function buildLanceUnit(plant: Plant, L: LanceLine, shared?: LanceUnit): LanceUnit {
+  const kit = dcsKit(plant);
   const l = L.lanceObj, c = l.cfg, t = L.tags, U = L.lance;
   const max = c.maxKgh;
   // ── analoge ingangen ──
@@ -106,7 +102,7 @@ export function buildLanceUnit(ctx: UnitContext, proc: { line: LanceLine }, port
   }
   // ── sequentie (SCR-patroon, zie lanceSequence.ts) ──
   const xvFail = (): DiscreteDevice | undefined => [xvA, xvB].find((d) => d.failActive);
-  const S = plant.state.add(`lanceUnit.${L.id}`, { supLowT: 0, flowLowT: 0 });
+  let supLowT = 0, flowLowT = 0;
   const atomTag = a ? (a.shared?.atom?.xv ?? a.xv) : '–';
   const io: LanceSeqIo = {
     startConds: () => [
@@ -117,8 +113,8 @@ export function buildLanceUnit(ctx: UnitContext, proc: { line: LanceLine }, port
       ...(a ? [{ text: `Vernevelingslucht beschikbaar (${atomTag} geen storing)`, ok: !(atomXvDev()?.failActive ?? false) }] : []),
     ],
     stopConds: [
-      { id: 'PSLL', text: `Aanvoerdruk laag-laag ${t.piaSup} (10 s)`, active: () => S.supLowT >= 10 },
-      { id: 'FSLL', text: `Debiet laag-laag ${t.fica} bij open kleppen – lans verstopt? (60 s)`, active: () => S.flowLowT >= 60 },
+      { id: 'PSLL', text: `Aanvoerdruk laag-laag ${t.piaSup} (10 s)`, active: () => supLowT >= 10 },
+      { id: 'FSLL', text: `Debiet laag-laag ${t.fica} bij open kleppen – lans verstopt? (60 s)`, active: () => flowLowT >= 60 },
     ],
     tripConds: [
       { id: 'ESD', text: 'Noodstop', active: L.eStop },
@@ -143,15 +139,13 @@ export function buildLanceUnit(ctx: UnitContext, proc: { line: LanceLine }, port
   fica.limits.gate = () => xvA.position > 0.98 && xvB.position > 0.98;
   fica.track = () => (service() && xvA.position > 0.98 && xvB.position > 0.98 ? null : 0);
   const unit: LanceUnit = {
-    name: `${L.id}-CTRL`,
-    description: `Lans ${L.id}: ${L.name}`,
     line: L, xvA, xvB, fica, atomXv, atomFic, em,
     atomReq: () => io.out.atom,
     inService: () => service() && xvA.position > 0.98 && xvB.position > 0.98,
     modules: [t.piaSup, t.xvA, t.xvB, t.fica, t.piaLance, ...(a && !a.shared ? [a.xv, a.fic, ...(a.pias ? [a.pias] : [])] : []), L.em],
     pre(dt = 1): void {
-      S.supLowT = em.step === 4 && piaSup.pv < 0.3 * c.pPumpBarg ? S.supLowT + dt : 0;
-      S.flowLowT = em.step === 4 && fica.sp > 0.1 * max && l.kgh < 0.05 * max ? S.flowLowT + dt : 0;
+      supLowT = em.step === 4 && piaSup.pv < 0.3 * c.pPumpBarg ? supLowT + dt : 0;
+      flowLowT = em.step === 4 && fica.sp > 0.1 * max && l.kgh < 0.05 * max ? flowLowT + dt : 0;
       xvA.casCommand(io.out.block ? 1 : 0);
       xvB.casCommand(io.out.block ? 1 : 0);
       // vernevelingslucht: de draaglijn opent de klep als één van beide lijnen ze vraagt

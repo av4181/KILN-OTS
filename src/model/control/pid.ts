@@ -24,9 +24,6 @@ export interface PidCfg {
   onOffHyst?: number; // % van de span (Hysteresis)
   devHi?: number; // afwijkingsalarm: PV − SP > devHi (eenheden)  → DEV_HI_ALM
   devLo?: number; // SP − PV > devLo → DEV_LO_ALM
-  errSquared?: boolean; // error-squared (K-Spice ErrorSquared): versterking × |fout|/100, rustig rond het setpoint
-  /** gain scheduling: kp volgt een tabel (x → kp) als functie van een plantgrootheid, bv. de last */
-  kpSchedule?: { x: number[]; kp: number[]; source: () => number };
 }
 
 /**
@@ -61,14 +58,6 @@ export class Pid implements SimModule {
   spw: number;
   private ePrev = 0;
   private dFilt = 0;
-  /** versterking van de laatste rekenstap (na gain scheduling en error-squared) */
-  kpNow: number;
-  /** laatste P-, D- en feedforwardterm, voor stootvrije externe reset (override-selectie) */
-  private lastP = 0;
-  private lastD = 0;
-  private lastFf = 0;
-  /** gezet door een override-selector als deze regelaar niet geselecteerd is */
-  overridden = false;
   private devAct: { hi: boolean; lo: boolean } = { hi: false, lo: false };
   private devDefs: { hi: AlarmDef; lo: AlarmDef } | null = null;
 
@@ -85,7 +74,6 @@ export class Pid implements SimModule {
     readonly cfg: PidCfg,
     initial: { sp: number; out: number; mode: Mode },
   ) {
-    this.kpNow = cfg.kp;
     this.sp = initial.sp;
     this.spw = initial.sp;
     this.out = initial.out;
@@ -173,7 +161,6 @@ export class Pid implements SimModule {
     this.pvBad = src.status === 'BAD';
     this.actual = this.computeActual();
     const span = this.span;
-    this.kpNow = this.gain();
     const db = this.cfg.errDeadband ?? 0;
     const errOf = (sp: number) => {
       let e = ((sp - this.pv) / span) * 100;
@@ -190,7 +177,7 @@ export class Pid implements SimModule {
         this.spw = this.sp;
         this.ePrev = errOf(this.sp);
         this.dFilt = 0;
-        this.ix = this.out - this.kpNow * this.ePrev - (this.cfg.ff?.() ?? 0);
+        this.ix = this.out - this.cfg.kp * this.ePrev - (this.cfg.ff?.() ?? 0);
         break;
       }
       case 'MAN': {
@@ -199,7 +186,7 @@ export class Pid implements SimModule {
         this.out = clamp(this.out, this.outLo, this.outHi);
         this.ePrev = errOf(this.sp);
         this.dFilt = 0;
-        this.ix = this.out - this.kpNow * this.ePrev - (this.cfg.ff?.() ?? 0);
+        this.ix = this.out - this.cfg.kp * this.ePrev - (this.cfg.ff?.() ?? 0);
         break;
       }
       case 'IMAN': {
@@ -210,7 +197,7 @@ export class Pid implements SimModule {
         this.spw = this.sp;
         this.ePrev = errOf(this.sp);
         this.dFilt = 0;
-        this.ix = this.out - this.kpNow * this.ePrev - (this.cfg.ff?.() ?? 0);
+        this.ix = this.out - this.cfg.kp * this.ePrev - (this.cfg.ff?.() ?? 0);
         break;
       }
       case 'AUTO':
@@ -244,14 +231,14 @@ export class Pid implements SimModule {
           break;
         }
 
-        const P = this.kpNow * e;
+        const P = this.cfg.kp * e;
         // afgeleide term (op de fout) met filter: D = (E − Ep + Tf·Dp)/(Δt + Tf), Tf = Td/RD
         let Dterm = 0;
         const td = this.cfg.td ?? 0;
         if (td > 0 && dt > 0) {
           const tf = td / (this.cfg.tdFilter ?? 8);
           this.dFilt = (e - this.ePrev + tf * this.dFilt) / (dt + tf);
-          Dterm = this.kpNow * td * this.dFilt;
+          Dterm = this.cfg.kp * td * this.dFilt;
         }
         this.ePrev = e;
 
@@ -259,12 +246,9 @@ export class Pid implements SimModule {
         const secSat = this.secondary && this.secondary.actual === 'CAS' ? this.secondary.saturated : 0;
         const blockInt = (secSat === 1 && e > 0) || (secSat === -1 && e < 0);
         if (!blockInt) {
-          this.ix += (this.kpNow * e * dt) / this.cfg.ti;
+          this.ix += (this.cfg.kp * e * dt) / this.cfg.ti;
         }
 
-        this.lastP = P;
-        this.lastD = Dterm;
-        this.lastFf = ff;
         const u = P + this.ix + Dterm + ff;
         let c = clamp(u, this.outLo, this.outHi);
         const ru = this.cfg.outRateUp ?? 0, rd = this.cfg.outRateDn ?? 0;
@@ -277,37 +261,6 @@ export class Pid implements SimModule {
     }
     this.limits.evaluate(this.pv, !this.pvBad);
     this.evalDeviation();
-  }
-
-  /** versterking na gain scheduling en error-squared (zonder die opties exact cfg.kp) */
-  private gain(): number {
-    let kp = this.cfg.kp;
-    const g = this.cfg.kpSchedule;
-    if (g) {
-      const x = g.source();
-      const n = Math.min(g.x.length, g.kp.length);
-      if (n > 0 && Number.isFinite(x)) {
-        if (x <= g.x[0]) kp = g.kp[0];
-        else if (x >= g.x[n - 1]) kp = g.kp[n - 1];
-        else for (let i = 1; i < n; i++) if (x <= g.x[i]) { kp = g.kp[i - 1] + ((g.kp[i] - g.kp[i - 1]) * (x - g.x[i - 1])) / (g.x[i] - g.x[i - 1] || 1); break; }
-      }
-    }
-    if (this.cfg.errSquared) {
-      const e = Math.abs(((this.spw - this.pv) / this.span) * 100);
-      kp *= Math.max(e, 1) / 100;
-    }
-    return kp;
-  }
-
-  /**
-   * Externe reset (override-selectie, K-Spice DcsPidController "external reset feedback"): de uitgang wordt op de
-   * geselecteerde waarde gezet en de integraal teruggerekend, zodat de regelaar stootvrij overneemt zodra hij zelf
-   * geselecteerd wordt. Alleen in AUTO/CAS.
-   */
-  externalReset(v: number): void {
-    if (this.actual !== 'AUTO' && this.actual !== 'CAS') return;
-    this.out = clamp(v, this.outLo, this.outHi);
-    this.ix = this.out - this.lastP - this.lastD - this.lastFf;
   }
 
   /** afwijkingsalarmen (DEV_HI/DEV_LO): alleen in AUTO/CAS en met geldige meting; hysterese = alarmdeadband */

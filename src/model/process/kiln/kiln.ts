@@ -97,9 +97,6 @@ export const KILN_DEFAULT: KilnCfg = {
   recirc: [3, 2, 1.2, 0.6, 0.3],
 };
 
-/** namen van de bedregimes (index = RotaryKiln.bedRegime) */
-export const BED_REGIME_LABEL = ['stilstand', 'slippen', 'glijden (slumping)', 'rollen', 'watervallen (cascading)', 'cataracting', 'centrifugeren'] as const;
-
 /** Brunner: verblijftijd vaste stof [min] */
 export function brunnerResidence(beta: number, Z: number, L: number, slopeDeg: number, rpm: number, D: number): number {
   if (rpm <= 1e-4 || slopeDeg <= 0) return Infinity;
@@ -262,26 +259,6 @@ export class RotaryKiln {
     let v = 0;
     for (let i = 0; i < this.n; i++) v += this.bedVolume(i);
     return (100 * v) / this.volume;
-  }
-  /** rotatie-Froudegetal Fr = ω²R/g (Boateng 2008, vgl. 2.2), R = binnenstraal */
-  get froude(): number {
-    const w = (2 * Math.PI * this.rpm) / 60;
-    return (w * w * (this.cfg.D / 2)) / 9.81;
-  }
-  /**
-   * bedregime in de dwarsdoorsnede (Henein 1980, Boateng fig. 2.3, bij φ ≈ 35°):
-   * 0 stilstand, 1 slippen, 2 glijden (slumping), 3 rollen, 4 watervallen (cascading), 5 cataracting, 6 centrifugeren.
-   * De grenzen in de gaten van de tabel liggen op het geometrisch midden.
-   */
-  get bedRegime(): number {
-    if (this.rpm < 0.005) return 0;
-    const fr = this.froude;
-    if (fr < 1e-5) return 1;
-    if (fr < 3.9e-4) return 2;
-    if (fr < 2.8e-2) return 3;
-    if (fr < 0.27) return 4;
-    if (fr < 1) return 5;
-    return 6;
   }
   get totalBedMass(): number {
     let m = 0;

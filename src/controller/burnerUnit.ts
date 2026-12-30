@@ -26,22 +26,26 @@ import type { RotaryKilnPlant } from '../model/process/plant/plant';
 import type { OilBurnerSkid } from '../model/process/burner/oilSkid';
 import type { GasValve } from '../model/process/burner/gasValve';
 import type { Damper, Fan, GasNode } from '../model/process/gas/gasnet';
-import { IGN_CFG, MOTOR_CFG, VALVE_CFG, W } from './dcsKit';
-import type { ControlUnit, UnitContext } from './unit';
+import { IGN_CFG, MOTOR_CFG, VALVE_CFG, W, dcsKit } from './dcsKit';
 
 export const LAMBDA_BURNER = 1.15;
 
-/** procesmodellen van één brander */
-export interface BurnerProc {
+export interface BurnerUnitOpts {
+  plant: Plant;
   k: RotaryKilnPlant;
   skid: OilBurnerSkid;
+  n: '05' | '06';
+  /** unit-tag voor alarmen en displays, bv. 'B-02001' */
+  unit: string;
+  fanUnit: string;
   fan: Fan;
-  /** FCV-0x003 */
-  damper: Damper;
-}
-
-/** wat de branderunit van de kamer en de rest van de installatie nodig heeft */
-export interface BurnerPorts {
+  fanIo: string; // '145M005.1' | '145M017.1'
+  damper: Damper; // FCV-0x003
+  /** regelkring branderlucht: FICAS-05004 of FICAS-06008 */
+  airTag: string;
+  seqCfg: BurnerSeqCfg;
+  /** module-tag van de brandersequentie: SEQ-02001 (B-02001) of SEQ-04001 (B-04001) */
+  seqTag: string;
   /** kamer: temperatuur (TIC-PV), HH, kamerdruk HH, voeding in rust, noodstop, externe trip */
   chamber: {
     tChamber: () => number;
@@ -58,30 +62,13 @@ export interface BurnerPorts {
   blowerExtra?: () => boolean;
   /** brandstofvraag in bedrijf: TCV-stand 0..100 % (van TICS-04002 / TICAS-04001) */
   demand: () => number;
+  /** BMS-luchtvraag gaat naar de branderlucht (SCC) i.p.v. naar de primaire lucht (kiln) */
+  airForceToBurner: boolean;
   /** extra vergrendelingen (FD 02.10 SIS/DCS-interlocks): trip zolang de brander loopt, startvoorwaarde in rust */
   trips?: { id: string; text: string; active: () => boolean }[];
 }
 
-/** instellingen van één brander (B-02001 kilnbrander, B-04001 SCC-brander) */
-export interface BurnerCfg {
-  /** blocktag van de unit, bv. RK-BURNER */
-  name: string;
-  description: string;
-  n: '05' | '06';
-  /** unit-tag voor alarmen en displays, bv. 'B-02001' */
-  unit: string;
-  fanUnit: string;
-  fanIo: string; // '145M005.1' | '145M017.1'
-  /** regelkring branderlucht: FICAS-05004 of FICAS-06008 */
-  airTag: string;
-  seqCfg: BurnerSeqCfg;
-  /** module-tag van de brandersequentie: SEQ-02001 (B-02001) of SEQ-04001 (B-04001) */
-  seqTag: string;
-  /** BMS-luchtvraag gaat naar de branderlucht (SCC) i.p.v. naar de primaire lucht (kiln) */
-  airForceToBurner: boolean;
-}
-
-export interface BurnerUnit extends ControlUnit {
+export interface BurnerUnit {
   n: '05' | '06';
   unit: string;
   skid: OilBurnerSkid;
@@ -107,10 +94,9 @@ export interface BurnerUnit extends ControlUnit {
   fanModules: string[];
 }
 
-export function buildBurnerUnit(ctx: UnitContext, proc: BurnerProc, ports: BurnerPorts, cfg: BurnerCfg): BurnerUnit {
-  const { plant, kit } = ctx;
-  const o = { ...proc, ...ports, ...cfg };
-  const { k, skid, n, unit, fanUnit, fan } = o;
+export function buildBurnerUnit(o: BurnerUnitOpts): BurnerUnit {
+  const { plant, k, skid, n, unit, fanUnit, fan } = o;
+  const kit = dcsKit(plant);
   const m = skid.meas;
   const U = unit;
   const SPLC = (s: string): string => `${s} (SPLC)`;
@@ -173,12 +159,12 @@ export function buildBurnerUnit(ctx: UnitContext, proc: BurnerProc, ports: Burne
   const lfoAir = (): number => k.fuels.get('LFO').airStoichNm3;
   // ── extra vergrendelingen: lambda-bewaking (BMS-beschrijving "Supervision Lambda"), klepterugmelding (FD 02.10 forced stop), installatie ──
   const LAMBDA_MIN = 0.9, LAMBDA_T = 10;
-  const S = plant.state.add(`burnerUnit.${o.unit}`, { lambdaLowT: 0, tcvCmd: 0 });
+  let lambdaLowT = 0;
   const lambda = (): number => {
     const st = plant.ai(`FIA-${n}003`).pv * lfoAir();
     return st > 1 ? ficasAir.pv / st : 9.99;
   };
-  seq.addCause({ id: 'LAMBDA', text: `Lambda-bewaking ${unit}: branderlucht ${o.airTag} < ${LAMBDA_MIN} × stoichiometrisch (${LAMBDA_T} s)`, active: () => S.lambdaLowT >= LAMBDA_T });
+  seq.addCause({ id: 'LAMBDA', text: `Lambda-bewaking ${unit}: branderlucht ${o.airTag} < ${LAMBDA_MIN} × stoichiometrisch (${LAMBDA_T} s)`, active: () => lambdaLowT >= LAMBDA_T });
   seq.addCause({ id: 'ZS', text: `Terugmeldfout BMS-klep (ZSO/ZSC XV-${n}005/06/07/08)`, active: (_io, s) => s.running && bmsValves.some(([d]) => d.failActive) });
   for (const t of o.trips ?? []) {
     seq.addCause({ id: t.id, text: t.text, active: (_io, s) => s.running && t.active() });
@@ -199,9 +185,8 @@ export function buildBurnerUnit(ctx: UnitContext, proc: BurnerProc, ports: Burne
   sic.track = () => (fan.run ? null : 0);
   picas.track = () => (fan.running ? null : 40);
   /** TCV-0x001 stand [%] */
+  let tcvCmd = 0;
   return {
-    name: cfg.name,
-    description: cfg.description,
     n, unit, skid, seq, io, mFan, sic, picas, ficasAir, ficasClean, ficasPilot, bmsValves, ais,
     aux: { air: airXv, clean: cleanXv, pilotAir: pilotAirXv, ign },
     airNm3h: () => ficasAir.pv,
@@ -210,7 +195,7 @@ export function buildBurnerUnit(ctx: UnitContext, proc: BurnerProc, ports: Burne
     lambda,
     pre(dt: number): void {
       const ch = o.chamber;
-      S.lambdaLowT = seq.released && io.out.fvForce === null && plant.ai(`FIA-${n}003`).pv > 50 && lambda() < LAMBDA_MIN ? S.lambdaLowT + dt : 0;
+      lambdaLowT = seq.released && io.out.fvForce === null && plant.ai(`FIA-${n}003`).pv > 50 && lambda() < LAMBDA_MIN ? lambdaLowT + dt : 0;
       io.flameA = bi.status === 'GOOD' ? bi.pv : 0;
       io.flameB = ba.status === 'GOOD' ? ba.pv : 0;
       io.airFlow = o.airFlow();
@@ -243,11 +228,11 @@ export function buildBurnerUnit(ctx: UnitContext, proc: BurnerProc, ports: Burne
         mFan.sp = mFan.casSp;
       }
       // TCV-0x001: BMS-forcering (laagvuur, dicht, valve proving) of de temperatuurregeling
-      S.tcvCmd = io.out.fvForce ?? (seq.released ? Math.max(seq.cfg.lowFirePos, Math.min(100, o.demand())) : 0);
+      tcvCmd = io.out.fvForce ?? (seq.released ? Math.max(seq.cfg.lowFirePos, Math.min(100, o.demand())) : 0);
       // model
       for (const [d, v] of bmsValves) v.signal = d.sp;
       skid.igniter = ign.sp === 1;
-      skid.tcv.signal = S.tcvCmd / 100;
+      skid.tcv.signal = tcvCmd / 100;
       skid.airSup.signal = airXv.sp;
       skid.cleanXv.signal = cleanXv.sp;
       skid.pilotAirXv.signal = pilotAirXv.sp;

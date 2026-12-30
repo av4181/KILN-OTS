@@ -20,7 +20,6 @@
  * Verschillen met de VBA: buiten het geldigheidsgebied een RangeError in plaats van een tekst; v_luft wijzigde in VBA
  * de druk van de aanroeper (ByRef p × 10⁵) en T_s_luft gaf (T1 + T1)/2 – beide hier niet overgenomen.
  */
-import { brent, newtonSafe } from '../../core/roots';
 
 /** molaire massa lucht [kg/kmol] */
 export const MW_AIR = 28.965;
@@ -116,19 +115,29 @@ export function prAir(t: number): number {
 // ── omkeerfuncties ──────────────────────────────────────────────────────────────────────────────────────────────────
 const tMin = T_LO - T_N, tMax = T_HI - T_N;
 
-/** temperatuur [°C] bij h [kJ/kg] (beveiligde Newton met cp = dh/dT, core/roots) */
+/** temperatuur [°C] bij h [kJ/kg] (Newton met cp = dh/dT, zoals de VBA) */
 export function tAirH(h: number): number {
   const h0 = hAir(tMin), h1 = hAir(tMax);
   if (h < h0 || h > h1) throw new AirRangeError(`lucht: h buiten ${h0.toFixed(1)}…${h1.toFixed(1)} kJ/kg (${h})`);
-  const guess = tMin + ((tMax - tMin) * (h - h0)) / (h1 - h0);
-  return newtonSafe((t) => hAir(t) - h, { guess, lo: tMin, hi: tMax, df: cpAir, xtol: 1e-9, maxIter: 60, name: 'air.T(h)' }).x;
+  let t = tMin + ((tMax - tMin) * (h - h0)) / (h1 - h0);
+  for (let it = 0; it < 60; it++) {
+    const tn = Math.min(tMax, Math.max(tMin, t - (hAir(t) - h) / cpAir(t)));
+    if (Math.abs(tn - t) < 1e-9) return tn;
+    t = tn;
+  }
+  return t;
 }
-/** temperatuur [°C] bij p [bar] en s [kJ/(kg·K)] (Brent, core/roots) */
+/** temperatuur [°C] bij p [bar] en s [kJ/(kg·K)] (bisectie, zoals de VBA) */
 export function tAirS(p: number, s: number): number {
   let a = tMin, b = tMax;
   const sa = sAir(p, a), sb = sAir(p, b);
   if (s < sa || s > sb) throw new AirRangeError(`lucht: s buiten ${sa.toFixed(4)}…${sb.toFixed(4)} kJ/(kg·K) bij ${p} bar`);
-  return brent((t) => sAir(p, t) - s, a, b, { xtol: 1e-9, name: 'air.T(p,s)' }).x;
+  while (b - a > 1e-9) {
+    const m = 0.5 * (a + b);
+    if (s > sAir(p, m)) a = m;
+    else b = m;
+  }
+  return 0.5 * (a + b);
 }
 /** enthalpie [kJ/kg] bij p [bar] en s */
 export function hAirS(p: number, s: number): number {

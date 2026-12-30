@@ -1,7 +1,6 @@
 import { orifice, type FlowElement, type FlowEval, type Malfunctional, type MalfunctionDef, type PressNode } from './network';
 import { Spline } from '../core/spline';
 import { C1, clamp } from '../core/units';
-import { ActuatorFaults } from '../core/actuator';
 
 /** Karakteristieken uit Valve.pdf (op = fractie van volle Cv als functie van steelstand vsp). */
 export type Charact = 'LINEAR' | 'EQUAL_PCT' | 'QUICK_OPEN' | 'USER' | 'PARABOLIC' | 'HYPERBOLIC' | 'SQUARE_ROOT';
@@ -75,8 +74,6 @@ export class Valve implements FlowElement, Malfunctional {
   airFail = false;
   stuck = false;
   leak = 0;
-  /** standaardstoringen van de aandrijving (vast op stand, traag, stiction, positionerafwijking) */
-  readonly faults = new ActuatorFaults();
   private cfg: Required<Pick<ValveCfg, 'charact' | 'cx' | 'openTime' | 'closeTime' | 'motion' | 'reverse' | 'failPos' | 'minPos' | 'maxPos' | 'cvPipe' | 'cvBypass' | 'fl' | 'pVap'>>;
   private userSpline?: Spline;
   /** actuele Av (m²) voor diagnostiek */
@@ -123,13 +120,12 @@ export class Valve implements FlowElement, Malfunctional {
     // blokklep: ramp, 5 s
     this.block += clamp(this.blockSig - this.block, -dt / 5, dt / 5);
     if (!this.stuck) {
-      const req = this.faults.target(this.required, this.vsp);
-      const slow = this.faults.slow;
+      const req = this.required;
       if (this.cfg.motion === 'FIRST_ORDER') {
-        const t = ((req > this.vsp ? this.cfg.openTime : this.cfg.closeTime) * slow) / 4.6; // 99 % binnen de opgegeven tijd
+        const t = (req > this.vsp ? this.cfg.openTime : this.cfg.closeTime) / 4.6; // 99 % binnen de opgegeven tijd
         this.vsp += (req - this.vsp) * (1 - Math.exp(-dt / Math.max(t, 1e-3)));
       } else {
-        const rate = dt / Math.max((req > this.vsp ? this.cfg.openTime : this.cfg.closeTime) * slow, 1e-3);
+        const rate = dt / Math.max(req > this.vsp ? this.cfg.openTime : this.cfg.closeTime, 1e-3);
         this.vsp += clamp(req - this.vsp, -rate, rate);
       }
       this.vsp = clamp(this.vsp, 0, 1);
@@ -162,18 +158,14 @@ export class Valve implements FlowElement, Malfunctional {
       { id: 'airFail', label: 'Loss of instrument air (fail position)', min: 0, max: 1, default: 0 },
       { id: 'stuck', label: 'Stem stuck', min: 0, max: 1, default: 0 },
       { id: 'leak', label: 'Internal leakage (fraction of Cv)', min: 0, max: 0.5, default: 0 },
-      ...this.faults.defs(),
     ];
   }
   setMalfunction(id: string, v: number): void {
-    if (this.faults.set(id, v)) return;
     if (id === 'airFail') this.airFail = v >= 0.5;
     else if (id === 'stuck') this.stuck = v >= 0.5;
     else if (id === 'leak') this.leak = clamp(v, 0, 0.5);
   }
   getMalfunction(id: string): number {
-    const f = this.faults.get(id);
-    if (f !== undefined) return f;
     return id === 'airFail' ? +this.airFail : id === 'stuck' ? +this.stuck : id === 'leak' ? this.leak : 0;
   }
 }

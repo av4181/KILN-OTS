@@ -51,15 +51,6 @@ export class Wall {
   qLoss = 0;
   /** opgenomen warmte aan de binnenkant in de laatste stap [kW] */
   qIn = 0;
-  /**
-   * beschadiging van de bekleding 0…1 (storing): het deel van de warmteweerstand van refractair en isolatie dat
-   * wegvalt (uitgebroken stenen, scheuren waar heet gas achter komt). 1 = 90 % weg; de stalen mantel blijft.
-   */
-  damage = 0;
-  /** geleidingen en capaciteiten zonder beschadiging, en het aantal koppelingen dat in refractair/isolatie ligt */
-  private G0: Float64Array;
-  private C0: Float64Array;
-  private nLined = 0;
   constructor(
     readonly area: number, // m² binnenoppervlak
     layers: Layer[],
@@ -92,23 +83,7 @@ export class Wall {
     this.G = new Float64Array(N); // G[i] koppelt i en i+1; G[N-1] = knoop → buitenoppervlak
     for (let i = 0; i < N - 1; i++) this.G[i] = 1 / (th[i] / 2 / kk[i] + th[i + 1] / 2 / kk[i + 1]);
     this.G[N - 1] = 1 / (th[N - 1] / 2 / kk[N - 1]);
-    this.G0 = Float64Array.from(this.G);
-    this.C0 = Float64Array.from(this.C);
-    // koppelingen binnen de bekleding: alle behalve de laatste (mantel → buitenoppervlak) als de laatste laag staal is
-    const last = layers[layers.length - 1];
-    const steelNodes = last && last.k > 10 ? Math.max(1, last.nodes) : 0;
-    this.nLined = Math.max(0, N - steelNodes);
     this.tShell = init;
-  }
-  /**
-   * beschadiging zetten (0…1): weerstand en warmtecapaciteit van de bekleding dalen tot 10 % bij 1 (het materiaal is
-   * weg); de energie van de verdwenen knoopmassa telt niet meer mee (de temperaturen blijven staan)
-   */
-  setDamage(d: number): void {
-    this.damage = Math.min(1, Math.max(0, d));
-    const r = 1 - 0.9 * this.damage;
-    for (let i = 0; i < this.G.length; i++) this.G[i] = i < this.nLined ? this.G0[i] / r : this.G0[i];
-    for (let i = 0; i < this.C.length; i++) this.C[i] = i < this.nLined ? this.C0[i] * r : this.C0[i];
   }
   /** temperatuur van het binnenoppervlak (hot face) */
   get tFace(): number {

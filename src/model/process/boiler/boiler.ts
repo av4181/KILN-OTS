@@ -74,9 +74,6 @@ export interface BoilerInputs {
   pNetwork?: number;
   /** voedingswaterpomp in bedrijf (standaard true); zonder pomp geen voeding en geen inspuiting */
   fwPump?: boolean;
-  /** pompmodel: factor op de nuldebietdruk (slijtage, cavitatie) en extra weerstand op de pompcurve (verstopping) */
-  fwPumpHead?: number;
-  fwPumpClog?: number;
 }
 
 export interface SectionResult {
@@ -230,23 +227,6 @@ function wallKA(o: {
 }
 
 export class WasteHeatBoiler {
-  /** tag voor de instructeur (malfuncties) */
-  tag = 'B-08001';
-  /** malfunctie: lek in een verdamperpijp, debiet bij ontwerpdruk [kg/s]; water van de trommel naar het rookgas */
-  evapLeak = 0;
-  /** malfunctie: lek in een oververhitterpijp (stoom naar het rookgas) [kg/s bij ontwerpdruk] */
-  shLeak = 0;
-  /** malfunctie: lek in een economiserpijp (voedingswater naar het rookgas, vóór de trommel) [kg/s bij ontwerpdruk] */
-  ecoLeak = 0;
-  /** werkelijke lekdebieten oververhitter en economiser in deze stap [kg/s] */
-  shLeakNow = 0;
-  ecoLeakNow = 0;
-  /** malfunctie: trommelveiligheidsklep laat door (fractie van de klepdoorlaat) */
-  psvPassing = 0;
-  /** malfunctie: vervuiling sneller (× de vervuilingssnelheid) */
-  foulingFactor = 1;
-  /** werkelijk lekdebiet in deze stap [kg/s] */
-  leakNow = 0;
   readonly drum: SteamDrum;
   readonly inputs: BoilerInputs = { fwValve: 0, steamValve: 0, ventValve: 0, spray: 0, cbdValve: 0, ibdValve: 0 };
   readonly secs: SecState[];
@@ -620,11 +600,9 @@ export class WasteHeatBoiler {
     const f = this.cfg.feedwater;
     const A = f.valveArea * Math.max(0, Math.min(1, this.inputs.fwValve));
     if (A <= 0 || this.inputs.fwPump === false) return 0;
-    const pShut = this.inputs.fwPumpHead === undefined ? f.pShutoff : f.pShutoff * this.inputs.fwPumpHead;
-    const kPump = this.inputs.fwPumpClog === undefined ? f.pumpK : f.pumpK * (1 + this.inputs.fwPumpClog);
     const rho = 1 / W.v(f.pShutoff, tFw);
     const c = 2 * rho * 1e5;
-    const m2 = (A * A * c * (pShut - p)) / (1 + A * A * c * kPump);
+    const m2 = (A * A * c * (f.pShutoff - p)) / (1 + A * A * c * f.pumpK);
     return m2 > 0 ? Math.sqrt(m2) : 0;
   }
 
@@ -690,11 +668,10 @@ export class WasteHeatBoiler {
   }
 
   // ── tijdstap ───────────────────────────────────────────────────────────────────────────────────────────────────────
-  step(dt: number, gasIn: GasInlet): BoilerOutputs {
+  step(dt: number, gas: GasInlet): BoilerOutputs {
     const inp = this.inputs;
-    for (const s of this.secs) s.foulHours += (dt / 3600) * (inp.foulingSpeed ?? 1) * this.foulingFactor * (massFlow(gasIn.n) > 0.01 ? 1 : 0);
+    for (const s of this.secs) s.foulHours += (dt / 3600) * (inp.foulingSpeed ?? 1) * (massFlow(gas.n) > 0.01 ? 1 : 0);
     const p0 = this.drum.state.p;
-    const gas = this.leakInto(gasIn, p0);
     const tFw = inp.fwT ?? this.cfg.feedwater.t;
     const hFw = W.h(Math.max(p0 + 1, 2), tFw);
     // 1–2: gasweg; eerst een doorgang zonder tijd om de medium-temperaturen bij te werken
@@ -714,11 +691,7 @@ export class WasteHeatBoiler {
     const bdf = this.blowdownFlows(p0);
     const bd = bdf.total; // IBD ook koud (aflaten); CBD is 0 zolang niet verzadigd
     this.lastBd = bdf;
-    const psvLeak = this.psvPassing > 0 && this.drum.state.saturated ? valveFlow(this.cfg.drum.psvArea * this.psvPassing, p0, P_ATM, 1 / sat(p0).vg) : 0;
-    // economiserlek: het voedingswater is gemeten (FT-07001) maar een deel bereikt de trommel niet;
-    // oververhitterlek: de trommel levert meer stoom dan er naar de stoomkleppen gaat
-    const mFeedDrum = Math.max(0, this.mFeed - this.ecoLeakNow);
-    this.drum.stepDrum(dt, { Q: qEvap, mFeed: mFeedDrum, hFeed: hIn, tdsFeed: this.cfg.feedwater.tds, mSteam: this.mSteam + fl.psvDrum + psvLeak + this.shLeakNow, mBlowdown: bd + this.leakNow });
+    this.drum.stepDrum(dt, { Q: qEvap, mFeed: this.mFeed, hFeed: hIn, tdsFeed: this.cfg.feedwater.tds, mSteam: this.mSteam + fl.psvDrum, mBlowdown: bd });
     // 4: circulatie
     this.circTimer -= dt;
     if (this.circTimer <= 0) {
@@ -734,58 +707,6 @@ export class WasteHeatBoiler {
     this.drum.relaxAlpha(this.drum.state.saturated ? this.alphaTarget(dx) : 0, dt);
     this.out = this.collect(gas, fl.m, fl.main, fl.vent, fl.psv, fl.psvDrum, fl.pOut, bd);
     return this.out;
-  }
-
-  /**
-   * verdamperlek: water uit de trommel stroomt (∝ √druk) naar de gaszijde en verdampt daar. Het rookgas krijgt het
-   * waterdamp erbij en koelt af met de verdampingswarmte; de trommel verliest het water (zoals spuien).
-   */
-  private leakInto(gas: GasInlet, p: number): GasInlet {
-    this.leakNow = 0;
-    this.shLeakNow = 0;
-    this.ecoLeakNow = 0;
-    if ((this.evapLeak <= 0 && this.shLeak <= 0 && this.ecoLeak <= 0) || p <= P_ATM + 0.05) return gas;
-    const pRef = Math.max(2, 0.9 * this.cfg.drum.psvSet);
-    const f = Math.min(1.2, Math.sqrt((p - P_ATM) / (pRef - P_ATM)));
-    const s = sat(p);
-    this.leakNow = this.evapLeak * f;
-    // economiser alleen zolang de pomp voedt (lekdebiet ≤ voedingsdebiet van de vorige stap)
-    this.ecoLeakNow = Math.min(this.ecoLeak * f, this.mFeed);
-    // oververhitter alleen als er stoom is
-    this.shLeakNow = this.drum.state.saturated ? this.shLeak * f : 0;
-    const m = this.leakNow + this.ecoLeakNow + this.shLeakNow;
-    const n = Array.from(gas.n);
-    n[I.H2O] += m / 18.0152;
-    const cp = Math.max(1e-6, cpFlow(n, gas.t));
-    const tFw = this.inputs.fwT ?? this.cfg.feedwater.t;
-    // kW: verdamperwater verdampt; economiserwater (voedingswatertemperatuur) wordt opgewarmd en verdampt;
-    // oververhitterstoom (± verzadigd + 100 K) wordt op gastemperatuur gebracht
-    const q = this.leakNow * (s.hg - s.hf + 2.0 * Math.max(0, gas.t - s.ts))
-      + this.ecoLeakNow * (s.hg - s.hf + 4.2 * Math.max(0, s.ts - tFw) + 2.0 * Math.max(0, gas.t - s.ts))
-      + this.shLeakNow * 2.2 * (gas.t - (s.ts + 100));
-    return { ...gas, n, t: gas.t - q / cp };
-  }
-
-  malfunctions(): { id: string; label: string; min: number; max: number; default: number; unit?: string }[] {
-    return [
-      { id: 'evapLeak', label: 'Lek verdamperpijp (bij ontwerpdruk)', min: 0, max: 2, default: 0, unit: 'kg/s' },
-      { id: 'shLeak', label: 'Lek oververhitterpijp (bij ontwerpdruk)', min: 0, max: 1, default: 0, unit: 'kg/s' },
-      { id: 'ecoLeak', label: 'Lek economiserpijp (bij ontwerpdruk)', min: 0, max: 2, default: 0, unit: 'kg/s' },
-      { id: 'psvPassing', label: 'Trommelveiligheidsklep laat door', min: 0, max: 0.2, default: 0 },
-      { id: 'foulingFactor', label: 'Versnelde vervuiling (× snelheid)', min: 1, max: 200, default: 1 },
-    ];
-  }
-  setMalfunction(id: string, v: number): void {
-    if (id === 'evapLeak') this.evapLeak = Math.max(0, v);
-    else if (id === 'shLeak') this.shLeak = Math.max(0, v);
-    else if (id === 'ecoLeak') this.ecoLeak = Math.max(0, v);
-    else if (id === 'psvPassing') this.psvPassing = Math.min(1, Math.max(0, v));
-    else if (id === 'foulingFactor') this.foulingFactor = Math.max(0, v);
-  }
-  getMalfunction(id: string): number {
-    if (id === 'shLeak') return this.shLeak;
-    if (id === 'ecoLeak') return this.ecoLeak;
-    return id === 'evapLeak' ? this.evapLeak : id === 'psvPassing' ? this.psvPassing : id === 'foulingFactor' ? this.foulingFactor : 0;
   }
 
   private collect(gas: GasInlet, m: number, main: number, vent: number, psv: number, psvDrum: number, pOut = this.drum.state.p, bd = 0): BoilerOutputs {

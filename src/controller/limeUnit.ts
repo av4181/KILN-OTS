@@ -25,8 +25,7 @@ import type { AnalogInput } from '../model/control/ai';
 import type { AlarmDef } from '../model/control/types';
 import { I } from '../model/process/thermo/thermo';
 import { emission, type FgtTrain } from '../model/process/fgt/index';
-import { MOTOR_CFG, VALVE_CFG, W } from './dcsKit';
-import type { ControlUnit, UnitContext } from './unit';
+import { MOTOR_CFG, VALVE_CFG, W, dcsKit } from './dcsKit';
 
 export type LsdLineId = 'A' | 'B';
 type LineStep = 0 | 1 | 2 | 4 | 5 | 6 | 7 | 8;
@@ -49,7 +48,7 @@ export interface LsdLine {
   stepName(): string;
 }
 
-export interface LimeUnit extends ControlUnit {
+export interface LimeUnit {
   lines: [LsdLine, LsdLine];
   selection: LsdLineId;
   fic: Pid;
@@ -67,7 +66,8 @@ export interface LimeUnit extends ControlUnit {
   /** LSF */
   lsf: { step: 0 | 1 | 2 | 3; lamp: 'red' | 'green' | 'orange'; start(): { ok: boolean; reason?: string }; stop(): void; status(): string };
   truckArrives(): void;
-  pre(dt: number): void;
+  /** @param supervise lijnfouten bewaken (niet tijdens de inloop van de begintoestand) */
+  pre(dt: number, supervise?: boolean): void;
   initHot(): void;
   initCold(): void;
   /** ruwe sync van de apparaten in de inloop zonder plant-tick */
@@ -77,18 +77,8 @@ export interface LimeUnit extends ControlUnit {
   par: { sr: number; range: number; hclSp: number };
 }
 
-/** wat de kalkdosering van de rest van de installatie nodig heeft */
-export interface LimePorts {
-  /** ID-ventilator draait */
-  idfRunning: () => boolean;
-  /** lijnfouten bewaken (niet tijdens de inloop van de begintoestand); standaard altijd */
-  supervise?: () => boolean;
-}
-
-export function buildLimeUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: LimePorts): LimeUnit {
-  const { plant, kit } = ctx;
-  const { fgt } = proc;
-  const env = ports;
+export function buildLimeUnit(plant: Plant, fgt: FgtTrain, env: { idfRunning(): boolean }): LimeUnit {
+  const kit = dcsKit(plant);
   const L = fgt.lime, cfg = fgt.cfg.lime;
   const U = { LSD: 'T-16001', LSF: 'LSF-16' };
   const sw = (v: boolean): number => (v ? 1 : 0);
@@ -131,12 +121,9 @@ export function buildLimeUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: 
   };
   const A = mkLine('A'), B = mkLine('B');
   const lines: [typeof A, typeof B] = [A, B];
-  plant.state.add('limeUnit.lines', lines);
 
   // ── doseerregeling ──
   const fyAvg = { v: 0 };
-  plant.state.add('limeUnit.fyAvg', fyAvg);
-  plant.state.add('limeUnit.par', par);
   const fy = kit.ai('FY-16021', 'Theoretical lime demand (SR × stoichiometric HCl/SO2, 20 min average)', U.LSD, 'kg/h', 0, 400, [], () => fyAvg.v, 0, 5);
   const hcl = kit.ai('AI-16030', 'HCl after bag filter (OTS)', U.LSD, 'mg/Nm3', 0, 500, [W('WARNING', 'HI_ALM', 300)], () => emission(fgt.at.baghouse, 'HCl', fgt.cfg.inlet.o2Ref), 1, 20);
   const aic = kit.pid('AIC-16030', 'HCl emission controller → lime correction (50 % = no correction)', U.LSD, 'mg/Nm3', 0, 200, () => ok(hcl), [], { kp: 0.4, ti: 300, direct: true }, { sp: par.hclSp, out: 50, mode: 'AUTO' });
@@ -146,7 +133,9 @@ export function buildLimeUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: 
   aic.track = () => (fic.actual === 'CAS' ? null : 50);
 
   // ── LSD-hoofdlogica ──
-  const S = plant.state.add('limeUnit', { selection: 'A' as LsdLineId, started: false, hopperT: 0, aerT: 0, idfDownT: 0, lsfT: 0 });
+  let selection: LsdLineId = 'A';
+  let started = false;
+  let hopperT = 0, aerT = 0, idfDownT = 0;
   const alarmDef = (param: string, text: string, prio: 'WARNING' | 'CRITICAL'): AlarmDef => ({ module: 'LSD-16', param, description: text, unit: U.LSD, area: plant.ctx.area, node: plant.ctx.node, type: 'PROCESS', priority: prio });
   const AL = {
     failA: alarmDef('LINE_A_FAILED', 'LSD line A failed', 'WARNING'),
@@ -172,7 +161,7 @@ export function buildLimeUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: 
     if (l.screw.blockOn) return `dosing screw M-16022${l.id} alarm`;
     if (l.tSal > 10) return `rotary valve rotation alarm SAL-16023${l.id}`;
     if (l.tP > 30) return `transport air pressure HH/LL (PIAS-16029${l.id})`;
-    if (S.idfDownT > 10) return 'ID fan not running';
+    if (idfDownT > 10) return 'ID fan not running';
     if (l.ejector.failActive) return `feedback error valve HV-16028${l.id}`;
     return null;
   };
@@ -216,59 +205,56 @@ export function buildLimeUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: 
       l.failed = true; l.failText = f;
       stopLine(l, true);
       const o = other(l);
-      if (!o.failed && S.started) { S.selection = o.id; if (o.step <= 1 && !startBlock(o)) { o.step = 2; o.t = 0; } }
+      if (!o.failed && started) { selection = o.id; if (o.step <= 1 && !startBlock(o)) { o.step = 2; o.t = 0; } }
     }
   };
 
   const api: LimeUnit = {
-    name: 'LIME-CTRL',
-    description: 'Kalkopslag en -dosering LSD/LSF',
     lines: [A, B],
-    get selection() { return S.selection; },
+    get selection() { return selection; },
     fic, aic, par,
     start() {
-      const l = S.selection === 'A' ? A : B;
+      const l = selection === 'A' ? A : B;
       const sb = startBlock(l);
       if (sb) return { ok: false, reason: `LSD line ${l.id}: ${sb}` };
-      S.started = true;
+      started = true;
       if (l.step <= 1) { l.step = 2; l.t = 0; }
       return { ok: true };
     },
-    stop() { S.started = false; for (const l of lines) stopLine(l); },
-    forcedStop() { S.started = false; for (const l of lines) stopLine(l, true); },
+    stop() { started = false; for (const l of lines) stopLine(l); },
+    forcedStop() { started = false; for (const l of lines) stopLine(l, true); },
     select(id) {
-      if (id === S.selection) return { ok: true };
+      if (id === selection) return { ok: true };
       const n = id === 'A' ? A : B, o = other(n);
-      if (S.started) {
+      if (started) {
         const sb = startBlock(n);
         if (sb) return { ok: false, reason: `LSD line ${id}: ${sb}` };
         stopLine(o); n.step = 2; n.t = 0;
       }
-      S.selection = id;
+      selection = id;
       return { ok: true };
     },
     resetFailures() { for (const l of lines) { l.failed = false; l.failText = ''; } },
     get running() { return lines.some((l) => l.step >= 5 && l.step <= 7); },
     screwSpeed() { const l = lines.find((x) => x.step >= 5 && x.step <= 7); return l && run(l.screw) ? fic.out / 100 : 0; },
     status() {
-      const l = S.selection === 'A' ? A : B;
-      const s = `${S.started ? 'STARTED' : 'STOPPED'} · line ${l.id} step ${l.stepName()}`;
+      const l = selection === 'A' ? A : B;
+      const s = `${started ? 'STARTED' : 'STOPPED'} · line ${l.id} step ${l.stepName()}`;
       return l.obstruction ? `${s} – partial obstruction` : s;
     },
     lsf: {
       step: 0, lamp: 'red',
       start() {
         if (lshh.pv > 0.5) return { ok: false, reason: 'Lime silo level HH (LSHH-16004)' };
-        if (api.lsf.step === 0) { api.lsf.step = 1; S.lsfT = 0; }
+        if (api.lsf.step === 0) { api.lsf.step = 1; lsfT = 0; }
         return { ok: true };
       },
-      stop() { if (api.lsf.step === 1 || api.lsf.step === 2) { api.lsf.step = 3; S.lsfT = 0; } },
+      stop() { if (api.lsf.step === 1 || api.lsf.step === 2) { api.lsf.step = 3; lsfT = 0; } },
       status() { return `${api.lsf.step} ${['Initialisation', 'Release cleaning controller & open pinch valve', 'LSF released (filling)', 'Stop LSF'][api.lsf.step]} · lamp ${api.lsf.lamp.toUpperCase()}`; },
     },
     truckArrives() { L.truckArrives(); },
-    pre(dt) {
-      const supervise = ports.supervise?.() ?? true;
-      S.idfDownT = env.idfRunning() || !supervise ? 0 : S.idfDownT + dt;
+    pre(dt, supervise = true) {
+      idfDownT = env.idfRunning() || !supervise ? 0 : idfDownT + dt;
       // theoretische behoefte: 20-min gemiddelde van de zuurlast aan de FGT-inlaat
       const n = fgt.at.inlet.n;
       const need = par.sr * 74.093 * (Math.max(0, n[I.HCl]) / 2 + Math.max(0, n[I.SO2])) * 3600;
@@ -278,20 +264,20 @@ export function buildLimeUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: 
       const dosing = lines.some((l) => l.step === 7);
       if (!dosing && fic.target !== 'MAN') { fic.out = fic.ix = 20; }
       // trechtervulling
-      const hopperReq = S.started && lines.some((l) => l.step >= 6 && l.step <= 7);
+      const hopperReq = started && lines.some((l) => l.step >= 6 && l.step <= 7);
       const empty = ls10.pv < 0.5;
-      S.hopperT = hopperReq && empty ? S.hopperT + dt : 0;
-      S.aerT = (S.aerT + dt) % 10;
+      hopperT = hopperReq && empty ? hopperT + dt : 0;
+      aerT = (aerT + dt) % 10;
       if (vib.target === 'CAS' || vib.target === 'AUTO') { if (vib.target !== 'CAS') vib.casCommand(0); vib.casSp = hopperReq && empty ? 1 : 0; }
-      if (aer.target === 'CAS' || aer.target === 'AUTO') { if (aer.target !== 'CAS') aer.casCommand(0); aer.casSp = hopperReq && empty && S.aerT < 2 ? 1 : 0; }
+      if (aer.target === 'CAS' || aer.target === 'AUTO') { if (aer.target !== 'CAS') aer.casCommand(0); aer.casSp = hopperReq && empty && aerT < 2 ? 1 : 0; }
       // LSF
-      S.lsfT += dt;
+      lsfT += dt;
       const lsf = api.lsf;
-      if (lsf.step === 1) { pinch.casCommand(1); if (pinch.position > 0.9) { lsf.step = 2; S.lsfT = 0; } }
+      if (lsf.step === 1) { pinch.casCommand(1); if (pinch.position > 0.9) { lsf.step = 2; lsfT = 0; } }
       else if (lsf.step === 2) {
         lsf.lamp = 'green';
-        if (L.out.siloPct > 95 || L.out.siloKg > 0.98 * cfg.siloCap || S.lsfT > 3600 || lshh.pv > 0.5) { lsf.step = 3; S.lsfT = 0; }
-      } else if (lsf.step === 3) { lsf.lamp = 'orange'; pinch.casCommand(0); if (S.lsfT > 120) { lsf.step = 0; lsf.lamp = 'red'; } }
+        if (L.out.siloPct > 95 || L.out.siloKg > 0.98 * cfg.siloCap || lsfT > 3600 || lshh.pv > 0.5) { lsf.step = 3; lsfT = 0; }
+      } else if (lsf.step === 3) { lsf.lamp = 'orange'; pinch.casCommand(0); if (lsfT > 120) { lsf.step = 0; lsf.lamp = 'red'; } }
       else { lsf.lamp = 'red'; if (pinch.target === 'CAS') pinch.casSp = 0; }
       // model
       const li = L.inputs;
@@ -304,14 +290,14 @@ export function buildLimeUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: 
       // alarmen
       plant.alarms.set(AL.failA, A.failed, `LSD line A failed – ${A.failText}`, null);
       plant.alarms.set(AL.failB, B.failed, `LSD line B failed – ${B.failText}`, null);
-      plant.alarms.set(AL.none, S.started && A.failed && B.failed, 'No lime dosing – both lines failed', null);
-      plant.alarms.set(AL.block, S.hopperT > 180, 'LSD lime (T-16001) blockage – no product in the dosing hopper', null);
+      plant.alarms.set(AL.none, started && A.failed && B.failed, 'No lime dosing – both lines failed', null);
+      plant.alarms.set(AL.block, hopperT > 180, 'LSD lime (T-16001) blockage – no product in the dosing hopper', null);
       plant.alarms.set(AL.obsA, A.obstruction === 3, 'Partial obstruction transport line A (PIAS-16029A > H)', null);
       plant.alarms.set(AL.obsB, B.obstruction === 3, 'Partial obstruction transport line B (PIAS-16029B > H)', null);
     },
     initHot() {
       L.init(18000, 0.7);
-      S.started = true; S.selection = 'A';
+      started = true; selection = 'A';
       for (const l of lines) { l.failed = false; l.obstruction = 0; }
       A.step = 7; A.t = 100; B.step = 1;
       for (const d of [A.blower, A.ejector, A.rotary, A.screw]) { d.casCommand(1); d.sp = 1; d.position = 1; }
@@ -324,7 +310,7 @@ export function buildLimeUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: 
     },
     initCold() {
       L.init(15000, 0.5);
-      S.started = false; S.selection = 'A';
+      started = false; selection = 'A';
       for (const l of lines) { l.failed = false; l.obstruction = 0; l.step = 1; }
       for (const d of [A.blower, A.ejector, A.rotary, A.screw, B.blower, B.ejector, B.rotary, B.screw, vib, aer, pinch]) { d.casCommand(0); d.sp = 0; d.position = 0; }
       fyAvg.v = 0; fic.out = fic.ix = 20; aic.out = aic.ix = 50;
@@ -337,6 +323,7 @@ export function buildLimeUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: 
       lsf: ['HV-16001', 'MO-16021'],
     },
   };
+  let lsfT = 0;
   const pinch = kit.dc('HV-16001', 'Truck loading pinch valve lime silo (LSF)', U.LSF, 'VALVE', VALVE_CFG, 0);
   kit.cond(pinch, 'LSHH', 'Lime silo level HH (LSHH-16004)', () => lshh.pv > 0.5);
   kit.ai('MO-16021', 'Lime silo filter cleaning controller release', U.LSF, '-', 0, 1, [], () => sw(api.lsf.step >= 1), 0, 1);

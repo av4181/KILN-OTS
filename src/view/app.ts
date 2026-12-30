@@ -12,8 +12,6 @@ import { ICONS } from './icons';
 import type { Gem } from './gems';
 import { Horn } from './horn';
 import { buildScenarioPanel } from './scenarioPanel';
-import { buildSnapshotSection } from './snapshotPanel';
-import { buildUnitSection } from './unitPanel';
 import { buildGuide } from './guidePanel';
 import { SCENARIOS } from '../training/library';
 import { buildPhv } from './trend';
@@ -47,7 +45,6 @@ export class App {
   private watchTags = new Set<string>(['TIA-02001', 'TICS-04002', 'PICS-02001', 'FICAS-02001']);
 
   private clockEl!: HTMLElement;
-  private pauseBtn: HTMLButtonElement | null = null;
   private watchBody!: HTMLElement;
   private instructorDrawer!: HTMLElement;
   private instructorBtn?: HTMLElement;
@@ -86,12 +83,6 @@ export class App {
   }
 
   /** Instructeursactie in het Event Journal vastleggen (zoals elke andere gebruikersactie). */
-  /** na het laden van een snapshot of startconditie: pauzeknop en schermen bijwerken */
-  afterLoad(): void {
-    if (this.pauseBtn) this.pauseBtn.textContent = this.paused ? '▶ Resume' : '⏸ Pause';
-    this.refresh();
-  }
-
   logInstructor(param: string, value: string | number | boolean): void {
     this.plant.journal.add({
       type: 'CHANGE',
@@ -190,7 +181,7 @@ export class App {
       { class: 'ots-sel', title: 'Simulation speed', onchange: () => { this.speed = Number(speedSel.value); } },
       ...[1, 2, 5, 10, 20, 50].map((x) => h('option', { value: String(x), selected: this.speed === x }, `${x}x`)),
     );
-    const pauseBtn = this.pauseBtn = h('button', {
+    const pauseBtn = h('button', {
       class: 'ots-btn',
       onclick: () => {
         this.paused = !this.paused;
@@ -479,8 +470,6 @@ export class App {
     return h('aside', { class: 'inst-drawer' },
       h('div', { class: 'watch-head' }, 'INSTRUCTOR STATION – ROTARY KILN'),
       h('div', { class: 'inst-body' },
-        buildSnapshotSection(this),
-        buildUnitSection(this),
         h('div', { class: 'watch-head' }, 'Aanvoer afval (klant / veld)'),
         h('div', { class: 'kv' }, h('span', { class: 'k' }, 'Bunkerafval (kraan)'), blendSel),
         chk('Bunkerkraan houdt de trechter C-01002 gevuld', () => f.craneAuto, (v) => (f.craneAuto = v)),

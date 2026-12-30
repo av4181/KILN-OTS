@@ -112,13 +112,25 @@ en 1 mmol/kg S(IV), −40 mV per pH-eenheid en −60 mV per decade S(IV). Toetse
   1 − e^(−3·√(L/L_ref)) en neemt vocht op tot verzadiging. De vloeistoftemperatuur zakt vanzelf naar de adiabatische
   verzadiging: ~64 °C bij 185 °C inlaat. referentie meldt 61 °C, maar met een warmtewisselaar ervoor die tot 119 °C koelt.
   **Recirculatie weg → > 95 °C op de FRP-scrubber.**
-- **Kolom** (Ø 3,6 m, 4 m pakking van 2", 1,8 m/s, 20 m³/m²h, L/G ≈ 3, ~67 % flooding):
+- **Kolom** (Ø 3,6 m, 4 m pakking van 2", 1,8 m/s, 20 m³/m²h, L/G ≈ 3, ~51 % flooding):
   y_uit = y* + (y_in − y*)·e^(−NTU_j), met NTU_ref 6 en schaling met (G)^−0,3 en (L)^0,4.
   - SO2 gaat met een evenwichtsdruk uit de vloeistof, dus pH-afhankelijk: bij pH 4 duidelijk slechter dan bij pH 7 (test).
   - SO3-nevel wordt slecht afgevangen (f = 0,08).
   - CO2 wisselt traag uit; bij hoge pH kost dat NaOH.
 - **Vloeistof:** watermassa, ionentotalen en temperatuur. Dosering NaOH 25 % (pH), NaHSO3 38 % (redox), onthard water
-  (niveau) en spui (geleidbaarheid). Sulfiet oxideert met k = 3·10⁻⁴ 1/s. De sump heeft een overloop.
+  (niveau) en spui (geleidbaarheid). De sump heeft een overloop.
+  - **Sulfietoxidatie** is begrensd door de O2-overdracht: r = r_max·S(IV)/(K_s + S(IV)), r_max 0,09 mol/s, K_s 0,02 mol/kg.
+    Bij het lage sulfietgehalte van deze polishing scrubber is dat praktisch de vroegere eerste orde (r_max/K_s ≈ k·M).
+    Bij een hoog belaste SO2-wasser bouwt het sulfiet zich op, zodat de SO2-emissie sterk van de pH afhangt.
+  - **Stofeigenschappen** (`thermo/brine.ts`, `thermo/naoh.ts`): dichtheid van de vloeistof uit schijnbare molaire
+    volumes (NaCl, Na2SO4 voor S(IV)+S(VI), Na2CO3); het niveau is volume/oppervlak en FSA-12003, FIA-12004 en
+    FIC-12005 rekenen met die dichtheid. De wateractiviteit (NaCl-equivalent) verlaagt het verzadigingsvocht boven de
+    vloeistof. De verdunningswarmte van de 25 %-loog en de cp van de loog gaan in de energiebalans.
+- **Kalibratie** aan een andere, hoger belaste SO2-wasser (BETE-studie 2013: Ø 4,5 m, 2,6 m Raschig Super-Ring, 382 t/h,
+  ~2800 mg/Nm³ SO2 in). Met dezelfde NTU-formule (NTU ≈ 5,1) en speciatie volgt het model de gemeten SO2-emissie tussen
+  pH 6,8 en 7,25 binnen 6 mg/Nm³ rms, bij S(IV) ≈ 1,35 mol/kg. Drukval en flooding getoetst aan de GPDC (Strigle/Kister):
+  flooding F0 = 4,1 Pa^½, helling 0,0076 per m/h (±3 % voor 5…40 m/h); de drukval van het model ligt 10–25 % boven de
+  GPDC en blijft op de 10 mbar uit de specificatie afgestemd. De quench volgt de adiabatische verzadiging.
 - **Buffertank** (10 m³): de spui en het industriewater gaan met een constant debiet naar de gaskoeltoren.
 
 ## Keten (`train.ts`) en resultaat

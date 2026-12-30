@@ -59,9 +59,6 @@ export interface WaterSteamCfg {
 export interface WaterSteamInputs {
   /** voedingswaterpompen P-07005A/B */
   bfwPumps: [boolean, boolean];
-  /** pompcurve van de lopende voedingspomp: factor op de nuldebiethoogte en extra weerstand (pompmodel, standaard 1 en 0) */
-  bfwHead?: number;
-  bfwClog?: number;
   /** transferpompen P-07001A/B (buffertank → ontgasser) */
   transferPumps: [boolean, boolean];
   fcv08001: number;
@@ -186,8 +183,6 @@ export class WaterSteamCycle {
     b.inputs.ventValve = clamp(i.pcv08002);
     b.inputs.fwValve = clamp(i.fcv08001);
     b.inputs.fwPump = pumpOk;
-    b.inputs.fwPumpHead = i.bfwHead;
-    b.inputs.fwPumpClog = i.bfwClog;
     b.inputs.spray = pumpOk ? (c.boiler.steam.sprayMax ?? 0) * clamp(i.tcv08012) : 0;
     b.inputs.cbdValve = clamp(i.cbd);
     b.inputs.ibdValve = clamp(i.ibd);

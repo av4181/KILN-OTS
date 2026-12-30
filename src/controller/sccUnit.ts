@@ -30,10 +30,9 @@ import type { Pid } from '../model/control/pid';
 import type { DiscreteDevice } from '../model/control/discrete';
 import type { AnalogInput } from '../model/control/ai';
 import type { RotaryKilnPlant } from '../model/process/plant/plant';
-import { MOTOR_CFG, VALVE_CFG, W, med3 } from './dcsKit';
-import type { ControlUnit, UnitContext } from './unit';
+import { MOTOR_CFG, VALVE_CFG, W, dcsKit, med3 } from './dcsKit';
 
-export interface SccUnit extends ControlUnit {
+export interface SccUnit {
   ticas: Pid;
   tics: Pid;
   tic04: Pid;
@@ -62,22 +61,8 @@ export interface SccUnit extends ControlUnit {
   units: { scc: string[]; fan: string[]; wac: string[] };
 }
 
-/** wat de SCC-regeling van de rest van de installatie nodig heeft */
-export interface SccPorts {
-  /** een noodstop is ingedrukt */
-  eStop: () => boolean;
-  /** O2 laag-laag na de SCC met de kilnbrander vrijgegeven */
-  o2LL: () => boolean;
-  sccSeqReleased: () => boolean;
-  rkSeqReleased: () => boolean;
-  /** trip van ketel of rookgasreiniging (reden of null) */
-  boilerTrip?: () => string | null;
-}
-
-export function buildSccUnit(ctx: UnitContext, proc: { k: RotaryKilnPlant }, ports: SccPorts): SccUnit {
-  const { plant, kit } = ctx;
-  const { k } = proc;
-  const o = ports;
+export function buildSccUnit(plant: Plant, k: RotaryKilnPlant, o: { eStop: () => boolean; o2LL: () => boolean; sccSeqReleased: () => boolean; rkSeqReleased: () => boolean; boilerTrip?: () => string | null }): SccUnit {
+  const kit = dcsKit(plant);
   const U = { SCC: 'I-04001', FAN: 'F-04001', WAC: 'C-04001' };
   // ── SCC boven ──
   const ti = ['A', 'B', 'C'].map((x, i) => kit.ai(`TI-04001${x}`, `SCC outlet temperature ${x} (TT-04001${x}, SIS)`, U.SCC, 'degC', 0, 1600, [], () => k.num(['145TT-2322', '145TT-2323', '145TT-2324'][i]), 0));
@@ -121,8 +106,7 @@ export function buildSccUnit(ctx: UnitContext, proc: { k: RotaryKilnPlant }, por
   // ── noodschoorsteen ──
   const xvRelease = kit.dc('XV-04001', 'SCC emergency release valve (SPLC, ZSO/ZSC-04001)', U.SCC, 'VALVE', VALVE_CFG, 0, 'Operated by UC-04001 (emergency release logic)');
   const release = { latched: false, cause: null as string | null, test: false };
-  plant.state.add('sccUnit.release', release);
-  const S = plant.state.add('sccUnit', { o2T: 0, rotLostT: 0 });
+  let o2T = 0;
   // ── C-04001 natte ontslakker ──
   const mWac = kit.dc('M-04002', 'C-04001 submerged ash conveyor drive (XL-04002)', U.WAC, 'MOTOR', MOTOR_CFG, 0);
   mWac.meter = { amps: () => (k.wac.running ? 4 + 0.08 * k.wac.load : 0), rpm: () => (k.wac.running ? 1450 * k.wac.speedRef : 0) };
@@ -133,12 +117,13 @@ export function buildSccUnit(ctx: UnitContext, proc: { k: RotaryKilnPlant }, por
   kit.ai('LSH-04002', 'C-04001 level high (LS-04002)', U.WAC, '-', 0, 1, [W('WARNING', 'HI_ALM', 0.5)], () => (k.wac.level > 92 ? 1 : 0), 0, 0.1);
   kit.ai('LSL-04001', 'C-04001 level low (LS-04001)', U.WAC, '-', 0, 1, [W('WARNING', 'HI_ALM', 0.5)], () => (k.wac.level < 15 ? 1 : 0), 0, 0.1);
   const xvWater = kit.dc('XV-04002', 'C-04001 water make-up (FC)', U.WAC, 'VALVE', VALVE_CFG, 0, 'Operated by LY-04001 (level on/off)');
-  kit.cond(mWac, 'SLL', 'No chain movement (SIAS-04001 SLL, 15 s)', () => S.rotLostT > 15);
+  let rotLostT = 0;
+  kit.cond(mWac, 'SLL', 'No chain movement (SIAS-04001 SLL, 15 s)', () => rotLostT > 15);
   kit.cond(mWac, 'ESD', 'Emergency stop', o.eStop);
 
   const readyDef: AlarmDef = { module: 'UC-04001', param: 'RESET_READY', description: 'Emergency release: cause cleared, reset possible', unit: U.SCC, area: plant.ctx.area, node: plant.ctx.node, type: 'PROCESS', priority: 'ADVISORY' };
   /** actieve oorzaken van UC-04001 (zonder de testknop) */
-  const liveCause = (): string | null => (o.eStop() ? 'Emergency stop' : o.boilerTrip?.() ?? (S.o2T > 30 ? 'O2 boiler outlet low-low (AIAS-08004 SLL)' : null));
+  const liveCause = (): string | null => (o.eStop() ? 'Emergency stop' : o.boilerTrip?.() ?? (o2T > 30 ? 'O2 boiler outlet low-low (AIAS-08004 SLL)' : null));
   const releaseRemedy = (c: string | null): string => {
     if (!c) return 'cause cleared – RESET UC-04001 closes XV-04001';
     if (/Emergency stop/.test(c)) return 'release the emergency stop buttons (S1/S2/S3-02001, HS-100)';
@@ -156,14 +141,12 @@ export function buildSccUnit(ctx: UnitContext, proc: { k: RotaryKilnPlant }, por
     if (c) return { ok: false, reason: `UC-04001 reset refused – cause still active: ${c}. Remedy: ${releaseRemedy(c)}` };
     release.latched = false;
     release.cause = null;
-    S.o2T = 0;
+    o2T = 0;
     plant.journal.add({ type: 'EVENT', category: 'PROCESS', area: plant.ctx.area, node: plant.ctx.node, unit: U.SCC, module: 'UC-04001', moduleDesc: 'Emergency release logic', parameter: 'RELEASE', state: 'RESET', desc1: 'XV-04001 closing' });
     return { ok: true };
   };
 
   return {
-    name: 'SCC-CTRL',
-    description: 'Naverbrandingskamer: temperatuur, luchtventilator F-04001, noodschoorsteen UC-04001, ontslakker',
     releaseActive: liveCause, releaseRemedy, resetRelease,
     ticas, tics, tic04, sic04, aic04: aic, sicWac, mFan, mWac, xvRelease, xvWater, tia04002, release, sccTemp, kilnOutTemp,
     tChamberHH: () => tia04002.filter((a) => a.pv > 1300).length >= 2,
@@ -176,7 +159,7 @@ export function buildSccUnit(ctx: UnitContext, proc: { k: RotaryKilnPlant }, por
     pre(dt: number): void {
       // noodschoorsteen: open op noodstop, ketelbeveiliging (SIS P&ID: trommeldruk SHH, trommelniveau SLL/SHH) of O2
       // laag-laag (30 s); test met HS-04001; blijft open tot reset (operator)
-      S.o2T = o.o2LL() ? S.o2T + dt : 0;
+      o2T = o.o2LL() ? o2T + dt : 0;
       const cause = liveCause() ?? (release.test ? 'Test HS-04001' : null);
       if (cause && !release.latched) {
         release.latched = true;
@@ -194,7 +177,7 @@ export function buildSccUnit(ctx: UnitContext, proc: { k: RotaryKilnPlant }, por
       if (tic04.target === 'AUTO') tic04.sp = ticas.sp + 50;
       k.oScaNz.cmd = tic04.out / 100;
       // ontslakker
-      S.rotLostT = mWac.sp === 1 && !k.wac.rotation ? S.rotLostT + dt : 0;
+      rotLostT = mWac.sp === 1 && !k.wac.rotation ? rotLostT + dt : 0;
       k.write('145M015.1.O', mWac.sp === 1 && !mWac.blockOn);
       k.write('145SIC-2350', sicWac.out);
       const lvl = plant.ai('LIAS-04001').pv;
