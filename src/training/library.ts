@@ -797,9 +797,11 @@ const K9_STEPS: TourStep[] = [
       const u = sp.ultimate;
       if (u) t.k.fuels.update('SW1', { ultimate: { ...u, Cl: u.Cl * 6, S: u.S * 4, C: u.C - (5 * u.Cl + 3 * u.S) } });
       t.notes['k9:naoh0'] = k9ema(t, 'FIA-12002');
+      t.notes['k9:hcl0'] = pvOf(t, 'AI-16030');
+      t.notes['k9:hclMax'] = 0; // de piek telt vanaf de batch
     },
     conds: [onDisp('REACTOR', 'REACTOR'),
-      { label: 'HCl na het filter AI-16030 > 200 mg/Nm³ gezien', ok: (t) => k9(t, 'hclMax') > 200 },
+      { label: 'HCl na het filter AI-16030 fors gestegen (≥ 150 mg/Nm³ en ≥ 1,8 × de waarde vóór de batch)', ok: (t) => k9(t, 'hclMax') >= Math.max(150, 1.8 * k9(t, 'hcl0')) },
       { label: 'Kalk FI-16021 op maximum gezien (≥ 290 kg/h)', ok: (t) => k9(t, 'limeMax') >= 290 },
       { label: 'NaOH FIA-12002 ≥ 8 l/h boven de basis', ok: (t) => k9ema(t, 'FIA-12002') >= k9(t, 'naoh0') + 8 },
       { label: 'Schouw-HCl AI-14006 < 10 mg/Nm³', ok: (t) => pvOf(t, 'AI-14006') < 10 }] },
@@ -857,7 +859,7 @@ const K9: ScenarioDef = {
     'Er volgen storingen; volg de gids en grijp in waar het nodig is. Simulatie op 5×.',
   instructorNote:
     'B: P-12002-B wordt op LOCAL gezet en P-12002-A valt uit (geen automatische overname, UIC-12001 opent het noodwater); bij de volgende stap wordt A hersteld. ' +
-    'C: SW1 krijgt 6× chloor en 4× zwavel (kalk op maximum, HCl na filter > 200 mg/Nm³, pH ↓, NaOH ↑); bij de volgende stap teruggezet. ' +
+    'C: SW1 krijgt 6× chloor en 4× zwavel (kalk op maximum, HCl na filter piekt naar ± 190–370 mg/Nm³, pH ↓, NaOH ↑); bij de volgende stap teruggezet. ' +
     'D: AT-12001 drift (+0,4 pH/min, status blijft GOOD); bij de volgende stap gekalibreerd. Bespreek per storing: eerste signaal, beveiliging, operatoringreep.',
   timeline: [],
   actions: K9_STEPS.map((s) => ({

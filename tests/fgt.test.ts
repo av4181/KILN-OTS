@@ -297,3 +297,26 @@ describe('EV-cooler: verstuivingslucht van de lansen', () => {
     expect(air(0)).toBe(0);
   });
 });
+
+describe('kalksilo: bodemvibrator M-16020', () => {
+  it('bij volle kalkdosering geen aan/uit op het laagniveau en geen thermische trip', async () => {
+    const { buildKilnWorld } = await import('../src/controller/kilnWorld');
+    const w = buildKilnWorld('hot');
+    const p = w.plant, L = w.fgt.lime, el = w.el.motors.get('M-16020')!;
+    const u = w.k.fuels.get('SW1').spec.ultimate!;
+    w.k.fuels.update('SW1', { ultimate: { ...u, Cl: u.Cl * 6, S: u.S * 4, C: u.C - (5 * u.Cl + 3 * u.S) } });
+    L.init(L.out.siloKg, 0.3); // trechter bijna op het laagniveau
+    let starts = 0, prev = false;
+    for (let t = 0; t < 2400; t++) {
+      p.tick(1);
+      const on = p.dc('M-16020').position > 0.5;
+      if (on && !prev) starts++;
+      prev = on;
+    }
+    expect(p.ai('FI-16021').pv).toBeGreaterThan(250); // kalk op of bij het maximum
+    expect(starts).toBeGreaterThan(0);
+    expect(starts).toBeLessThan(15); // was ± 4 per minuut
+    expect(el.trip).toBeNull();
+    expect(L.out.hopperPct).toBeGreaterThan(15);
+  }, 300000);
+});

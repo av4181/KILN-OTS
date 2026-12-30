@@ -1,6 +1,6 @@
 import { fmtTime } from '../model/control/clock';
 import type { App } from './app';
-import { clear, fmt, h } from './dom';
+import { clear, fmt, h, toast } from './dom';
 import type { View } from './wm';
 
 export const COLORS = ['#1565c0', '#2e7d32', '#c62828', '#ef6c00', '#6a1b9a', '#00838f', '#8d6e63', '#455a64'];
@@ -269,27 +269,33 @@ export function buildPhv(app: App, presetModule?: string): View {
     ].map(([v, l]) => h('option', { value: v, selected: v === '300' }, l)),
   );
 
+  // pennen: alleen de gekozen pennen als chips (✕ = weg) + één zoekveld om een pen toe te voegen (vroeger stonden hier
+  // alle historian-tags als knoppen, waardoor de trend onder de vouw verdween)
+  const short = (path: string) => path.replace('/PID1/', '/').replace('/AI1/', '/').replace('.CV', '');
   const penBar = h('div', { class: 'penbar' });
+  const listId = `phv-pens-${Math.random().toString(36).slice(2, 8)}`;
+  const datalist = h('datalist', { id: listId }, ...allPaths.map((path) => h('option', { value: short(path) })));
+  const byShort = new Map(allPaths.map((path) => [short(path).toUpperCase(), path]));
+  const add = h('input', {
+    class: 'pen-add', list: listId, placeholder: '+ pen (tag)…', title: 'Add a pen (max 6): type a tag and pick a parameter',
+    onchange: () => {
+      const path = byShort.get(add.value.trim().toUpperCase());
+      add.value = '';
+      if (!path || selected.has(path)) return;
+      if (selected.size >= 6) { toast('Max 6 pens'); return; }
+      selected.add(path);
+      update();
+    },
+  });
+  const update = () => { chart.paths = [...selected]; rebuildPens(); chart.draw(); };
   const rebuildPens = () => {
     clear(penBar);
-    allPaths.forEach((path) => {
-      const active = selected.has(path);
-      const btn = h(
-        'button',
-        {
-          class: 'tbtn' + (active ? ' on' : ''),
-          onclick: () => {
-            if (selected.has(path)) selected.delete(path);
-            else if (selected.size < 6) selected.add(path);
-            chart.paths = [...selected];
-            rebuildPens();
-            chart.draw();
-          },
-        },
-        path.replace('/PID1/', '/').replace('/AI1/', '/').replace('.CV', ''),
-      );
-      penBar.append(btn);
+    [...selected].forEach((path, idx) => {
+      penBar.append(h('span', { class: 'pen-chip', title: path, style: `border-color:${COLORS[idx % COLORS.length]}` },
+        h('span', { class: 'pen-sw', style: `background:${COLORS[idx % COLORS.length]}` }), short(path),
+        h('button', { class: 'pen-x', title: 'Remove pen', onclick: () => { selected.delete(path); update(); } }, '✕')));
     });
+    penBar.append(add, datalist);
   };
   rebuildPens();
 

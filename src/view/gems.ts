@@ -18,6 +18,12 @@ export interface Gem {
   refresh(): void;
 }
 
+/** klik opent de faceplate van `tag`; data-fp laat de app weten op welk display de module staat (primary display) */
+export function fpClick(app: App, el: HTMLElement, tag: string): void {
+  el.dataset.fp = tag;
+  el.addEventListener('click', () => app.openFaceplate(tag));
+}
+
 export function base(app: App, tag: string, cls: string, x: number, y: number, w: number, ht: number) {
   const el = h('div', {
     class: `gem ${cls}`,
@@ -25,7 +31,7 @@ export function base(app: App, tag: string, cls: string, x: number, y: number, w
     style: `left:${x}px;top:${y}px;width:${w}px;height:${ht}px`,
     title: `${tag} – ${app.plant.mod(tag)?.description ?? ''}\n(click: faceplate · right-click: menu · drag to Watch Area)`,
   });
-  el.addEventListener('click', () => app.openFaceplate(tag));
+  fpClick(app, el, tag);
   el.addEventListener('contextmenu', (e) => {
     e.preventDefault();
     app.gemMenu(tag, e.clientX, e.clientY);
@@ -292,7 +298,7 @@ export function controlValveGem(app: App, tag: string, x: number, y: number, opt
   const md = h('span', { class: 'gmode' });
   el.append(tagLabel(opts.label ?? tag), h('div', { class: 'gsym gfr' }, svg, md), pos);
   el.title = `Control valve ${opts.label ?? tag} (operated by ${tag})`;
-  el.addEventListener('click', () => app.openFaceplate(p.tag));
+  fpClick(app, el, p.tag);
   return {
     el,
     refresh: () => {
@@ -367,7 +373,7 @@ export function lineControlValveGem(app: App, ref: string, cx: number, cy: numbe
   const val = h('div', { class: 'gpos lv-pos' });
   el.append(h('div', { class: 'lv-sym gfr' }, svg), h('div', { class: 'gtag lv-tag' }, label), val);
   el.title = `Control valve ${label} (operated by ${ref})`;
-  el.addEventListener('click', () => app.openFaceplate(p.tag));
+  fpClick(app, el, p.tag);
   return {
     el,
     refresh: () => {
@@ -388,7 +394,7 @@ export function levelGem(app: App, tag: string, x: number, y: number, ht: number
   const fill = h('div', { class: 'vlvl-fill' });
   const txt = h('div', { class: 'vlvl-txt' });
   const el = h('div', { class: 'vlvl', style: `left:${x}px;top:${y}px;height:${ht}px`, title: `${tag} – level (click: faceplate)` }, h('div', { class: 'vlvl-bar' }, fill), txt);
-  el.addEventListener('click', () => app.openFaceplate(tag));
+  fpClick(app, el, tag);
   return {
     el,
     refresh: () => {

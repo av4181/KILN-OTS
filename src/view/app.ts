@@ -44,6 +44,12 @@ export class App {
   private wm = new WindowManager();
   private banner!: AlarmBanner;
   private horn = new Horn();
+  /** display van waaruit elke faceplate geopend werd (primary control display van die module) */
+  private fpOrigin = new Map<string, string>();
+  /** display waarin de lopende klik gebeurt (gezet in de capture-fase, gewist na de klik) */
+  private clickDisplay: string | null = null;
+  /** module → displays waarop ze staat; lui opgebouwd */
+  private tagIndex: Map<string, string[]> | null = null;
   private watchTags = new Set<string>(['TIA-02001', 'TICS-04002', 'PICS-02001', 'FICAS-02001']);
 
   private clockEl!: HTMLElement;
@@ -316,6 +322,7 @@ export class App {
     pane.el.append(navbar, body);
     // het scherm waarin geklikt wordt, wordt actief: navigatie vanuit displays en faceplates gaat daarheen
     pane.el.addEventListener('mousedown', () => { if (this.active !== index) { this.active = index; this.markActive(); } }, true);
+    host.addEventListener('click', () => { this.clickDisplay = pane.displayId; queueMicrotask(() => { this.clickDisplay = null; }); }, true);
     this.buildTabs(pane);
     return pane;
   }
@@ -358,6 +365,9 @@ export class App {
       { label: `Theme: Silver${this.theme === 'silver' ? ' ✓' : ''}`, onClick: () => this.setTheme('silver') },
       { label: `Theme: Night${this.theme === 'night' ? ' ✓' : ''}`, onClick: () => this.setTheme('night') },
       { label: 'Language: English ✓', onClick: () => toast('Operator interface language: English') },
+      { label: 'Test alarm sound: Critical', onClick: () => this.horn.preview('CRITICAL') },
+      { label: 'Test alarm sound: Warning', onClick: () => this.horn.preview('WARNING') },
+      { label: 'Test alarm sound: Advisory', onClick: () => this.horn.preview('ADVISORY') },
     ]);
   }
 
@@ -503,6 +513,7 @@ export class App {
     const def = buildFaceplate(this, tag);
     if (!def) return;
     this.flag(`opened:faceplate:${tag}`);
+    if (this.clickDisplay) this.fpOrigin.set(tag, this.clickDisplay);
     this.wm.open({ key: `fp:${tag}`, title: def.title, view: def.view, w: def.w });
   }
 
@@ -548,8 +559,58 @@ export class App {
     if (a) this.openFaceplate(a.def.module);
   }
 
+  /**
+   * Primary control display van een module: het display waaruit de faceplate geopend werd, anders het display waarop
+   * de module staat (detailniveau 2–3 vóór het overzicht). Het actieve scherm springt erheen en de module knippert even.
+   * Zonder display (bv. een unit-module uit de alarmbanner) opent de faceplate.
+   */
   gotoModule(tag: string): void {
-    if (tag) this.openFaceplate(tag);
+    if (!tag) return;
+    const id = this.primaryDisplay(tag);
+    if (!id) {
+      if (this.wm.has(`fp:${tag}`)) toast(`${tag} has no primary control display`);
+      else this.openFaceplate(tag);
+      return;
+    }
+    const p = this.panes[this.active] ?? this.panes[0];
+    if (!p) return;
+    if (p.displayId !== id) this.showDisplayIn(p, id);
+    this.flag(`opened:primary:${tag}`);
+    for (const el of p.host.querySelectorAll<HTMLElement>(`[data-fp="${CSS.escape(tag)}"]`)) {
+      el.classList.remove('gem-flash');
+      void el.offsetWidth;
+      el.classList.add('gem-flash');
+      window.setTimeout(() => el.classList.remove('gem-flash'), 3000);
+    }
+  }
+
+  primaryDisplay(tag: string): string | null {
+    const found = this.displaysWith(tag);
+    const origin = this.fpOrigin.get(tag);
+    if (origin && found.includes(origin)) return origin;
+    const rank = (id: string) => [0, 2, 0, 1, 3][DISPLAYS.find((d) => d.id === id)?.level ?? 4] ?? 3;
+    return [...found].sort((a, b) => rank(a) - rank(b))[0] ?? null;
+  }
+
+  /** displays waarop de module als klikbaar element staat (eenmalig opgebouwd door elk display los te bouwen) */
+  private displaysWith(tag: string): string[] {
+    if (!this.tagIndex) {
+      const idx = new Map<string, string[]>();
+      for (const d of DISPLAYS) {
+        let inst: DisplayInstance | null = null;
+        try {
+          inst = d.build(this);
+          const tags = new Set([...inst.el.querySelectorAll<HTMLElement>('[data-fp]')].map((e) => e.dataset.fp ?? ''));
+          for (const t of tags) if (t) idx.set(t, [...(idx.get(t) ?? []), d.id]);
+        } catch {
+          /* display dat niet los te bouwen is: overslaan */
+        } finally {
+          inst?.dispose?.();
+        }
+      }
+      this.tagIndex = idx;
+    }
+    return this.tagIndex.get(tag) ?? [];
   }
 
   gemMenu(tag: string, x: number, y: number): void {

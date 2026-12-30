@@ -12,6 +12,13 @@ thermal-oxidizer-ots. De procesdisplays zijn nieuw:
 
 Klik op een gem → faceplate; rechtermuisklik → menu; SEQ-02001 opent het BMS-display. Eindschakelaars (ZSO/ZC/ZSH/…) zijn lampjes.
 
+Faceplate-knop **primary control display**: het actieve scherm springt naar het display van die module (het display
+waaruit je de faceplate opende, anders het display waarop de module staat) en de module knippert even. Zo kan je met
+een open faceplate rondkijken en toch terugkeren. De knop **Process History View** toont alleen de pennen van de module
+als chips (✕ = weg) met een zoekveld om pennen toe te voegen (max. 6). Alarmhoorn (`horn.ts`): eigen klank per
+prioriteit (critical: dalende drieklank, warning: ding-dong, advisory: zachte ping); beluisteren via Tools → *Test alarm
+sound*.
+
 ## Meerdere schermen (dual / quad)
 
 Knoppen ▢ / ▢▢ / ⊞ in de OTS-balk: 1, 2 (naast elkaar) of 4 (2 × 2) schermen. Rek het browservenster uit over de

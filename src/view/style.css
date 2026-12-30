@@ -140,7 +140,12 @@ th { background: #cbd5e1; position: sticky; top: 0; }
 }
 .toast.error { background: #b91c1c; }
 .toast.hide { opacity: 0; }
-.penbar { display: flex; flex-wrap: wrap; gap: 4px; }
+.penbar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.pen-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 2px 1px 6px; border: 1px solid; border-radius: 10px; font-size: 11px; background: rgba(255,255,255,.6); white-space: nowrap; }
+.pen-sw { width: 8px; height: 8px; border-radius: 2px; }
+.pen-x { border: 0; background: none; cursor: pointer; font-size: 10px; padding: 0 3px; color: #555; }
+.pen-x:hover { color: #c62828; }
+.pen-add { width: 170px; font-size: 11px; padding: 2px 4px; }
 .trend-canvas { width: 100%; display: block; }
 /* ---- scenario-venster ---- */
 .scn { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }

@@ -158,6 +158,12 @@ perslucht bleven de druppels dan ± 100 µm. Nu isentroop: kritisch boven ± 0,9
 0 barg. Zonder verstuivingslucht spuit de lans als drukmondstuk (D32 ± 400 µm) en bereikt ± 900 kg/h water de kegel
 (natte bodem, LI-09016). Boven 1 barg verandert er niets.
 
+**Kalksilo: bodemvibrator.** M-16020 vult de doseertrechter T-16002 als LS-16010 geen product meer ziet. Zonder
+minimale looptijd schakelde hij op het laagniveau aan en uit: bij volle dosering (300 kg/h) ± 4 starts per minuut, en
+met de stootstroom van elke directe start (6 × In) sprak de thermische motorbeveiliging (49) na ± 20 min aan. De trechter
+liep dan leeg en de kalk viel stil, terwijl LSD op STARTED bleef. Nu draait de vibrator na een start minstens 180 s
+(± 50 kg): enkele starts per uur.
+
 ## Keten (`train.ts`) en resultaat
 
 `FgtTrain.stepGas(dt, rookgas uit de ketel)` voegt de sporen toe en stapt alle apparaten. De spui gaat met één stap

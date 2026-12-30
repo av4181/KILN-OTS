@@ -10,7 +10,9 @@
  *   de andere lijn start, alarm "LSD line X failed"; als die ook faalt: "No lime dosing". RESET door de operator.
  *   Gedeeltelijke verstopping (PIAS-16029x > H): draaischuif en schroef 60 s stil, daarna herstart na 20 s of alarm.
  * Trechtervulling (LSD.HOPPER.START): geen product in de trechter (LS-16010) → bodemvibrator M-16020 + beluchting
- *   HV-16006 met pulsen; 180 s zonder product → alarm "LSD lime blockage".
+ *   HV-16006 met pulsen; 180 s zonder product → alarm "LSD lime blockage". Eenmaal gestart draait de vibrator minstens
+ *   VIB_MIN_RUN (180 s, ± 50 kg): zonder die looptijd schakelt hij op het laagniveau aan en uit (bij volle dosering
+ *   ± 4 starts per minuut) en spreekt de thermische motorbeveiliging (49) binnen 20 min aan.
  * Doseerregeling: theoretische kalk FY-16021 = SR × stoichiometrisch voor HCl en SO2 (20-min gemiddelde; in de FD uit de
  *   afvalsamenstelling en de voeding, in de OTS uit de zuurlast aan de FGT-inlaat) + correctie van de emissieregelaar
  *   AIC-16030 (HCl na het doekenfilter; FD: CEMS) × bereik. FIC-16021 zet dat om in het schroeftoerental.
@@ -146,7 +148,9 @@ export function buildLimeUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: 
   aic.track = () => (fic.actual === 'CAS' ? null : 50);
 
   // ── LSD-hoofdlogica ──
-  const S = plant.state.add('limeUnit', { selection: 'A' as LsdLineId, started: false, hopperT: 0, aerT: 0, idfDownT: 0, lsfT: 0 });
+  /** minimale looptijd van de bodemvibrator na een start [s] */
+  const VIB_MIN_RUN = 180;
+  const S = plant.state.add('limeUnit', { selection: 'A' as LsdLineId, started: false, hopperT: 0, vibRun: 0, aerT: 0, idfDownT: 0, lsfT: 0 });
   const alarmDef = (param: string, text: string, prio: 'WARNING' | 'CRITICAL'): AlarmDef => ({ module: 'LSD-16', param, description: text, unit: U.LSD, area: plant.ctx.area, node: plant.ctx.node, type: 'PROCESS', priority: prio });
   const AL = {
     failA: alarmDef('LINE_A_FAILED', 'LSD line A failed', 'WARNING'),
@@ -281,9 +285,13 @@ export function buildLimeUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: 
       const hopperReq = S.started && lines.some((l) => l.step >= 6 && l.step <= 7);
       const empty = ls10.pv < 0.5;
       S.hopperT = hopperReq && empty ? S.hopperT + dt : 0;
+      // vibrator: start op "leeg", daarna minimale looptijd (geen aan/uit op het laagniveau)
+      const vibRun = Number(S.vibRun) || 0;
+      S.vibRun = hopperReq && (empty || (vibRun > 0 && vibRun < VIB_MIN_RUN)) ? vibRun + dt : 0;
+      const fill = S.vibRun > 0;
       S.aerT = (S.aerT + dt) % 10;
-      if (vib.target === 'CAS' || vib.target === 'AUTO') { if (vib.target !== 'CAS') vib.casCommand(0); vib.casSp = hopperReq && empty ? 1 : 0; }
-      if (aer.target === 'CAS' || aer.target === 'AUTO') { if (aer.target !== 'CAS') aer.casCommand(0); aer.casSp = hopperReq && empty && S.aerT < 2 ? 1 : 0; }
+      if (vib.target === 'CAS' || vib.target === 'AUTO') { if (vib.target !== 'CAS') vib.casCommand(0); vib.casSp = fill ? 1 : 0; }
+      if (aer.target === 'CAS' || aer.target === 'AUTO') { if (aer.target !== 'CAS') aer.casCommand(0); aer.casSp = fill && S.aerT < 2 ? 1 : 0; }
       // LSF
       S.lsfT += dt;
       const lsf = api.lsf;

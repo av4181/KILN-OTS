@@ -446,3 +446,7 @@ button { font-family: inherit; }
 .sif-bar { height: 4px; background: #ddd; margin-top: 2px; } .sif-fill { height: 100%; width: 0; background: #d00; }
 button.armed { background: #c00 !important; color: #fff !important; animation: armblink .5s step-end infinite; }
 @keyframes armblink { 50% { background: #800 !important; } }
+
+/* primary control display: de module waarvan de faceplate open staat knippert even */
+.gem-flash { animation: gemflash .5s ease-in-out 0s 6; z-index: 5; }
+@keyframes gemflash { 50% { outline: 3px solid #00b4ff; outline-offset: 3px; box-shadow: 0 0 14px 4px rgba(0, 180, 255, .7); } }
