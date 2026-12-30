@@ -219,7 +219,7 @@ describe('stationariteitsbewaking (SteadyStateIdentifier)', () => {
   });
 });
 
-describe('storingen op de Struga-installatie', () => {
+describe('storingen op de installatie', () => {
   it('register per groep; ketel en doekenfilter ook bij de instructeur', () => {
     const w = buildKilnWorld('hot');
     const p = w.plant;

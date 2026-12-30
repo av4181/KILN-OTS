@@ -422,7 +422,7 @@ describe('PID-uitbreidingen en override-regeling', () => {
   });
 });
 
-describe('voorbeeldlogica op de Struga-installatie', () => {
+describe('voorbeeldlogica op de installatie', () => {
   it('laadt zonder fouten, rekent op echte tags en spreekt de C&E aan', () => {
     const world = buildKilnWorld();
     const plant = world.plant;

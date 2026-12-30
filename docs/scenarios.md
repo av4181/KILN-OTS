@@ -9,6 +9,7 @@
 | K6 · Wisselende stoomafname | warm | stadsverwarming, turbinetrip, koude avond |
 | **K7 · Rondleiding hot plant** | warm | per L2-scherm: waar zit de regeling, welke trendgroep, wat doet een wijziging |
 | **K9 · Scrubber in bedrijf** | warm | quenchpomp weg met reserve op LOCAL (noodwater), zure piek (PVC/zwavel), drift van een pH-meting: waar zie je het en wanneer grijp je in |
+| **K10 · Rookgasreiniging** | warm | verstuivingslucht weg (natte bodem), doekbreuk (compartiment zoeken), proef 170 °C (kalkverbruik ↔ dauwpuntmarge) |
 
 De vroegere scenario's "K1 koude opstart kiln" en "K5 ketel in bedrijf" zijn samengevoegd in de nieuwe K1.
 
@@ -143,4 +144,21 @@ hersteld door de stappen zelf (`onStart`), zodat de trainee telkens één situat
 
 Strafpunten: FRP-trip (SIS), sumpniveau onder SLL, T-12001 onder 30 %, schouw-HCl > 10 of SO2 > 50 mg/Nm³, pH < 6,
 brandertrip. Test: `tests/scenarios.test.ts` (ideale operator, alle stappen, geen strafpunten).
+
+## K10 – rookgasreiniging: EV-cooler, reactor en filter
+
+Geleid scenario (9 stappen in 5 fasen) op de warme installatie, in dezelfde vorm als K9. Nieuwe trendgroep
+"Rookgasreiniging: bewaking": TT-09006, PIA-09004, LI-09016, TDI-09017, FI-16021, AI-16030, PDIS-11007, AIA-46043.
+
+| Fase | Wat gebeurt er | Eerste signaal | Automatiek | Operator |
+|---|---|---|---|---|
+| A · Overzicht | – | – | – | QUENCH-scherm, TICA-09006, trendgroep; de grenzen kennen en bevestigen |
+| B · Verstuivingslucht | PCV-09002 valt weg: druppels ± 400 µm | PIA-09004 LO, LI-09016 HI (± 900 kg/h water in de kegel) | TICA-09006 houdt 195 °C en opent dus nog méér water | SP naar 210–220 °C (minder water), niet boven 230 °C (SIS 260); lansen niet uitzetten. Na herstel: SP terug 195 °C |
+| C · Doekbreuk | 5 % ongefilterd in compartiment 4 | AIA-46043 ± 50 mg/Nm³, schouw ± 30 mg/Nm³; ΔP verandert nauwelijks | geen | compartimenten één voor één OUT, ± 2 min per compartiment; het lekke OUT laten (ΔP + 3 mbar). Na herstel: IN |
+| D · Temperatuur en kalk | proef: SP 170 °C | kalk FI-16021 zakt ± 50 % (AIC-16030 ziet minder HCl), TDI-09017 krimpt | AIC-16030 | terug naar 195 °C: bicarbonaat, dauwpuntmarge, lage last |
+| E · Samenvatting | – | – | – | water dat niet verdampt is erger dan een paar graden te warm; stof = zak stuk; temperatuur is een knop voor het reagensverbruik |
+
+Strafpunten: SIS (TIAS-09008 > 260 °C of FRP-quench), TIAS-09008 > 230 °C, kegel vol (LAH-09002), schouwstof langer
+dan 10 min boven 10 mg/Nm³, filter-ΔP > 30 mbar, dauwpuntmarge < 0 K, schouw-HCl > 10 mg/Nm³, brandertrip.
+Test: `tests/scenarios.test.ts` (ideale operator vindt compartiment 4 door ze één voor één af te zetten).
 

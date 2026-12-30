@@ -110,6 +110,11 @@ export const TREND_GROUPS: TrendGroup[] = [
     pens: [ai('FSA-12003', 'Quenchdebiet m³/h', 0, 100), ai('UY-12001', 'Quench uit °C', 0, 120), ai('AI-16030', 'HCl na filter', 0, 500), ai('AT-12001', 'pH AT-12001', 4, 10), ai('AT-12004', 'pH AT-12004', 4, 10), ai('FIA-12002', 'NaOH l/h', 0, 400), ai('AI-14006', 'HCl schouw', 0, 20), ai('LICAS-12004', 'Sumpniveau %', 0, 100)],
   },
   {
+    id: 'FGTOPS', title: 'Rookgasreiniging: bewaking', span: 3600,
+    note: 'EV-cooler: uitlaat TT-09006, verstuivingslucht PIA-09004 (± 4 barg) en natte bodem LI-09016 (water dat de kegel bereikt), marge tot het zuurdauwpunt TDI-09017 (≥ 10 K). Reactor: kalk FI-16021 en HCl na het filter AI-16030. Filter: ΔP PDIS-11007 en stof na het filter AIA-46043.',
+    pens: [ai('TT-09006', 'T uit EV-cooler °C', 100, 300), ai('PIA-09004', 'Luchtdruk barg', 0, 8), ai('LI-09016', 'Natte bodem kg/h', 0, 2000), ai('TDI-09017', 'Dauwpuntmarge K', -50, 150), ai('FI-16021', 'Kalk kg/h', 0, 300), ai('AI-16030', 'HCl na filter', 0, 500), ai('PDIS-11007', 'ΔP filter mbar', 0, 40), ai('AIA-46043', 'Stof na filter', 0, 50)],
+  },
+  {
     id: 'DRAFT', title: 'Trek: onderdruk kiln → ID-fan', span: 1800,
     note: 'PIC-02006 houdt de kiln op −1 mbar door het toerental van de ID-fan (SIC-14001, cascade). Elk apparaat stroomafwaarts kost drukval: EV-cooler (PIA-09013), filter in/uit (PT-11008 / PIAS-11009), GGH en scrubber (PIAS-12010) tot de zuigzijde van de fan (PIA-14001). Een stijgend verschil over één apparaat wijst op vervuiling of verstopping daar.',
     pens: [pv('PIC-02006', 'Kiln mbar', -10, 10), sp('PIC-02006', 'SP', -10, 10), pv('SIC-14001', 'ID-fan %', 0, 100), ai('PIA-09013', 'Na EV-cooler', -150, 20), ai('PT-11008', 'Filter in', -150, 20), ai('PIAS-11009', 'Filter uit', -150, 20), ai('PIAS-12010', 'Na scrubber', -150, 20), ai('PIA-14001', 'Zuig ID-fan', -150, 20)],

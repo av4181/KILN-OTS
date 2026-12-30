@@ -152,7 +152,7 @@ describe('tracer (herkomst per afvalstroom)', () => {
     expect(series[0]).toBeGreaterThan(0.8 * 0.615);
     expect(series.at(-1)).toBeCloseTo(0.615, 2);
   });
-  it('op de Struga-installatie: tags en bijdragen die optellen tot de schouwemissie', () => {
+  it('op de installatie: tags en bijdragen die optellen tot de schouwemissie', () => {
     const w = buildKilnWorld('hot');
     const p = w.plant;
     for (let i = 0; i < 4 * 300; i++) p.tick(0.25);

@@ -41,7 +41,7 @@ describe('centrifugaalpomp (model)', () => {
   });
 });
 
-describe('pompen op de Struga-installatie', () => {
+describe('pompen op de installatie', () => {
   it('lagerschade voedingspomp: trip op trilling (VHH), reservepomp neemt over', () => {
     const w = buildKilnWorld('hot');
     const p = w.plant;

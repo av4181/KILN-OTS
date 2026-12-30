@@ -133,6 +133,31 @@ en 1 mmol/kg S(IV), −40 mV per pH-eenheid en −60 mV per decade S(IV). Toetse
   GPDC en blijft op de 10 mbar uit de specificatie afgestemd. De quench volgt de adiabatische verzadiging.
 - **Buffertank** (10 m³): de spui en het industriewater gaan met een constant debiet naar de gaskoeltoren.
 
+## Toetsing aan de rekenbladen (december 2026)
+
+Bladen: Flue_Gas_Cleaning_Train (RRA-ontwerptool, kalkhydraat in een circulerende droge reactor), Calculation_quenchwater,
+deltap_water_quench (lansmondstuk) en 800004R1 Stoichiometric Correction (reagenscorrectie van een andere droge installatie).
+Het zijn andere installaties: ze dienen voor de orde van grootte en de trends, niet als setpunten.
+
+| Onderwerp | Blad | Model | Oordeel |
+|---|---|---|---|
+| Waterbehoefte quench | RRA: V·1,4 kJ/(Nm³K)·ΔT / (2300 + 4,19·90) (+10 %); Calculation_quenchwater 1368 kg/h | warme plant 27 300 Nm³/h, 362 → 195 °C: 2311 kg/h (RRA 2379 kg/h, −3 %); 17 000 Nm³/h 300 → 140 °C: 1404 kg/h (+2,6 %) | in orde |
+| Watersdauwpunt | RRA (Magnus 241,2 / 17,5043) 54,77 °C bij 15,8 % H2O | IF97 54,78 °C | identiek |
+| Lansmondstuk | 1700 kg/h door Ø 4,65 mm (α 0,8) bij 6 bar Δp → kv 0,19 kg/s/√bar | kv 0,25 kg/s/√bar (≈ Ø 5,3 mm), ± 540 kg/h per lans bij 3 bar | plausibel |
+| Kalk: HCl | RRA (circulerend, 135 °C): λ 1,48 voor 94,6 %, 1,65 voor 98 % | eenmalige doorgang, 140 °C: SR ± 2,0 voor 95 % | in orde (zonder recirculatie hoger) |
+| Kalk: SO2 | RRA: λ_SO2 ×2 boven 100 °C; 68 % bij λ ≈ 3 | 140 °C, SR 3,3: 60 % | in orde |
+| Temperatuur | Grundon: reagens ×1,149 bij 150 i.p.v. ≤ 142 °C | reagens voor 95 % HCl: ×1,06 bij 150, ×1,12 bij 160, ×1,34 bij 190 °C (t.o.v. 140) | zelfde richting, model vlakker rond 150 °C |
+| Vocht | Grundon: ×0,945 bij 20 %, ×0,925 bij 25 % H2O (t.o.v. 15 %) | ×0,963 resp. ×0,95 | in orde |
+| Deellast | Grundon: +10 % reagens bij 70 % debiet | geen toeslag (langere verblijftijd compenseert) | verschil, aanvaardbaar |
+| Actieve kool | RRA: 96 mg/Nm³ voor 97 % (Hg, Cd/Tl, PCDD) | 5 kg/h ≈ 180 mg/Nm³ → Hg 95 %, PCDD 99,5 % | in orde |
+| Drukval | RRA: absorber 17 mbar (circulerend bed), doekenfilter 15 mbar | venturireactor 3 mbar, filter 7–15 mbar (zaagtand) | ander reactortype; filter in orde |
+| Reststof | RRA: Cl (als Cl2) ≤ 20 % van de reststof (CaCl2 is hygroscopisch) | niet bewaakt | kandidaat voor een alarm |
+
+**Gecorrigeerd:** het luchtdebiet per lans was een kritische (gesmoorde) stroming m ∝ (p + 1), ook bij 0 barg: zonder
+perslucht bleven de druppels dan ± 100 µm. Nu isentroop: kritisch boven ± 0,9 barg, subkritisch daaronder en nul bij
+0 barg. Zonder verstuivingslucht spuit de lans als drukmondstuk (D32 ± 400 µm) en bereikt ± 900 kg/h water de kegel
+(natte bodem, LI-09016). Boven 1 barg verandert er niets.
+
 ## Keten (`train.ts`) en resultaat
 
 `FgtTrain.stepGas(dt, rookgas uit de ketel)` voegt de sporen toe en stapt alle apparaten. De spui gaat met één stap

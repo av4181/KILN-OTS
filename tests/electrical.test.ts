@@ -146,7 +146,7 @@ describe('net, borden en schakelaars', () => {
   });
 });
 
-describe('koppeling met de DCS op de Struga-installatie', () => {
+describe('koppeling met de DCS op de installatie', () => {
   it('MCC spanningsloos: motor tript met first-out, alarm, start geweigerd met reden; terug na sluiten', () => {
     const w = buildKilnWorld();
     const p = w.plant;

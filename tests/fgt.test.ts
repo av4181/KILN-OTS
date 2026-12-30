@@ -281,3 +281,19 @@ describe('scrubber – wasvloeistof en sulfietoxidatie', () => {
     expect(sc.out.oxidation).toBeLessThan(0.012);
   });
 });
+
+describe('EV-cooler: verstuivingslucht van de lansen', () => {
+  it('kritisch boven ± 0,9 barg, subkritisch daaronder en nul bij 0 barg', async () => {
+    const { QuenchWaterSystem } = await import('../src/model/process/fgt/quenchWater');
+    const { PLANT_FGT: P } = await import('../src/model/process/fgt/projects');
+    const q = new QuenchWaterSystem(P.quenchWater);
+    q.inputs.tcv.fill(0.4);
+    const air = (barg: number): number => { q.inputs.airSet = barg; q.step(1, 0, zeroLiquor(), 20); return q.out.air[0]; };
+    const nom = air(P.quenchWater.airNom);
+    expect(nom).toBeCloseTo(P.quenchWater.airPerLance, 6);
+    expect(air(1) / nom).toBeCloseTo(2.01 / 5.0, 2); // kritisch: ∝ p_abs
+    expect(air(0.3)).toBeLessThan(0.3 * nom);
+    expect(air(0.3)).toBeGreaterThan(0.1 * nom);
+    expect(air(0)).toBe(0);
+  });
+});

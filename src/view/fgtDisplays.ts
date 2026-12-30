@@ -120,7 +120,7 @@ export const quenchDisplay: DisplayDef = {
     add(pidGem(app, 'TICA-09006', 830, 570));
     svg.append(text(905, 650, '→ TCV-09001…09004', 'glabel dim', 'middle'));
     box(60, 470, 300, 'Water / evaporated', () => `${fmt(3.6 * g.out.water, 2)} / ${fmt(3.6 * g.out.evaporated, 2)} t/h`);
-    box(60, 505, 300, 'D32 · evaporation height', () => `${fmt(g.out.d32[0], 0)} µm · ${fmt(g.out.evapHeight, 1)} m`, () => g.out.d32[0] > 60);
+    box(60, 505, 300, 'D32 · evaporation height', () => `${fmt(g.out.d32[0], 0)} µm · ${isFinite(g.out.evapHeight) ? `${fmt(g.out.evapHeight, 1)} m` : `> ${fmt(f.cfg.gct.h, 0)} m (not evaporated)`}`, () => g.out.d32[0] > 60);
     box(60, 540, 300, 'Wet bottom', () => `${fmt(3600 * g.out.wetBottom, 0)} kg/h`, () => g.out.wetBottom > 0.005);
     box(60, 575, 300, 'Wall – acid dew point', () => `${fmt(g.out.wallMargin, 0)} K margin`, () => g.out.wallMargin < 10 && g.out.water > 0.05);
     box(60, 610, 300, 'Gas velocity · residence', () => `${fmt(g.out.velocity, 1)} m/s · ${fmt(g.out.residence, 1)} s`);

@@ -197,3 +197,51 @@ describe('K9 scrubber in bedrijf', () => {
   }, 900000);
 });
 
+
+describe('K10 rookgasreiniging', () => {
+  it('ideale operator: elke situatie wordt opgevangen zonder strafpunten', () => {
+    const def = SCENARIOS.find((x) => x.id === 'K10-FGT')!;
+    expect(def.guide?.steps.length).toBe(def.actions.length);
+    const e = new ScenarioEngine(def);
+    const w = e.t, p = w.plant, n = w.notes;
+    const ui = (...k: string[]): void => { for (const x of k) n[`ui:${x}`] = true; };
+    const cur = (): string => e.def.actions[e.current]?.id ?? 'END';
+    const since: Record<string, number> = {};
+    const age = (id: string, t: number): number => t - (since[id] ??= t);
+    const seen: string[] = [];
+    let probe = 0, probeT = 0, wetMax = 0;
+    for (let t = 0; t < 3 * 3600 && !e.finished; t++) {
+      const c = cur();
+      if (seen[seen.length - 1] !== c) seen.push(c);
+      switch (c) {
+        case 'over': ui('opened:display:QUENCH', 'opened:faceplate:TICA-09006', 'opened:trend:FGTOPS'); break;
+        case 'limits': e.confirm('limits'); break;
+        case 'airloss':
+          wetMax = Math.max(wetMax, p.ai('LI-09016').pv);
+          if (age('airloss', t) === 60) p.pid('TICA-09006').setSp(215);
+          break;
+        case 'airback': p.pid('TICA-09006').setSp(195); break;
+        case 'bagleak': {
+          ui('opened:display:BHF');
+          if (age('bagleak', t) < 30) break; // eerst het alarm zien
+          // compartimenten één voor één afzetten; na 2 min kijken of het stof gezakt is
+          if (probeT === 0) { w.fgtu.setCompMode(probe, 'OUT'); probeT = t; }
+          else if (t - probeT >= 120 && p.ai('AIA-46043').pv >= 10) { w.fgtu.setCompMode(probe, 'IN'); probe++; probeT = 0; }
+          break;
+        }
+        case 'bagfix': w.fgtu.setCompMode(3, 'IN'); break;
+        case 'colder': ui('opened:display:REACTOR'); p.pid('TICA-09006').setSp(170); break;
+        case 'back195': p.pid('TICA-09006').setSp(195); break;
+        case 'wrap': e.confirm('wrap'); break;
+      }
+      p.tick(1);
+    }
+    expect(seen).toEqual(def.actions.map((a) => a.id));
+    expect(wetMax).toBeGreaterThan(100); // natte bodem zonder verstuivingslucht
+    expect(probe).toBe(3); // compartiment 4 gevonden
+    expect(e.results.filter((r) => r.doneAt === null).map((r) => r.id)).toEqual([]);
+    expect([...e.penaltyHits.keys()]).toEqual([]);
+    expect(w.fgt.qw.inputs.airSet).toBe(w.fgt.cfg.quenchWater.airNom);
+    expect(w.fgt.baghouse.getMalfunction('bagLeak4')).toBe(0);
+  }, 900000);
+});

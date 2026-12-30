@@ -1,5 +1,5 @@
 /**
- * Voorbeeld van regel- en vergrendelingslogica als configuratie (geen code), op echte tags van de Struga-installatie.
+ * Voorbeeld van regel- en vergrendelingslogica als configuratie (geen code), op echte tags van de installatie.
  *
  * Dit is hoe de logica van een klant ingelezen kan worden: een regeldiagram (functieblokken) en een cause & effect-
  * matrix, beide gewone JSON. Dit voorbeeld leest alleen en schrijft niets naar de installatie; het wordt niet

@@ -1,5 +1,5 @@
 /**
- * Elektrische verdeling van de Struga-installatie en de koppeling met de DCS.
+ * Elektrische verdeling van de installatie en de koppeling met de DCS.
  *
  * Eendraadsschema (vereenvoudigd, ratings geschat waar de documenten ze niet geven):
  *   GRID-20KV ─ TR-01 20/6,6 kV ─ HV-01 (6,6 kV) ─┬─ M-14001 ID-fan (355 kW, VSD)
@@ -24,7 +24,7 @@ import type { UnitContext } from './unit';
 
 const M = (tag: string, bus: string, kw: number, start: MotorCfg['start'] = 'DOL', extra: Partial<MotorCfg> = {}): MotorCfg => ({ tag, bus, kw, volt: 400, start, ...extra });
 
-export const STRUGA_ELECTRICAL: ElectricalCfg = {
+export const PLANT_ELECTRICAL: ElectricalCfg = {
   sources: [{ tag: 'GRID-20KV', description: 'Distributienet 20 kV', volt: 20000 }],
   buses: [
     { tag: 'HV-01', kind: 'Switchboard', description: '6,6 kV-bord (TR-01 20/6,6 kV, 2,5 MVA)', volt: 6600, from: 'GRID-20KV', breaker: 'Q-HV01', ratedA: 219, z: 0.06 },
@@ -57,7 +57,7 @@ export const STRUGA_ELECTRICAL: ElectricalCfg = {
  * Geen regelunit maar het procesmodel van de elektrische verdeling met zijn koppeling aan de DCS-motoren
  * (voedingsvergrendeling, stroommeting, alarmen); daarom zelf aangemeld als procesblok ELECTRICAL.
  */
-export function buildElectricalUnit(ctx: UnitContext, proc: { hvIdf?: HvMotor } = {}, cfg: ElectricalCfg = STRUGA_ELECTRICAL): ElectricalSystem {
+export function buildElectricalUnit(ctx: UnitContext, proc: { hvIdf?: HvMotor } = {}, cfg: ElectricalCfg = PLANT_ELECTRICAL): ElectricalSystem {
   const { plant } = ctx;
   const opts = proc;
   const el = new ElectricalSystem(cfg);

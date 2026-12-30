@@ -7,11 +7,24 @@
  *
  * Hydrauliek (quasi-stationair per stap): pompcurve Δp = Δp0·(1 − (Q/(n·Qmax))²); lans: m = kv·x·√(P − P_noz),
  * met P_noz = luchtdruk (tweestofsmondstuk); spillback: m = kv_s·x·√P. De persdruk volgt uit de massabalans (Brent, core/roots).
- * Verstuivingslucht per lans: vaste opening → m_air = m_nom·(p_air + 1)/(p_nom + 1) zolang de lans in dienst is.
+ * Verstuivingslucht per lans: vaste opening naar de koeltoren (~1 bar abs), isentrope gasstroming (κ = 1,4):
+ *   m_air ∝ p_up·ψ(p_dn/p_up), kritisch (ψ* = 0,685) boven p_up/p_dn = 1,89 (± 0,9 barg), daaronder subkritisch tot 0
+ *   bij 0 barg. Zonder lucht verstuift de lans als drukmondstuk: grove druppels (D32 → d32Max).
+ *   (De vroegere lineaire benadering m ∝ p_up gaf ook bij 0 barg nog 20 % lucht.)
  * Tank: massa, ionentotalen (aqueous.Liquor, uit de spui), temperatuur (menging), overloop naar IPW.
  */
 import { dissolvedSalts, zeroLiquor, type Liquor } from './aqueous';
 import { brent } from '../../core/roots';
+
+/** druk in de koeltoren aan de lansmonding [bar abs] */
+const P_GCT = 1.0;
+/** massastroom door een vaste opening ∝ p_up·ψ(p_dn/p_up) [relatief], isentroop, κ = 1,4 */
+function orificeFlow(pUp: number, pDn = P_GCT): number {
+  if (pUp <= pDn) return 0;
+  const r = pDn / pUp;
+  const psi = r <= 0.5283 ? 0.6847 : Math.sqrt(7 * (r ** (2 / 1.4) - r ** (2.4 / 1.4)));
+  return pUp * psi;
+}
 
 export interface QuenchWaterCfg {
   /** tank: oppervlak [m²], hoogte [m], overloop [m] */
@@ -124,7 +137,7 @@ export class QuenchWaterSystem {
     }
     const lance = Array.from({ length: c.lances }, (_, k) => lanceAt(P, k));
     const spill = c.kvSpill * Math.min(1, Math.max(0, i.spill)) * Math.sqrt(Math.max(0, P));
-    const air = Array.from({ length: c.lances }, (_, k) => (i.inService[k] ? (c.airPerLance * (airP + 1)) / (c.airNom + 1) : 0));
+    const air = Array.from({ length: c.lances }, (_, k) => (i.inService[k] ? (c.airPerLance * orificeFlow(airP + P_GCT)) / orificeFlow(c.airNom + P_GCT) : 0));
     const out = lance.reduce((a, b) => a + b, 0);
     // ── tank ──
     const mk = i.makeup ? c.makeupFlow : 0;

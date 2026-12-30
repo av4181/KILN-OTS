@@ -169,7 +169,7 @@ maakt er een gewone `ScenarioDef` van. K7 draait zo; zie `WIJZIGINGEN-fase3a.md`
 
 Net, borden en MCC's met inkomende schakelaars en asynchrone motoren (aanloopstroom, onderspanning, thermische
 beveiliging, aardfout, geblokkeerde rotor, startbeperking). Elke motor heeft in de DCS een vergrendeling "PWR";
-alarmen UV_ALM, TRIP_ALM en PROT_ALM. Eendraadsschema van Struga in `controller/electricalUnit.ts`.
+alarmen UV_ALM, TRIP_ALM en PROT_ALM. Eendraadsschema van de installatie in `controller/electricalUnit.ts`.
 
 ## Rookgasreiniging: NOx, DeNOx en tracer (fase 5)
 

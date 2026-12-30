@@ -8,6 +8,7 @@
  *   K7 – Rondleiding warme installatie: per L2-scherm waar de regelingen zitten en wat een wijziging doet.
  *   K8 – Kilngedrag begrijpen: toerental, puffs, vocht, valse lucht, hete plek (scenarioscript scripts/k8-kiln.json).
  *   K9 – Scrubber in bedrijf: wat beschermt de FRP, hoe reageert de wasser op een zure piek, wanneer grijp je in.
+ *   K10 – Rookgasreiniging (EV-cooler, droge reactor, doekenfilter): verstuivingslucht weg, doekbreuk, temperatuur en kalkverbruik.
  * K1–K3 hebben een opstartgids zoals TO-101: links per stap wat, waarom, let op en welke waarden te bewaken; rechts de volgorde,
  * het opstartblad en de kernwaarden.
  */
@@ -909,4 +910,162 @@ export const K7_SCRIPT = compileScenario(k7Script as ScenarioScript);
 /** K8 kilngedrag als scenarioscript: `scripts/k8-kiln.json` */
 export const K8_SCRIPT = compileScenario(k8Script as ScenarioScript);
 
-export const SCENARIOS: ScenarioDef[] = [K1_GUIDE, K2_GUIDE, K3_GUIDE, K4, K6, K7_SCRIPT, K8_SCRIPT, K9_GUIDE];
+// ═══════════════════════════════════════════════════════════════════════════════════════════════ K10 rookgasreiniging
+/*
+ * Geleid scenario over de droge rookgasreiniging (EV-cooler T-09001, droge reactor, doekenfilter S-11001):
+ *   B  de verstuivingslucht van de lansen valt weg (PCV-09002): de lansen spuiten als drukmondstuk (D32 ~400 µm), water
+ *      bereikt de kegel (natte bodem). De operator beperkt het water met een hoger setpoint, zonder de SIS-grens te naderen;
+ *   C  doekbreuk in compartiment 4: stof na het filter en aan de schouw boven de grens. De operator zoekt het compartiment
+ *      (één voor één afzetten en de stofmeting volgen) en zet het af;
+ *   D  proef: een kouder EV-cooler-setpoint maakt de kalk efficiënter (minder verbruik), maar verkleint de marge tot het
+ *      zuurdauwpunt; daarom terug naar 195 °C (bicarbonaat, marge, zakken).
+ * Kalibratie en ontwerpregels: RRA-tool (Flue_Gas_Cleaning_Train: λ-tabel, waterbehoefte, dauwpunt), Calculation_quenchwater,
+ * deltap_water_quench (lansmondstuk), Stoichiometric Correction (temperatuur-, vocht- en lastfactoren voor het reagens).
+ */
+const k10 = (t: World, k: string): number => Number(t.notes[`k10:${k}`] ?? 0);
+const k10flag = (t: World, k: string): boolean => t.notes[`k10:${k}`] === true;
+const K10_EMA = ['FI-16021'];
+const k10ema = (t: World, tag: string): number => Number(t.notes[`k10:ema:${tag}`] ?? pvOf(t, tag));
+const compOut = (t: World): number[] => t.fgtu.compMode.map((m, k) => (m === 'IN' ? -1 : k)).filter((k) => k >= 0);
+
+const K10_STEPS: TourStep[] = [
+  // ── A · overzicht ──
+  { id: 'over', phase: 'A', screen: 'QUENCH', title: 'Open het QUENCH-scherm, de faceplate TICA-09006 en de trendgroep "Rookgasreiniging: bewaking"',
+    why: 'De droge rookgasreiniging heeft drie stappen. De EV-cooler T-09001 koelt het ketelgas (± 360 °C) met verstoven water tot 195 °C: alles moet verdampen voor de bodem. In de droge reactor binden kalk en bicarbonaat HCl en SO2; het doekenfilter vangt stof en reactieproducten, en de koek op de zakken reageert verder.',
+    doit: 'Klik op Quench. Open de faceplate van TICA-09006 (uitlaattemperatuur → TCV-09001…09004) en de trendgroep "Rookgasreiniging: bewaking". Zoek de luchtdruk PIA-09004 (verstuivingslucht) en de natte bodem LI-09016.',
+    watch: ['TICA-09006', 'PIA-09004', 'LI-09016', 'TDI-09017', 'TIAS-09008'],
+    conds: [onDisp('QUENCH', 'QUENCH'), onFp('TICA-09006'), onTrend('FGTOPS', 'Rookgasreiniging: bewaking')] },
+  { id: 'limits', phase: 'A', screen: 'QUENCH', title: 'Ken de grenzen van de droge rookgasreiniging',
+    why: 'Te heet beschadigt de zakken en maakt de kalk traag; te koud of te nat geeft aankoeking en zure corrosie. Tussen die twee ligt het werkgebied.',
+    doit: 'Lees en bevestig: TICA-09006 SP 195 °C, HI 210 °C; TIAS-09008 HI 230 °C (jij), SHH 260 °C 2oo3 → noodschoorsteen (SIS); verstuivingslucht PIA-09004 LO 3 barg; natte bodem LI-09016 HI 20 kg/h; marge tot het zuurdauwpunt TDI-09017 LO 10 K; filter-ΔP PDIS-11007 HI 25 / HH 30 mbar; stof na filter AIA-46043 HI 10 / HH 20 mg/Nm³; schouw-stof AI-14001 10 mg/Nm³. Druk daarna op "Bevestig".',
+    watch: ['TICA-09006', 'TIAS-09008', 'PIA-09004', 'LI-09016', 'TDI-09017', 'PDIS-11007', 'AIA-46043'],
+    confirm: true, conds: [] },
+  // ── B · verstuivingslucht ──
+  { id: 'airloss', phase: 'B', screen: 'QUENCH', title: 'Verstuivingslucht valt weg: grove druppels en natte bodem',
+    why: 'De tweestofslansen maken fijne druppels (D32 ± 40 µm) met perslucht. Zonder lucht spuiten ze als drukmondstuk: druppels van ± 400 µm verdampen niet meer binnen de toren en het water bereikt de kegel. Natte as koekt aan, sluit de draaischuif af en geeft zure corrosie. Meer water openen maakt het erger: de regelaar ziet de temperatuur niet stijgen.',
+    doit: 'Bevestig PIA-09004 LO en LI-09016 HI. Beperk het water: verhoog het setpoint van TICA-09006 naar 210–220 °C. Ga niet hoger: bij 230 °C (TIAS-09008 HI) ben je te dicht bij de SIS (260 °C) en de zakgrens. Meld de persluchtstoring.',
+    watch: ['PIA-09004', 'LI-09016', 'TICA-09006', 'TIAS-09008', 'LAH-09002'],
+    caution: 'Zet de lansen niet uit: zonder water stijgt de uitlaat in een minuut naar 260 °C → noodschoorsteen.',
+    onStart: (t) => { t.fgt.qw.inputs.airSet = 0; },
+    conds: [{ label: 'Luchtdruk PIA-09004 LO gezien (< 3 barg)', ok: (t) => k10flag(t, 'airLo') },
+      { label: 'Natte bodem LI-09016 > 20 kg/h gezien', ok: (t) => k10flag(t, 'wetSeen') },
+      { label: 'SP TICA-09006 tussen 210 en 220 °C', ok: (t) => { const sp = t.plant.pid('TICA-09006').sp; return sp >= 209.5 && sp <= 220.5; } },
+      { label: 'Uitlaat TT-09006 ≥ 205 °C en < 230 °C', ok: (t) => { const v = pvOf(t, 'TT-09006'); return v >= 205 && v < 230; } }] },
+  { id: 'airback', phase: 'B', screen: 'QUENCH', title: 'Perslucht hersteld: setpoint terug naar 195 °C',
+    why: 'Met lucht zijn de druppels weer fijn; de natte bodem verdwijnt. Het setpoint terug, anders verbruikt de droge reactor meer kalk.',
+    doit: 'De compressor draait weer. Controleer PIA-09004 (± 4 barg) en LI-09016 (0), en zet het setpoint van TICA-09006 terug op 195 °C.',
+    watch: ['PIA-09004', 'LI-09016', 'TICA-09006'],
+    onStart: (t) => { t.fgt.qw.inputs.airSet = t.fgt.cfg.quenchWater.airNom; },
+    conds: [{ label: 'PIA-09004 ≥ 3,5 barg', ok: (t) => pvOf(t, 'PIA-09004') >= 3.5 },
+      { label: 'SP TICA-09006 = 195 °C (± 1)', ok: (t) => Math.abs(t.plant.pid('TICA-09006').sp - 195) <= 1 },
+      { label: 'Natte bodem LI-09016 < 5 kg/h', ok: (t) => pvOf(t, 'LI-09016') < 5 }] },
+  // ── C · doekbreuk ──
+  { id: 'bagleak', phase: 'C', screen: 'BHF', title: 'Stof na het filter stijgt: zoek en isoleer het lekke compartiment',
+    why: 'Een gescheurde zak laat ongefilterd gas door: de stofmeting na het filter (AIA-46043) en aan de schouw (AI-14001) springen omhoog, de ΔP verandert nauwelijks. Welk compartiment het is, zie je door ze één voor één af te zetten: als het lekke compartiment uit is, zakt het stof binnen een paar minuten.',
+    doit: 'Open het BAG FILTER-scherm. Zet een compartiment op OUT, wacht ± 2 minuten en volg AIA-46043. Zakt het stof niet, zet het terug IN en probeer het volgende. Laat het lekke compartiment OUT staan.',
+    watch: ['AIA-46043', 'AI-14001', 'PDIS-11007'],
+    caution: 'Nooit meer dan één compartiment tegelijk af: met vijf compartimenten stijgt de ΔP al met ± 3 mbar (filtratiesnelheid omhoog).',
+    onStart: (t) => t.fgt.baghouse.setMalfunction('bagLeak4', 0.05),
+    conds: [onDisp('BHF', 'BAG FILTER'),
+      { label: 'Stof AIA-46043 > 10 mg/Nm³ gezien', ok: (t) => k10flag(t, 'dustSeen') },
+      { label: 'Alleen compartiment 4 buiten dienst', ok: (t) => { const o = compOut(t); return o.length === 1 && o[0] === 3; } },
+      { label: 'Stof AIA-46043 < 10 mg/Nm³', ok: (t) => pvOf(t, 'AIA-46043') < 10 }] },
+  { id: 'bagfix', phase: 'C', screen: 'BHF', title: 'Zakken vervangen: compartiment 4 terug in dienst',
+    why: 'Na de herstelling gaat het compartiment terug IN: de ΔP zakt en de filtratiesnelheid is weer normaal.',
+    doit: 'Onderhoud heeft de zakken van compartiment 4 vervangen. Zet compartiment 4 terug op IN en volg PDIS-11007 en AIA-46043.',
+    watch: ['PDIS-11007', 'AIA-46043'],
+    onStart: (t) => t.fgt.baghouse.setMalfunction('bagLeak4', 0),
+    conds: [{ label: 'Alle compartimenten IN', ok: (t) => compOut(t).length === 0 },
+      { label: 'Stof AIA-46043 < 10 mg/Nm³', ok: (t) => pvOf(t, 'AIA-46043') < 10 },
+      { label: 'PDIS-11007 < 25 mbar', ok: (t) => pvOf(t, 'PDIS-11007') < 25 }] },
+  // ── D · temperatuur en kalk ──
+  { id: 'colder', phase: 'D', screen: 'REACTOR', title: 'Proef: EV-cooler kouder (170 °C) – wat doet de kalk?',
+    why: 'Kalk bindt HCl en SO2 beter bij lagere temperatuur en meer vocht (de stoichiometrische correctie van Grundon rekent + 15 % reagens bij 150 i.p.v. 142 °C; de RRA-tabel kiest 110–135 °C). AIC-16030 ziet minder HCl na het filter en neemt de kalk terug. De prijs: meer water, een kleinere marge tot het zuurdauwpunt (TDI-09017) en minder activering van het bicarbonaat onder ± 140 °C.',
+    doit: 'Zet het setpoint van TICA-09006 op 170 °C. Volg op het REACTOR-scherm FI-16021 (kalk) en AI-16030 (HCl na filter) en in de trend TDI-09017. Wacht tot de kalk merkbaar gezakt is (± 10–20 min).',
+    watch: ['TICA-09006', 'FI-16021', 'AI-16030', 'TDI-09017'],
+    caution: 'Onder ± 10 K marge (TDI-09017 LO) condenseert zuur op de wand en in het filter: zakken verkleven, de koek wordt nat. Dat is de ondergrens.',
+    onStart: (t) => { t.notes['k10:lime0'] = k10ema(t, 'FI-16021'); },
+    conds: [onDisp('REACTOR', 'REACTOR'),
+      { label: 'SP TICA-09006 ≤ 172 °C', ok: (t) => t.plant.pid('TICA-09006').sp <= 172 },
+      { label: 'Kalk FI-16021 ≥ 25 kg/h gezakt', ok: (t) => k10ema(t, 'FI-16021') <= k10(t, 'lime0') - 25 },
+      { label: 'Dauwpuntmarge TDI-09017 ≥ 10 K', ok: (t) => pvOf(t, 'TDI-09017') >= 10 }] },
+  { id: 'back195', phase: 'D', screen: 'QUENCH', title: 'Terug naar 195 °C – en waarom',
+    why: '195 °C is een compromis: het bicarbonaat (SO2) activeert pas goed boven ± 140 °C en de reactor moet ook bij een koudere wand en bij lage last ruim boven het zuurdauwpunt blijven. Kouder bedrijf hoort bij een kalkinstallatie zonder bicarbonaat en vraagt een aangepaste sporenverwarming en bewaking.',
+    doit: 'Zet het setpoint van TICA-09006 terug op 195 °C.',
+    watch: ['TICA-09006', 'FI-16021'],
+    conds: [{ label: 'SP TICA-09006 = 195 °C (± 1)', ok: (t) => Math.abs(t.plant.pid('TICA-09006').sp - 195) <= 1 }] },
+  // ── E · samenvatting ──
+  { id: 'wrap', phase: 'E', screen: 'QUENCH', title: 'Samenvatting: wanneer grijp je in?',
+    why: 'Drie regels: (1) water dat niet verdampt is erger dan een paar graden te warm – beperk het, maar blijf onder 230 °C; (2) stof na het filter = zak stuk: zoek het compartiment, nooit meer dan één tegelijk af; (3) de temperatuur is een knop voor het reagensverbruik, met de dauwpuntmarge als ondergrens.',
+    doit: 'Overloop de drie situaties: eerste signaal, wat de automatiek deed, wat jij deed. Druk op "Bevestig".',
+    watch: ['TICA-09006', 'AIA-46043', 'FI-16021'],
+    confirm: true, conds: [] },
+];
+const K10: ScenarioDef = {
+  id: 'K10-FGT',
+  title: 'K10 · Rookgasreiniging: EV-cooler, reactor en filter',
+  level: 'gevorderd',
+  initial: 'hot',
+  setup: (t) => {
+    t.plant.onPost((dt: number) => {
+      const a = Math.min(1, dt / 120);
+      for (const tag of K10_EMA) { const key = `k10:ema:${tag}`; t.notes[key] = t.notes[key] === undefined ? pvOf(t, tag) : Number(t.notes[key]) + a * (pvOf(t, tag) - Number(t.notes[key])); }
+      if (pvOf(t, 'PIA-09004') < 3) t.notes['k10:airLo'] = true;
+      if (pvOf(t, 'LI-09016') > 20) t.notes['k10:wetSeen'] = true;
+      if (pvOf(t, 'AIA-46043') > 10) t.notes['k10:dustSeen'] = true;
+      // schouwstof boven de grens: duur bijhouden (de doekbreuk zelf geeft een korte overschrijding)
+      t.notes['k10:dustT'] = pvOf(t, 'AI-14001') > 10 ? k10(t, 'dustT') + dt : 0;
+    });
+  },
+  briefing:
+    'De installatie draait warm met de rookgasreiniging in dienst. Je leert de droge rookgasreiniging kennen: EV-cooler, droge reactor en doekenfilter. ' +
+    'Er volgen storingen en één proef; volg de gids en grijp in waar het nodig is. Simulatie op 5×.',
+  instructorNote:
+    'B: de verstuivingslucht (PCV-09002) valt weg → D32 ± 400 µm, natte bodem ± 900 kg/h; de operator verhoogt TICA-09006 naar 210–220 °C. Bij de volgende stap is de lucht terug. ' +
+    'C: doekbreuk compartiment 4 (5 % ongefilterd) → AIA-46043 ± 50 mg/Nm³; de operator zet compartimenten één voor één af. Bij de volgende stap zijn de zakken vervangen. ' +
+    'D: proef met 170 °C: de kalk zakt ± 50 %, de dauwpuntmarge krimpt; terug naar 195 °C. Bespreek: eerste signaal, automatiek, ingreep.',
+  timeline: [],
+  actions: K10_STEPS.map((s) => ({
+    id: s.id, text: s.title, hint: s.doit, from: 0, until: 3 * 3600, points: s.points ?? 10, why: s.why, onStart: s.onStart,
+    check: (t: World, e?: ScenarioEngine) => s.conds.every((c) => c.ok(t)) && (!s.confirm || !!e?.confirmed.has(s.id)),
+  })),
+  penalties: [
+    { id: 'sis', text: 'SIS rookgasreiniging (TIAS-09008 > 260 °C of FRP-quench)', points: 30, check: (t) => t.fgtu.trip() !== null },
+    { id: 'hot', text: 'EV-cooler-uitlaat TIAS-09008 boven 230 °C (HI)', points: 10, check: (t) => pvOf(t, 'TIAS-09008') > 230 },
+    { id: 'cone', text: 'Kegel EV-cooler vol (LAH-09002)', points: 15, check: (t) => pvOf(t, 'LAH-09002') > 0.5 },
+    { id: 'dust', text: 'Schouwstof AI-14001 langer dan 10 min boven 10 mg/Nm³', points: 15, check: (t) => k10(t, 'dustT') > 600 },
+    { id: 'dp', text: 'Filter-ΔP PDIS-11007 boven HH (30 mbar)', points: 15, check: (t) => pvOf(t, 'PDIS-11007') > 30 },
+    { id: 'dew', text: 'Dauwpuntmarge TDI-09017 onder 0 K (zure condensatie)', points: 15, check: (t) => pvOf(t, 'TDI-09017') < 0 },
+    { id: 'hcl', text: 'Schouw-HCl AI-14006 boven de grenswaarde (10 mg/Nm³)', points: 10, check: (t) => pvOf(t, 'AI-14006') > 10 },
+    { id: 'trip', text: 'Brandertrip', points: 20, check: (t) => t.seq.tripped || t.scc.seq.tripped },
+  ],
+  maxTime: 3 * 3600,
+  speedHint: 5,
+};
+const K10_GUIDE: ScenarioDef = {
+  ...K10,
+  guide: {
+    title: 'ROOKGASREINIGING',
+    intro: 'Bij elke situatie drie vragen: waar zie je het eerst, wat doet de automatiek, en wanneer moet jij ingrijpen?',
+    phases: [
+      { id: 'A', title: 'A · Overzicht en grenzen', why: 'Te heet, te koud, te nat: waar liggen de grenzen van de droge rookgasreiniging?' },
+      { id: 'B', title: 'B · Verstuivingslucht', why: 'Alles moet verdampen voor de bodem. Grove druppels maken een natte bodem.' },
+      { id: 'C', title: 'C · Doekbreuk', why: 'Stof na het filter is een kapotte zak. Zoek het compartiment, één tegelijk.' },
+      { id: 'D', title: 'D · Temperatuur en kalk', why: 'Kouder is goedkoper in kalk, tot aan de dauwpuntmarge.' },
+      { id: 'E', title: 'E · Samenvatting', why: 'Wanneer grijp je in en wanneer laat je de automaat werken?' },
+    ],
+    sheet: [
+      { label: 'EV-cooler', value: 'TICA-09006 195 °C (HI 210); TIAS-09008 HI 230, SIS 260 °C' },
+      { label: 'Lansen', value: 'PIA-09004 ± 4 barg (LO 3); LI-09016 natte bodem 0 (HI 20 kg/h)' },
+      { label: 'Wand', value: 'TDI-09017 marge tot zuurdauwpunt ≥ 10 K' },
+      { label: 'Reactor', value: 'AIC-16030 HCl na filter 50 mg/Nm³ → kalk FIC-16021; AIC-46032 SOx 400 → bicarbonaat' },
+      { label: 'Filter', value: 'PDIS-11007 HI 25 / HH 30 mbar; AIA-46043 stof HI 10 / HH 20 mg/Nm³' },
+      { label: 'Schouw', value: 'stof < 10, HCl < 10, SO2 < 50 mg/Nm³' },
+    ],
+    keyTags: ['TICA-09006', 'TIAS-09008', 'PIA-09004', 'LI-09016', 'TDI-09017', 'FI-16021', 'AI-16030', 'PDIS-11007', 'AIA-46043', 'AI-14001'],
+    steps: K10_STEPS.map((s) => ({ id: s.id, phase: s.phase, title: s.title, doit: s.doit, why: s.why, watch: s.watch, screen: s.screen, caution: s.caution, confirm: s.confirm, conds: s.conds,
+      check: (t: World, e: ScenarioEngine) => s.conds.every((c) => c.ok(t)) && (!s.confirm || e.confirmed.has(s.id)) })),
+  },
+};
+
+export const SCENARIOS: ScenarioDef[] = [K1_GUIDE, K2_GUIDE, K3_GUIDE, K4, K6, K7_SCRIPT, K8_SCRIPT, K9_GUIDE, K10_GUIDE];

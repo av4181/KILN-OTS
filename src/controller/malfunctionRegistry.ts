@@ -1,5 +1,5 @@
 /**
- * Alle toestellen met storingen van de Struga-installatie in het storingsbeheer van de plant registreren, per groep
+ * Alle toestellen met storingen van de installatie in het storingsbeheer van de plant registreren, per groep
  * (soort toestel), zodat de instructeur, scenario's en tests ze op één plaats vinden, plannen en terugzetten.
  */
 import type { Plant } from '../model/control/plant';
