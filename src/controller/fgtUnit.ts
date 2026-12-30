@@ -37,11 +37,13 @@ import type { Pid } from '../model/control/pid';
 import type { DiscreteDevice } from '../model/control/discrete';
 import type { AnalogInput } from '../model/control/ai';
 import { emission, type FgtTrain, type FlueStream, kgGas, quenchWater } from '../model/process/fgt/index';
-import { MOTOR_CFG, VALVE_CFG, W, dcsKit, med3 } from './dcsKit';
+import { MOTOR_CFG, VALVE_CFG, W, med3 } from './dcsKit';
 import { ConveyLine } from './conveyLine';
 import { buildLimeUnit, type LimeUnit } from './limeUnit';
 import { AshEvacuation, FilterCleaning, HgfSequence } from './filterCleaning';
 import { buildScrubberUnit, type ScrubberUnit } from './scrubberUnit';
+import { CentrifugalPump } from '../model/process/devices/pump';
+import type { ControlUnit, InitContext, UnitContext } from './unit';
 
 export const FGT_SIS = { quenchTHH: 95, evTHH: 260, evTAH: 230, quenchEmergency: 85 } as const;
 /** setpunten EV-cooler-watersysteem */
@@ -57,7 +59,7 @@ export const BHF_TAGS = {
   xsov: [11007, 11029, 11041, 11059, 11071, 11083],
 };
 
-export interface FgtUnit {
+export interface FgtUnit extends ControlUnit {
   tic: Pid;
   limeFic: Pid;
   bicFic: Pid;
@@ -91,12 +93,14 @@ export interface FgtUnit {
   setAirLoss(v: boolean): void;
   quenchPumps: [DiscreteDevice, DiscreteDevice];
   scrubberPumps: [DiscreteDevice, DiscreteDevice];
+  /** pompmodellen P-09001-A/B, P-12002-A/B, P-12001-A/B */
+  pumpModels: CentrifugalPump[];
   trip(): string | null;
   pre(dt: number): void;
   /** begintoestand warm: fysica laten inlopen met de regelingen (zonder plant-tick) en de PID's stootvrij zetten */
-  initHot(gas: { n: ArrayLike<number>; t: number; p?: number }): void;
+  initHot(c: InitContext): void;
   /** begintoestand koud: alles op omgevingstemperatuur, pompen en regelingen klaar */
-  initCold(tAmb: number): void;
+  initCold(c: InitContext): void;
   units: { gct: string[]; qw: string[]; reactor: string[]; residue: string[]; silo: string[]; bhf: string[]; ash: string[]; scrubber: string[] };
   /** P&ID: recirculatie (F-10001/V-10001), transport naar de silo (F-10002/V-10002), uitladen */
   recircLine: ConveyLine;
@@ -107,13 +111,16 @@ export interface FgtUnit {
 /** typische samenstelling van het filterresidu (massafracties) voor de begintoestand */
 const RESIDUE_COMP = { ash: 0.45, CaOH2: 0.06, CaCl2: 0.05, NaCl: 0.2, Na2SO4: 0.1, Na2CO3: 0.1, AC: 0.01, CaSO4: 0.03 };
 
-export interface FgtEnv {
+export interface FgtPorts {
   /** ID-fan draait (145M112.1.sI) */
   idfRunning(): boolean;
 }
 
-export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRunning: () => true }): FgtUnit {
-  const kit = dcsKit(plant);
+/** warm opstarten: `initHot` heeft het rookgas aan de FGT-inlaat nodig (InitContext.flueGas) */
+export function buildFgtUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: FgtPorts = { idfRunning: () => true }): FgtUnit {
+  const { plant, kit } = ctx;
+  const { fgt } = proc;
+  const env = ports;
   const U = { GCT: 'T-09001', QW: 'T-09002', R: 'R-10001', RES: 'T-10001', SILO: 'T-10002', F: 'S-11001', ASH: 'C-11009', S: 'C46002', CEMS: 'CEMS-46' };
   const ok = (a: AnalogInput): { pv: number; status: 'GOOD' | 'BAD' } => ({ pv: a.pv, status: a.status === 'GOOD' ? 'GOOD' : 'BAD' });
   const c = fgt.cfg;
@@ -121,11 +128,11 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   const o2 = c.inlet.o2Ref;
   // poort voor de procesalarmen van de rookgasreiniging (state-based alarming): er stroomt warm rookgas. Met hysterese
   // (aan > 60 °C en > 0,05 kmol/s, uit < 55 °C of < 0,04 kmol/s), anders klappert de poort tijdens het opwarmen.
-  let flowOn = false;
+  const S = plant.state.add('fgtUnit', { flowOn: false, headerLowT: 0, airLoss: false, lslT: 0, transferBatch: false, interval: 2 * 3600, batchT: 1e9, lslOnT: 0, lineSteps: true, tBhh: 0 });
   const flowing = (): boolean => {
     const n = fgt.at.inlet.n.reduce((a: number, x: number) => a + x, 0), t = fgt.at.inlet.t;
-    flowOn = flowOn ? n > 0.04 && t > 55 : n > 0.05 && t > 60;
-    return flowOn;
+    S.flowOn = S.flowOn ? n > 0.04 && t > 55 : n > 0.05 && t > 60;
+    return S.flowOn;
   };
 
   // ── EV cooler T-09001 ──
@@ -181,11 +188,12 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
     kit.dc('P-09001-B', 'Scrubber quench pump B (M-12002-B)', U.QW, 'MOTOR', MOTOR_CFG, 0),
   ];
   for (const p of qwPumps) kit.cond(p, 'LSLL', 'T-09002 level low-low (LIAS-09001 SLL)', () => lvl.pv < QW_SP.levelSLL);
+  // pompmodellen P-09001-A/B: NPSH uit het niveau van T-09002 (1 m + 4 m × niveau)
+  const qwPumpModels = (['A', 'B'] as const).map((x) => new CentrifugalPump({ tag: `P-09001-${x}`, description: `EV cooler spray water pump P-09001-${x}`, qNom: 12, hNom: 90, hShutoff: 110, npshr: 2.5, eff: 0.55 }));
   kit.ai('PI-12001A', 'P-09001-A discharge pressure (PI-12001A)', U.QW, 'barg', 0, 12, [], () => (qwPumps[0].position > 0.9 ? qw.out.header : 0), 1, 2);
   kit.ai('PI-12001B', 'P-09001-B discharge pressure (PI-12001B)', U.QW, 'barg', 0, 12, [], () => (qwPumps[1].position > 0.9 ? qw.out.header : 0), 1, 2);
   const pt14 = kit.ai('PT-09014', 'Spray water header pressure (PT-09014)', U.QW, 'barg', 0, 12, [], () => qw.out.header, 1, 1);
   const header = kit.pid('PICAS-09014', 'Spray water header pressure → spillback PCV-09001 (FC)', U.QW, 'barg', 0, 12, () => ok(pt14), [W('WARNING', 'LO_ALM', 5), W('CRITICAL', 'LO_LO_ALM', QW_SP.headerSLL)], { kp: 0.5, ti: 15, direct: true }, { sp: QW_SP.header, out: 40, mode: 'AUTO' });
-  let headerLowT = 0;
 
   // ── droge reactor ──
   const feeder = (tag: string, desc: string, max: number, sp: number, mode: 'AUTO' | 'CAS' = 'AUTO') => {
@@ -194,7 +202,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
     const p = kit.pid(tag, `${desc} [kg/h]`, U.R, 'kg/h', 0, max, () => ok(a), [], { kp: 0.3, ti: 8, direct: false }, { sp, out: (100 * sp) / max, mode });
     return { p, set: (v: number) => (fb = v) };
   };
-  const lime = buildLimeUnit(plant, fgt, env);
+  const lime = buildLimeUnit(ctx, { fgt }, { idfRunning: () => env.idfRunning(), supervise: () => S.lineSteps });
   const bic = feeder('FIC-46031', 'Sodium bicarbonate to dry reactor', 1200, 300, 'CAS');
   const carbon = feeder('FIC-46033', 'Activated carbon to dry reactor', 20, 5);
   const soxBh = kit.ai('AI-46032', 'SOx after bag filter (mg/Nm3 dry 7% O2)', U.R, 'mg/Nm3', 0, 3000, [W('WARNING', 'HI_ALM', 1000)], () => emission(fgt.at.baghouse, 'SOx', o2), 0, 20);
@@ -221,16 +229,18 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   Array.from({ length: N }, (_, k) => kit.ai(`PDI-${pdiNo(k)}`, `Compartment ${k + 1} differential pressure (PDI-${pdiNo(k)})`, U.F, 'mbar', 0, 40, [], () => b.out.dpComp[k] / 100, 1, 2));
   // trechterverwarming: thermostaat TS (SL 130 / SH 150 °C) schakelt EH
   const ehOn = new Array<boolean>(N).fill(false);
+  plant.state.add('fgtUnit.ehOn', ehOn);
   Array.from({ length: N }, (_, k) => kit.ai(`TS-${pdiNo(k)}`, `Compartment ${k + 1} hopper temperature (TS-${pdiNo(k)} SH/SL)`, U.F, 'degC', 0, 300, [W('CRITICAL', 'HI_HI_ALM', 260), W('WARNING', 'HI_ALM', 240), W('WARNING', 'LO_ALM', 120)], () => b.out.tShell[k], 0, 30));
   Array.from({ length: N }, (_, k) => kit.ai(`EH-${pdiNo(k)}`, `Compartment ${k + 1} hopper heater EH-${pdiNo(k)} (1 = on)`, U.F, '-', 0, 1, [], () => (ehOn[k] ? 1 : 0), 0, 1));
   // cleaning: perslucht, tanks per groep (comp. 1–3 PCV-11001, comp. 4–6 PCV-11002), XSOV per rij
   const AIR = { supply: 6.5, pcv: 4, low: 4.5, pulseDrop: 0.3, tau: 5 };
-  let airLoss = false;
   const airTank = [AIR.pcv, AIR.pcv];
-  const pi01 = kit.ai('PI-11001', 'Compressed air to filter cleaning (PI-11001)', U.F, 'barg', 0, 10, [], () => (airLoss ? 0.5 : AIR.supply), 1, 2);
-  const pal = kit.ai('PAL-11009', 'Filter cleaning air pressure (PT-11009 on L1904)', U.F, 'barg', 0, 10, [W('WARNING', 'LO_ALM', AIR.low)], () => (airLoss ? 0.5 : AIR.supply), 1, 2);
+  plant.state.add('fgtUnit.airTank', airTank);
+  const pi01 = kit.ai('PI-11001', 'Compressed air to filter cleaning (PI-11001)', U.F, 'barg', 0, 10, [], () => (S.airLoss ? 0.5 : AIR.supply), 1, 2);
+  const pal = kit.ai('PAL-11009', 'Filter cleaning air pressure (PT-11009 on L1904)', U.F, 'barg', 0, 10, [W('WARNING', 'LO_ALM', AIR.low)], () => (S.airLoss ? 0.5 : AIR.supply), 1, 2);
   void pi01;
   const compMode: CompMode[] = new Array(N).fill('IN');
+  plant.state.add('fgtUnit.compMode', compMode);
   // FD 02.6 §2.2: een compartiment is buiten dienst door de operator, of als de trechterschuif niet open is, het
   // trechterniveau SHH bereikt of een kleppositie fout is
   const autoOos = (k: number): string | null =>
@@ -295,7 +305,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   const filterInService = (): void => {
     compMode.fill('IN');
     for (const d of [...xvIn, ...xvOut]) { d.casCommand(1); d.sp = 1; d.position = 1; }
-    airTank.fill(AIR.pcv); airLoss = false;
+    airTank.fill(AIR.pcv); S.airLoss = false;
   };
 
   // ── reststoffen: T-10001, F-10001 recirculatie, F-10002 transport, silo T-10002 ──
@@ -344,6 +354,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   kit.ai('SAL-10004', 'V-10002 speed monitor (SS-10004)', U.RES, '-', 0, 1, [W('WARNING', 'LO_ALM', 0.5)], () => sw(res.out.turning.recircFeed), 0, 1).limits.gate = () => runFor(m10002) >= RUN_GATE;
   // FD 02.5 ARE: toerental draaischuif = factor × toerental kalkdoseerschroef (145SIC-2550 = 145M084.SP1 × 145M122.1.RV)
   const ARE = { factor: 1.5 };
+  plant.state.add('fgtUnit.ARE', ARE);
   kit.ai('SIC-10002', 'V-10002 recirculation rotary valve speed (= factor × lime dosing screw speed)', U.RES, '%', 0, 100, [], () => 100 * res.inputs.recircSpeed, 0, 2);
   kit.ai('FI-10002', 'Recirculated residue to R-10001 (OTS)', U.RES, 't/h', 0, 3, [], () => 3.6 * res.out.recirc, 2, 10);
   kit.ai('FI-10001', 'Residue to fly ash silo (OTS)', U.RES, 't/h', 0, 5, [], () => 3.6 * res.out.transfer, 2, 10);
@@ -360,28 +371,22 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   kit.ai('LSH-10008', 'Truck full (bellow level switch)', U.SILO, '-', 0, 1, [], () => sw(res.out.truckFull), 0, 1);
   kit.ai('WI-10002', 'Loaded in truck (OTS)', U.SILO, 't', 0, 30, [], () => res.out.truckKg / 1000, 1, 2);
 
-  let lslT = 0;
-  let transferBatch = false;
   /** transport naar de silo in batches (OTS): start als LSL-10002 10 min vrij is en de vorige batch ≥ interval geleden
    *  startte; duurt max. `duration` s of tot LSL – zo houdt T-10001 een buffer voor de recirculatie.
    *  Zelfregelend interval (T-10001 heeft enkel LSH/LSL): eindigde de batch op LSL (te weinig residu), dan verdubbelt het
    *  interval (max. 4 h); eindigde ze op de duur, dan wordt het 10 % korter (min. 30 min). Zo volgt het transport de
    *  residuproductie (die met de afvaldoorzet en de kalkdosering verandert) zonder de trechter leeg te trekken. */
   const TRANSFER = { delay: 600, duration: 300, iMin: 1800, iMax: 14400 };
-  let interval = 2 * 3600;
-  let batchT = 1e9;
-  let lslOnT = 0;
   const recircLine = new ConveyLine({
     name: 'Recirculation F-10002', pressure: () => pt02.pv, pAL: 150, pSLL: 80, pAH: 700, pAHH: 1200, turning: () => res.out.turning.recircFeed,
     startBlock: () => (env.idfRunning() ? null : 'ID fan not running'),
     // LSL-10002 stopt de recirculatie pas als de trechter echt leeg loopt (2 min), zodat een transportbatch ze niet onderbreekt
-    hold: () => (lslOnT > 120 ? 'T-10001 low (LSL-10002)' : null),
+    hold: () => (S.lslOnT > 120 ? 'T-10001 low (LSL-10002)' : null),
   }, m10005, m10002);
-  let lineSteps = true;
   const transferLine = new ConveyLine({
     name: 'Transport to silo F-10001', pressure: () => pt01.pv, pAL: 200, pSLL: 100, pAH: 900, pAHH: 1400, turning: () => res.out.turning.transferFeed,
     // de recirculatie heeft voorrang: transport in batches – start als LSL-10002 10 min vrij is, stopt op LSL
-    hold: () => (res.out.siloHigh ? 'silo full (LSH-10003)' : !transferBatch ? 'batch: waiting (T-10001 buffer for recirculation)' : null),
+    hold: () => (res.out.siloHigh ? 'silo full (LSH-10003)' : !S.transferBatch ? 'batch: waiting (T-10001 buffer for recirculation)' : null),
   }, m10004, m10001);
   /** uitladen naar de vrachtwagen (lokaal bedieningspaneel) */
   const loading = {
@@ -389,17 +394,17 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
     start(): void { for (const d of [m10008, xv10001, m10006, m10007]) d.casCommand(1); loading.state = 'LOADING'; },
     stop(): void { for (const d of [m10006, m10007, xv10001, m10008]) d.casCommand(0); loading.state = 'IDLE'; },
   };
+  plant.state.add('fgtUnit.loading', loading);
 
   // ── GGH / quench / scrubber ──
-  const scrub = buildScrubberUnit(plant, fgt, flowing);
+  const scrub = buildScrubberUnit(ctx, { fgt }, { gasFlowing: flowing });
   const { quenchPumps, scrubberPumps } = scrub;
 
   // ── SIS ──
-  let tBhh = 0;
   const trip = (): string | null => {
     const q = scrub.trip();
     if (q) return q;
-    if (tBhh >= 5) return 'FGT: EV cooler outlet TIAS-09008 > 260 °C (2oo3)';
+    if (S.tBhh >= 5) return 'FGT: EV cooler outlet TIAS-09008 > 260 °C (2oo3)';
     return null;
   };
 
@@ -407,6 +412,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   // toerentalbewaking pas actief als de motor ≥ RUN_GATE s draait (aanloop van de cellensluis, zoals een DCS-startvertraging)
   const RUN_GATE = 10;
   const runT = new Map<DiscreteDevice, number>();
+  plant.state.add('fgtUnit.runT', runT);
   const runFor = (d: DiscreteDevice): number => runT.get(d) ?? 0;
   const write = (dt: number): void => {
     for (const d of [m10003, m10001, m10002]) runT.set(d, d.sp === 1 && d.position > 0.9 ? runFor(d) + dt : 0);
@@ -419,12 +425,20 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
     else if ((lvl.pv > QW_SP.levelClose || lvl.pv > QW_SP.levelSHH) && xv09001.target === 'AUTO' && xv09001.sp === 1) xv09001.setSp(0);
     qw.inputs.makeup = xv09001.position > 0.5;
     qw.inputs.pumps = [run(qwPumps[0]), run(qwPumps[1])];
+    {
+      const n = qw.inputs.pumps.filter(Boolean).length;
+      qwPumpModels.forEach((pm, k) => { pm.running = qw.inputs.pumps[k]; pm.q = n ? (qw.out.pumpFlow * 3.6) / n : 0; pm.npsha = 1 + (4 * qw.out.levelPct) / 100; pm.step(dt); });
+      const r = qwPumpModels.filter((pm) => pm.running);
+      const healthy = r.every((pm) => pm.headFactor === 1 && pm.clogging === 0);
+      qw.inputs.pumpHead = r.length && !healthy ? Math.max(...r.map((pm) => pm.headFactor)) : undefined;
+      qw.inputs.pumpClog = r.length && !healthy ? Math.min(...r.map((pm) => pm.clogging)) : undefined;
+    }
     qw.inputs.spill = header.out / 100;
     // persdruk SLL: reservepomp starten (na 5 s)
-    headerLowT = qwPumps.some(run) && pt14.pv < QW_SP.headerSLL ? headerLowT + dt : 0;
-    if (headerLowT > 5) { const sb = qwPumps.find((p) => !run(p) && p.sp === 0); if (sb) sb.setSp(1); headerLowT = 0; }
+    S.headerLowT = qwPumps.some(run) && pt14.pv < QW_SP.headerSLL ? S.headerLowT + dt : 0;
+    if (S.headerLowT > 5) { const sb = qwPumps.find((p) => !run(p) && p.sp === 0); if (sb) sb.setSp(1); S.headerLowT = 0; }
     // reagentia (doseerschroef volgt de uitgang)
-    lime.pre(dt, lineSteps);
+    lime.pre(dt);
     res.inputs.recircSpeed = Math.min(1, ARE.factor * lime.screwSpeed());
     bic.set((bic.p.out / 100) * 1200); carbon.set((carbon.p.out / 100) * 20);
     r.inputs.lime = fgt.lime.out.delivered;
@@ -443,19 +457,19 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
       if (b.out.tShell[k] < 130) ehOn[k] = true; else if (b.out.tShell[k] > 150) ehOn[k] = false;
       b.inputs.preheat[k] = ehOn[k];
     }
-    for (let gI = 0; gI < 2; gI++) airTank[gI] += ((airLoss ? 0 : AIR.pcv) - airTank[gI]) * Math.min(1, dt / AIR.tau);
+    for (let gI = 0; gI < 2; gI++) airTank[gI] += ((S.airLoss ? 0 : AIR.pcv) - airTank[gI]) * Math.min(1, dt / AIR.tau);
     hgf.stepDt(dt);
     ash.stepDt(dt);
     cleaning.stepDt(dt);
     // reststoffen
-    lslT = res.out.lsLow ? 0 : lslT + dt;
-    lslOnT = res.out.lsLow ? lslOnT + dt : 0;
-    batchT += dt;
-    if (transferBatch && (res.out.lsLow || batchT >= TRANSFER.duration)) {
-      transferBatch = false;
-      interval = res.out.lsLow ? Math.min(TRANSFER.iMax, interval * 2) : Math.max(TRANSFER.iMin, interval * 0.9);
-    } else if (!transferBatch && lslT >= TRANSFER.delay && batchT >= interval) { transferBatch = true; batchT = 0; }
-    if (lineSteps) { recircLine.step(dt); transferLine.step(dt); }
+    S.lslT = res.out.lsLow ? 0 : S.lslT + dt;
+    S.lslOnT = res.out.lsLow ? S.lslOnT + dt : 0;
+    S.batchT += dt;
+    if (S.transferBatch && (res.out.lsLow || S.batchT >= TRANSFER.duration)) {
+      S.transferBatch = false;
+      S.interval = res.out.lsLow ? Math.min(TRANSFER.iMax, S.interval * 2) : Math.max(TRANSFER.iMin, S.interval * 0.9);
+    } else if (!S.transferBatch && S.lslT >= TRANSFER.delay && S.batchT >= S.interval) { S.transferBatch = true; S.batchT = 0; }
+    if (S.lineSteps) { recircLine.step(dt); transferLine.step(dt); }
     else for (const [l, d] of [[recircLine, m10002], [transferLine, m10001]] as const) if (d.target === 'CAS') d.casSp = l.cfg.hold?.() ? 0 : 1; // inloop zonder AI's
     if (loading.state === 'LOADING' && res.out.truckFull) { for (const d of [m10006, m10007, xv10001, m10008]) d.casCommand(0); loading.state = 'TRUCK FULL'; }
     Object.assign(res.inputs, {
@@ -463,7 +477,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
       loading: run(m10006) && run(m10007) && xv10001.position > 0.9 && run(m10008),
     });
     scrub.pre(dt);
-    tBhh = ts.filter((a) => a.pv > FGT_SIS.evTHH).length >= 2 ? tBhh + dt : 0;
+    S.tBhh = ts.filter((a) => a.pv > FGT_SIS.evTHH).length >= 2 ? S.tBhh + dt : 0;
   };
 
   /** eenvoudige PI voor de inloop van de begintoestand (zonder plant-tick) */
@@ -474,14 +488,18 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
   };
 
   return {
+    name: 'FGT-CTRL',
+    description: 'Rookgasreiniging: EV-koeler, reactor, doekfilter, residu, kalk, wasser',
     recircLine, transferLine, loading, tic, limeFic: lime.fic, lime, bicFic: bic.p, soxAic, carbonFic: carbon.p, header, qwPumps, cleaning, ash, hgf, oos, releaseBlock, scrub,
     isolated: (k: number) => xvOut[k].position < 0.05 && xvIn[k].position < 0.05 && gates[k].position < 0.05 && screws[k].position < 0.05,
     hgfStart: () => hgf.start(),
-    initiateClean: () => cleaning.initiate(), compMode, setCompMode, airTank, quenchPumps, scrubberPumps,
-    setAirLoss: (v: boolean) => { airLoss = v; },
+    initiateClean: () => cleaning.initiate(), compMode, setCompMode, airTank, quenchPumps, scrubberPumps, pumpModels: [...qwPumpModels, ...scrub.pumpModels],
+    setAirLoss: (v: boolean) => { S.airLoss = v; },
     trip,
     pre: (dt: number) => write(dt),
-    initHot(gas) {
+    initHot(ic) {
+      const gas = ic.flueGas;
+      if (!gas) throw new Error('FGT initHot: het rookgas aan de inlaat (flueGas) ontbreekt');
       g.init(195, 190);
       b.init(185, { ash: 0.25, Na2CO3: 0.05, NaCl: 0.1, Na2SO4: 0.1, CaOH2: 0.01 });
       // samenstelling ≈ evenwicht bij de minimumspui (AIC-12002 ≈ 70 mS/cm < SP 80)
@@ -500,8 +518,8 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
       lime.initHot();
       // zonder plant-tick bewegen de apparaten niet: CAS-setpunt direct doorzetten
       const sync = (): void => { for (const d of [m10003, m10001, m10002, m10004, m10005, ...xvIn, ...xvOut, ...screws, m11007, m11008, m11009, ...lime.devices]) if (d.target === 'CAS') { d.sp = d.casSp; d.position = d.sp; } };
-      lslT = 0; transferBatch = false; batchT = 0;
-      lineSteps = false;
+      S.lslT = 0; S.transferBatch = false; S.batchT = 0;
+      S.lineSteps = false;
       for (let k = 0; k < 900; k++) {
         const dt = 2;
         sync();
@@ -515,10 +533,11 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
       }
       tic.ix = tic.out - ticFf();
       scrub.endInit();
-      lineSteps = true;
-      tBhh = 0;
+      S.lineSteps = true;
+      S.tBhh = 0;
     },
-    initCold(tAmb: number) {
+    initCold(ic) {
+      const tAmb = ic.tAmb;
       g.init(tAmb, tAmb);
       b.init(tAmb);
       s.init(tAmb, {});
@@ -528,7 +547,7 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
       header.out = header.ix = 60;
       soxAic.out = soxAic.ix = 0;
       bic.p.sp = 0; bic.p.out = bic.p.ix = 0;
-      scrub.initCold(tAmb);
+      scrub.initCold({ tAmb });
       res.init(0.2, RESIDUE_COMP, 30000, tAmb);
       recircLine.setStopped(); transferLine.setStopped(); loading.stop();
       filterInService(); ash.setStopped(); hgf.setStopped(); cleaning.start = false;
@@ -554,5 +573,5 @@ export function buildFgtUnit(plant: Plant, fgt: FgtTrain, env: FgtEnv = { idfRun
 function fgtInletOf(fgt: FgtTrain, gas: { n: ArrayLike<number>; t: number; p?: number }): FlueStream {
   // zelfde aanvulling als FgtTrain.stepGas, zonder te stappen
   const n = Float64Array.from(gas.n);
-  return { n, t: gas.t, p: gas.p ?? 1.0, tr: { SO3: 0, HBr: 0, Hg0: 0, Hg2: 0, PCDD: 0 }, s: { ...fgt.at.inlet.s }, liq: 0 };
+  return { n, t: gas.t, p: gas.p ?? 1.0, tr: { SO3: 0, HBr: 0, Hg0: 0, Hg2: 0, PCDD: 0, NO: 0, NO2: 0, NH3: 0 }, s: { ...fgt.at.inlet.s }, liq: 0 };
 }

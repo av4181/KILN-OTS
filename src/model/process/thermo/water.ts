@@ -32,6 +32,7 @@
  * Verschil met Bertsch: buiten het geldigheidsgebied geven de functies geen tekst terug maar gooien ze een RangeError,
  * en de omkeerfuncties geven altijd {t, x} terug (x = null in het eenfasegebied) in plaats van x óf t.
  */
+import { activeSolverStats, brent } from '../../core/roots';
 
 // ── constanten ──────────────────────────────────────────────────────────────────────────────────────────────────────
 /** specifieke gasconstante van water [kJ/(kg·K)] */
@@ -465,28 +466,12 @@ export function sigma(t: number): number {
 /** resultaat van een omkeerfunctie: t [°C] en x (null in het eenfasegebied, 0…1 in het tweefasegebied) */
 export interface TX { t: number; x: number | null }
 
-/** monotone wortel van f op [a, b] (Illinois-variant van regula falsi, met bisectie als vangnet) */
-function solveMonotone(f: (x: number) => number, a: number, b: number, tol: number): number {
-  let fa = f(a), fb = f(b);
-  if (fa === 0) return a;
-  if (fb === 0) return b;
-  if (fa * fb > 0) throw new WaterRangeError('omkeerfunctie: waarde buiten het geldigheidsgebied');
-  let side = 0;
-  for (let it = 0; it < 200; it++) {
-    let c = (a * fb - b * fa) / (fb - fa);
-    if (!(c > Math.min(a, b) && c < Math.max(a, b))) c = 0.5 * (a + b);
-    const fc = f(c);
-    if (Math.abs(b - a) < tol || fc === 0) return c;
-    if (fc * fb < 0) {
-      a = b; fa = fb; b = c; fb = fc; side = 0;
-    } else {
-      b = c; fb = fc;
-      if (side === -1) fa /= 2;
-      side = -1;
-    }
-    if (Math.abs(b - a) < tol) return 0.5 * (a + b);
-  }
-  return 0.5 * (a + b);
+/** monotone wortel van f op [a, b] (core/roots: Brent); zonder tekenwissel ligt de waarde buiten het geldigheidsgebied */
+function solveMonotone(f: (x: number) => number, a: number, b: number, tol: number, name: string): number {
+  const r = brent(f, a, b, { xtol: tol, maxIter: 200, name, report: false });
+  if (r.reason === 'no-bracket' || r.reason === 'non-finite') throw new WaterRangeError('omkeerfunctie: waarde buiten het geldigheidsgebied');
+  activeSolverStats().record(name, 'brent', r.converged, r.reason, r.iterations, Math.abs(r.fx), r.x);
+  return r.x;
 }
 
 /** T(p, y) voor een grootheid y die langs een isobaar monotoon stijgt met T (h of s) */
@@ -500,10 +485,10 @@ function invertPT(p: number, y: number, pick: (st: WaterState) => number, name: 
     const [l, g] = satPair(p);
     const yl = pick(l), yg = pick(g);
     if (y >= yl && y <= yg) return { t: Ts - TK, x: (y - yl) / (yg - yl) };
-    if (y < yl) return { t: solveMonotone((T) => fT(T, true), T_MIN, Ts, 1e-7) - TK, x: null };
-    return { t: solveMonotone((T) => fT(T, false), Ts, tMax, 1e-7) - TK, x: null };
+    if (y < yl) return { t: solveMonotone((T) => fT(T, true), T_MIN, Ts, 1e-7, `water.${name}`) - TK, x: null };
+    return { t: solveMonotone((T) => fT(T, false), Ts, tMax, 1e-7, `water.${name}`) - TK, x: null };
   }
-  return { t: solveMonotone((T) => fT(T), T_MIN, tMax, 1e-7) - TK, x: null };
+  return { t: solveMonotone((T) => fT(T), T_MIN, tMax, 1e-7, `water.${name}`) - TK, x: null };
 }
 
 /** temperatuur [°C] en dampgehalte bij (p [bar], h [kJ/kg]) (Bertsch: T_h) */

@@ -34,7 +34,8 @@ import type { DiscreteDevice } from '../model/control/discrete';
 import type { AnalogInput } from '../model/control/ai';
 import type { RotaryKilnPlant } from '../model/process/plant/plant';
 import type { WaterSteamCycle } from '../model/process/boiler/waterSteam';
-import { VALVE_CFG, W, dcsKit } from './dcsKit';
+import { VALVE_CFG, W } from './dcsKit';
+import type { ControlUnit, UnitContext } from './unit';
 
 const BARG = 1.01325;
 /** last waaronder de driepuntsregeling naar éénpunts schakelt [t/h] (met hysterese tot 1,5×) */
@@ -48,7 +49,7 @@ export const BOILER_SIS = { pSHH: 43.5, lSLL: -250, lSHH: 200, delay: { level: 3
 /** DCS-startvoorwaarde branders: trommelniveau boven AL */
 export const BOILER_START_LEVEL = -100;
 
-export interface BoilerUnit {
+export interface BoilerUnit extends ControlUnit {
   licas: Pid;
   fic: Pid;
   picas: Pid;
@@ -72,8 +73,9 @@ export interface BoilerUnit {
   units: { drum: string[]; boiler: string[]; bdv: string[] };
 }
 
-export function buildBoilerUnit(plant: Plant, k: RotaryKilnPlant, ws: WaterSteamCycle): BoilerUnit {
-  const kit = dcsKit(plant);
+export function buildBoilerUnit(ctx: UnitContext, proc: { k: RotaryKilnPlant; ws: WaterSteamCycle }): BoilerUnit {
+  const { plant, kit } = ctx;
+  const { k, ws } = proc;
   const U = { DRUM: 'G-08001', BOILER: 'B-08001', BDV: 'T-08001' };
   const b = ws.boiler;
   const lv = (): number => b.out.drum.levelMm;
@@ -103,11 +105,11 @@ export function buildBoilerUnit(plant: Plant, k: RotaryKilnPlant, ws: WaterSteam
   const fi = kit.ai('FI-07001', 'Boiler feedwater flow (FT-07001)', U.DRUM, 't/h', 0, 25, [], () => 3.6 * b.out.feedwater.m, 2, 1);
   const licas = kit.pid('LICAS-08002', 'Steam drum level control (LT-08002) → FIC-07001', U.DRUM, 'mm', -400, 400, () => ok(lt2), lvlSpecs, { kp: 4, ti: 600, direct: false }, { sp: 0, out: 50, mode: 'AUTO' });
   const fic = kit.pid('FIC-07001', 'Boiler feedwater flow (FT-07001) → FCV-08001 (OTS tag)', U.DRUM, 't/h', 0, 25, () => ok(fi), [], { kp: 0.4, ti: 8, direct: false }, { sp: 0, out: 30, mode: 'CAS' });
-  let three = false;
-  const casSp = (): number => (three ? fy.pv + ((licas.out - 50) / 50) * LEVEL_TRIM : (licas.out / 100) * ONE_ELEMENT_MAX);
+  const S = plant.state.add('boilerUnit', { three: false, tSL: 0, tSH: 0, tPH: 0, cause: null as string | null, sootT: 0 });
+  const casSp = (): number => (S.three ? fy.pv + ((licas.out - 50) / 50) * LEVEL_TRIM : (licas.out / 100) * ONE_ELEMENT_MAX);
   fic.casSpProvider = casSp;
   // IMAN-equivalent: staat FIC-07001 niet in CAS, dan volgt de niveau-uitgang het FIC-SP (inverse van casSp) → stootvrij
-  const invSp = (sp: number): number => Math.min(100, Math.max(0, three ? 50 + ((sp - fy.pv) / LEVEL_TRIM) * 50 : (100 * sp) / ONE_ELEMENT_MAX));
+  const invSp = (sp: number): number => Math.min(100, Math.max(0, S.three ? 50 + ((sp - fy.pv) / LEVEL_TRIM) * 50 : (100 * sp) / ONE_ELEMENT_MAX));
   licas.track = () => (fic.actual === 'CAS' ? null : invSp(fic.sp));
   // ── stoomzijde ──
   const picas = kit.pid('PICAS-08001B', 'Steam drum pressure (PT-08001B) → PCV-08001 / PCV-08002 (split range)', U.DRUM, 'barg', 0, 60, () => ok(ptB), [W('WARNING', 'HI_ALM', 41.5), W('CRITICAL', 'HI_HI_ALM', BOILER_SIS.pSHH)], { kp: 5, ti: 40, direct: true }, { sp: 39.5, out: 0, mode: 'AUTO' });
@@ -153,13 +155,12 @@ export function buildBoilerUnit(plant: Plant, k: RotaryKilnPlant, ws: WaterSteam
   kit.ai('TI-08009', 'Blowdown vessel drain temperature (TI-08009, OTS display)', U.BDV, 'degC', 0, 120, [W('WARNING', 'HI_ALM', 60)], () => ws.bdv.out.t, 0, 20);
 
   // ── SIS-logica ──
-  let tSL = 0, tSH = 0, tPH = 0;
-  let cause: string | null = null;
-  let sootT = 0;
   return {
+    name: 'BOILER-CTRL',
+    description: 'Ketel B-08001: trommelniveau, stoomdruk, beveiligingen',
     licas, fic, picas, tic12, lica07, hcCbd, xvRendering, xvPreheater, xvIbd, xvSoot,
-    threeElement: () => three,
-    trip: () => cause,
+    threeElement: () => S.three,
+    trip: () => S.cause,
     startPermit: () => lt1.pv > BOILER_START_LEVEL && lt2.pv > BOILER_START_LEVEL,
     level: lv,
     units: {
@@ -169,21 +170,21 @@ export function buildBoilerUnit(plant: Plant, k: RotaryKilnPlant, ws: WaterSteam
     },
     pre(dt: number): void {
       // SIS: stemming + vertraging
-      tSL = slVotes() >= 2 ? tSL + dt : 0;
-      tSH = shVotes() >= 1 ? tSH + dt : 0;
-      tPH = phVotes() >= 1 ? tPH + dt : 0;
-      cause = tPH >= BOILER_SIS.delay.pressure ? 'Steam drum pressure high-high PIAS-08001 (1oo2, SIS)'
-        : tSL >= BOILER_SIS.delay.level ? 'Steam drum level low-low LIAS-08012 (2oo3, SIS)'
-          : tSH >= BOILER_SIS.delay.level ? 'Steam drum level high-high LIAS-08013 (1oo2, SIS)' : null;
+      S.tSL = slVotes() >= 2 ? S.tSL + dt : 0;
+      S.tSH = shVotes() >= 1 ? S.tSH + dt : 0;
+      S.tPH = phVotes() >= 1 ? S.tPH + dt : 0;
+      S.cause = S.tPH >= BOILER_SIS.delay.pressure ? 'Steam drum pressure high-high PIAS-08001 (1oo2, SIS)'
+        : S.tSL >= BOILER_SIS.delay.level ? 'Steam drum level low-low LIAS-08012 (2oo3, SIS)'
+          : S.tSH >= BOILER_SIS.delay.level ? 'Steam drum level high-high LIAS-08013 (1oo2, SIS)' : null;
       // driepunts ↔ éénpunts met hysterese, stootvrij (de niveau-uitgang wordt herberekend voor hetzelfde FIC-SP)
-      const want = three ? fy.pv > ONE_ELEMENT_BELOW : fy.pv > 1.5 * ONE_ELEMENT_BELOW;
-      if (want !== three) {
+      const want = S.three ? fy.pv > ONE_ELEMENT_BELOW : fy.pv > 1.5 * ONE_ELEMENT_BELOW;
+      if (want !== S.three) {
         const sp0 = casSp();
-        three = want;
+        S.three = want;
         const o = invSp(sp0);
         licas.ix += o - licas.out;
         licas.out = o;
-        plant.journal.add({ type: 'EVENT', category: 'PROCESS', area: plant.ctx.area, node: plant.ctx.node, unit: U.DRUM, module: 'LICAS-08002', moduleDesc: 'Steam drum level control', parameter: 'STRATEGY', state: three ? '3-ELEMENT' : '1-ELEMENT', desc1: `FY-08001 ${fy.pv.toFixed(1)} t/h` });
+        plant.journal.add({ type: 'EVENT', category: 'PROCESS', area: plant.ctx.area, node: plant.ctx.node, unit: U.DRUM, module: 'LICAS-08002', moduleDesc: 'Steam drum level control', parameter: 'STRATEGY', state: S.three ? '3-ELEMENT' : '1-ELEMENT', desc1: `FY-08001 ${fy.pv.toFixed(1)} t/h` });
       }
       // geen voedingspomp: FIC volgt de klepstand (geen windup)
       fic.track = () => (ws.pumpRunning ? null : fic.out);
@@ -199,13 +200,13 @@ export function buildBoilerUnit(plant: Plant, k: RotaryKilnPlant, ws: WaterSteam
       i.cbd = hcCbd.out / 100;
       i.tcv08003 = lica07.out / 100;
       // roetblazen: 60 s stoom op de roetblazers reinigt de ketel
-      sootT = xvSoot.position > 0.9 ? sootT + dt : 0;
-      if (sootT >= 60) {
+      S.sootT = xvSoot.position > 0.9 ? S.sootT + dt : 0;
+      if (S.sootT >= 60) {
         b.sootblow();
-        sootT = -1e9;
+        S.sootT = -1e9;
         plant.journal.add({ type: 'EVENT', category: 'PROCESS', area: plant.ctx.area, node: plant.ctx.node, unit: U.BOILER, module: 'XV-08005', moduleDesc: 'Soot blowers', parameter: 'SOOTBLOW', state: 'DONE', desc1: 'All heating surfaces cleaned' });
       }
-      if (xvSoot.sp === 0) sootT = 0;
+      if (xvSoot.sp === 0) S.sootT = 0;
     },
     post(): void {
       /* klepstanden volgen hun commando (geen eindschakelaars op de P&ID) */

@@ -8,10 +8,13 @@
  *  - Fan       : ventilator met kwadratische karakteristiek, affiniteitswetten (Δp ∝ n²·ρ), VSD-ramp, start/stop, trip.
  *  - Source    : opgelegde massabron (gasproductie door verbranding/verdamping in een knoop).
  */
+import { newtonSystem } from '../../core/roots';
+import { DEFAULT_SOLVER, type NetworkReport, type NonConvergence, type SolverSettings } from '../../core/networks';
 import { PressNode, type FlowElement, type FlowEval, type MalfunctionDef, type Malfunctional } from './network';
 
 import { opening, type Charact } from './valve';
 import { clamp } from '../core/units';
+import { ActuatorFaults } from '../core/actuator';
 
 export class GasNode extends PressNode {
   constructor(tag: string, p0: number, volume: number, rho = 1.2) {
@@ -110,6 +113,8 @@ export class Damper extends GasElement implements Malfunctional {
   stuck = false;
   /** malfunctie: inwendig lek (doorlaat bij gesloten klep) [m²] */
   leakAv = 0;
+  /** standaardstoringen van de aandrijving (vast op stand, traag, stiction, positionerafwijking) */
+  readonly faults = new ActuatorFaults();
   private cfg: Required<DamperCfg>;
   constructor(tag: string, c: DamperCfg) {
     super(tag);
@@ -134,7 +139,8 @@ export class Damper extends GasElement implements Malfunctional {
     if (this.stuck) return;
     let target = this.airFail ? this.cfg.failPos : clamp(this.cmd, 0, 1);
     if (this.cfg.onOff) target = target >= 0.5 ? 1 : 0;
-    const step = dt / Math.max(0.1, this.cfg.strokeTime);
+    target = this.faults.target(target, this.pos);
+    const step = dt / Math.max(0.1, this.cfg.strokeTime * this.faults.slow);
     this.pos += clamp(target - this.pos, -step, step);
   }
   eval(dp: number): FlowEval {
@@ -145,14 +151,18 @@ export class Damper extends GasElement implements Malfunctional {
       { id: 'airFail', label: 'Instrumentenlucht weg (naar fail-positie)', min: 0, max: 1, default: 0 },
       { id: 'stuck', label: 'Klep vast', min: 0, max: 1, default: 0 },
       { id: 'leak', label: 'Inwendig lek (doorlaat dicht)', min: 0, max: this.cfg.avMax * 0.05, default: 0, unit: 'm²' },
+      ...this.faults.defs(),
     ];
   }
   setMalfunction(id: string, v: number): void {
+    if (this.faults.set(id, v)) return;
     if (id === 'airFail') this.airFail = v >= 0.5;
     else if (id === 'stuck') this.stuck = v >= 0.5;
     else if (id === 'leak') this.leakAv = Math.max(0, v);
   }
   getMalfunction(id: string): number {
+    const f = this.faults.get(id);
+    if (f !== undefined) return f;
     return id === 'airFail' ? +this.airFail : id === 'stuck' ? +this.stuck : id === 'leak' ? this.leakAv : 0;
   }
 }
@@ -254,11 +264,26 @@ export class Fan extends GasElement implements Malfunctional {
  * debietgradiënten en sterk niet-lineaire ventilatorcurves → itereren tot de massabalans per knoop sluit.
  *   K_i·(p_i − p_i⁰)/dt = Σ_in m_k(p) − Σ_uit m_k(p)
  */
-export class GasNetwork {
+export class GasNetwork implements NetworkReport {
   nodes: PressNode[] = [];
   elements: FlowElement[] = [];
   iterations = 0;
   residual = 0;
+  worstNode: string | null = null;
+  converged = true;
+  failures = 0;
+  backtracks = 0;
+  /** solverinstellingen (K-Spice PressureFlowNetwork: MaxIterations, tolerantie, MaxStep, drukgrenzen, line search) */
+  settings: SolverSettings = { ...DEFAULT_SOLVER };
+  /** melding bij een tijdstap zonder convergentie (Runtime error message options) */
+  onNonConvergence: ((e: NonConvergence) => void) | null = null;
+  constructor(readonly name = 'NET') {}
+  get nodeCount(): number {
+    return this.nodes.filter((n) => !n.fixed).length;
+  }
+  get elementCount(): number {
+    return this.elements.length;
+  }
   addNode<T extends PressNode>(n: T): T {
     this.nodes.push(n);
     return n;
@@ -267,85 +292,71 @@ export class GasNetwork {
     this.elements.push(e);
     return e;
   }
-  step(dt: number, maxIt = 25, tolKg = 1e-4): void {
+  /**
+   * Eén tijdstap: Newton-Raphson (core/roots newtonSystem) tot het grootste knoopresidu kleiner is dan de tolerantie.
+   * Neemt een volle stap het residu niet genoeg af (bv. rond nuldebiet, waar de debietkarakteristiek S-vormig is), dan
+   * wordt teruggestapt langs de Newton-richting (line search met backtracking, Numerical Recipes; K-Spice
+   * PressureFlowNetwork 3.3).
+   * De argumenten overschrijven de instellingen voor deze ene stap (compatibel met bestaande oproepen).
+   */
+  step(dt: number, maxIt = this.settings.maxIterations, tolKg = this.settings.tolerance): void {
+    const S = this.settings;
     for (const e of this.elements) e.prepare(dt);
     const free = this.nodes.filter((n) => !n.fixed);
     const idx = new Map<PressNode, number>();
     free.forEach((n, i) => idx.set(n, i));
-    const N = free.length;
     const p0 = free.map((n) => n.p);
     const kc = free.map((n) => n.kcomp / dt);
-    let it = 0;
-    let res = 0;
-    for (; it < maxIt; it++) {
-      const A = Array.from({ length: N }, () => new Float64Array(N));
-      const r = new Float64Array(N); // residu: Σin − Σuit − K(p−p0)
+    const x = Float64Array.from(p0);
+    // residu r_i = K_i(p_i − p_i⁰)/dt + Σuit m − Σin m; Jacobiaan ∂r/∂p: +g op de diagonaal, −g naar de buurknoop
+    const evaluate = (xv: Float64Array, r: Float64Array, J: Float64Array[]): void => {
       free.forEach((n, i) => {
-        r[i] = -kc[i] * (n.p - p0[i]);
-        A[i][i] += kc[i];
+        n.p = xv[i];
+        r[i] = kc[i] * (xv[i] - p0[i]);
+        J[i][i] += kc[i];
       });
       for (const e of this.elements) {
-        const dp = e.from.p - e.to.p;
-        const ev = e.eval(dp);
+        const ev = e.eval(e.from.p - e.to.p);
         e.m = ev.m;
         const i = idx.get(e.from);
         const j = idx.get(e.to);
         if (i !== undefined) {
-          r[i] -= ev.m;
-          A[i][i] += ev.g;
-          if (j !== undefined) A[i][j] -= ev.g;
+          r[i] += ev.m;
+          J[i][i] += ev.g;
+          if (j !== undefined) J[i][j] -= ev.g;
         }
         if (j !== undefined) {
-          r[j] += ev.m;
-          A[j][j] += ev.g;
-          if (i !== undefined) A[j][i] -= ev.g;
+          r[j] -= ev.m;
+          J[j][j] += ev.g;
+          if (i !== undefined) J[j][i] -= ev.g;
         }
       }
-      res = 0;
-      for (let i = 0; i < N; i++) res = Math.max(res, Math.abs(r[i]));
-      if (res < tolKg) break;
-      const dP = solveDense(A, r);
-      // demping: max. 300 Pa per iteratie
-      let mx = 0;
-      for (let i = 0; i < N; i++) mx = Math.max(mx, Math.abs(dP[i]));
-      const f = mx > 300 ? 300 / mx : 1;
-      free.forEach((n, i) => {
-        n.p = Math.max(5e4, n.p + f * dP[i]);
-      });
+    };
+    const res = newtonSystem(x, evaluate, {
+      name: this.name,
+      report: false, // het netwerk meldt zelf (NetworkRegistry)
+      maxIterations: maxIt,
+      tolerance: tolKg,
+      maxStep: S.maxStep,
+      lower: S.minPressure,
+      upper: S.maxPressure,
+      alpha: S.alpha,
+      maxBacktracks: S.maxBacktracks,
+    });
+    free.forEach((n, i) => { n.p = x[i]; });
+    this.iterations = res.iterations;
+    this.residual = res.residual;
+    this.backtracks = res.backtracks;
+    this.converged = res.converged;
+    this.worstNode = res.worst >= 0 ? free[res.worst].tag : null;
+    if (!this.converged) {
+      this.failures++;
+      this.onNonConvergence?.({ network: this.name, residual: res.residual, worstNode: this.worstNode, iterations: res.iterations });
     }
-    this.iterations = it;
-    this.residual = res;
     for (const nd of this.nodes) nd.netFlow = 0;
     for (const e of this.elements) {
       e.from.netFlow -= e.m;
       e.to.netFlow += e.m;
     }
   }
-}
-
-function solveDense(A: Float64Array[], b: Float64Array): Float64Array {
-  const n = b.length;
-  const M = A.map((row, i) => {
-    const r = new Float64Array(n + 1);
-    r.set(row);
-    r[n] = b[i];
-    return r;
-  });
-  for (let c = 0; c < n; c++) {
-    let piv = c;
-    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
-    [M[c], M[piv]] = [M[piv], M[c]];
-    const d = M[c][c] || 1e-30;
-    for (let r = c + 1; r < n; r++) {
-      const f = M[r][c] / d;
-      if (f !== 0) for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
-    }
-  }
-  const x = new Float64Array(n);
-  for (let r = n - 1; r >= 0; r--) {
-    let s = M[r][n];
-    for (let k = r + 1; k < n; k++) s -= M[r][k] * x[k];
-    x[r] = s / (M[r][r] || 1e-30);
-  }
-  return x;
 }

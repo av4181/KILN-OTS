@@ -2,7 +2,8 @@
  * Rookgasstroom door de rookgasreiniging (FGT): gasvector (thermo.SPECIES, kmol/s) + sporen + vaste stof + druppels.
  *
  *  - gas:    O2 N2 CO2 H2O SO2 HCl HF (CO H2 CH4 C) – zoals in de kiln en de ketel [kmol/s]
- *  - sporen: SO3 en HBr [kmol/s], Hg0 (metallisch) en Hg2 (geoxideerd, HgCl2/HgBr2) [kg/s], PCDD/F [ng I-TEQ/s].
+ *  - sporen: SO3 en HBr [kmol/s], Hg0 (metallisch) en Hg2 (geoxideerd, HgCl2/HgBr2) [kg/s], PCDD/F [ng I-TEQ/s],
+ *            NO, NO2 en NH3 [kmol/s] (stikstofoxiden uit de verbranding, ammoniakslip van een DeNOx).
  *            Ze zijn te klein om de energie- of molbalans van het gas te beïnvloeden en worden daarom apart gedragen.
  *  - vaste stof [kg/s]: vliegas + reactieproducten + niet-gereageerd sorbens + gekristalliseerde zouten
  *  - druppels [kg/s]: niet-verdampt water (natte bodem van de koeltoren)
@@ -13,16 +14,17 @@
  * 2010/75 voor afvalverbranding 11 %), 0 °C / 1,01325 bar. SO3 telt bij SOx mee als SO2.
  */
 import { I, MW_VEC, MW, NS, V_MOL_N, hFlow, type Vec } from '../thermo/thermo';
+import { newtonSafe } from '../../core/roots';
 
 /** atmosferische druk [bar abs] */
 export const P_ATM_FGT = 1.01325;
 const P_ATM = P_ATM_FGT;
 
-export const TRACES = ['SO3', 'HBr', 'Hg0', 'Hg2', 'PCDD'] as const;
+export const TRACES = ['SO3', 'HBr', 'Hg0', 'Hg2', 'PCDD', 'NO', 'NO2', 'NH3'] as const;
 export type Trace = (typeof TRACES)[number];
 /** eenheid per spoor: kmol/s voor SO3/HBr, kg/s voor Hg, ng I-TEQ/s voor PCDD/F */
-export const TRACE_UNIT: Record<Trace, 'kmol' | 'kg' | 'ng'> = { SO3: 'kmol', HBr: 'kmol', Hg0: 'kg', Hg2: 'kg', PCDD: 'ng' };
-export const MW_TRACE = { SO3: 80.063, HBr: 80.912 } as const;
+export const TRACE_UNIT: Record<Trace, 'kmol' | 'kg' | 'ng'> = { SO3: 'kmol', HBr: 'kmol', Hg0: 'kg', Hg2: 'kg', PCDD: 'ng', NO: 'kmol', NO2: 'kmol', NH3: 'kmol' };
+export const MW_TRACE = { SO3: 80.063, HBr: 80.912, NO: 30.006, NO2: 46.006, NH3: 17.031 } as const;
 
 export const SOLIDS = [
   'ash', 'CaOH2', 'CaCl2', 'CaSO3', 'CaSO4', 'CaF2', 'CaBr2',
@@ -38,7 +40,7 @@ export const MW_SOLID: Record<Solid, number> = {
 export type Traces = Record<Trace, number>;
 export type Solids = Record<Solid, number>;
 
-export const zeroTraces = (): Traces => ({ SO3: 0, HBr: 0, Hg0: 0, Hg2: 0, PCDD: 0 });
+export const zeroTraces = (): Traces => ({ SO3: 0, HBr: 0, Hg0: 0, Hg2: 0, PCDD: 0, NO: 0, NO2: 0, NH3: 0 });
 export const zeroSolids = (): Solids => Object.fromEntries(SOLIDS.map((s) => [s, 0])) as Solids;
 export const solidsTotal = (s: Solids): number => SOLIDS.reduce((a, k) => a + s[k], 0);
 
@@ -113,22 +115,21 @@ export function mixInto(a: FlueStream, b: FlueStream): FlueStream {
   return a;
 }
 
-/** temperatuur bij voelbare enthalpie H [kW]: Newton op hFlow (snel en monotoon in het FGT-bereik) */
+/** temperatuur bij voelbare enthalpie H [kW]: Newton op hFlow (snel en monotoon in het FGT-bereik; core/roots) */
 export function solveGasT(n: ArrayLike<number>, H: number, guess = 150): number {
-  let t = guess;
-  for (let k = 0; k < 30; k++) {
-    const f = hFlow(n, t) - H;
-    const c = (hFlow(n, t + 0.5) - hFlow(n, t - 0.5)) || 1e-9;
-    const dt = f / c;
-    t -= Math.max(-200, Math.min(200, dt));
-    if (Math.abs(dt) < 1e-6) break;
-  }
-  return t;
+  return newtonSafe((t) => hFlow(n, t) - H, {
+    guess,
+    df: (t) => (hFlow(n, t + 0.5) - hFlow(n, t - 0.5)) || 1e-9,
+    maxStep: 200,
+    xtol: 1e-6,
+    maxIter: 30,
+    name: 'fgt.T(H)',
+  }).x;
 }
 
 // ── emissies ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export type EmissionKey = 'HCl' | 'SO2' | 'SOx' | 'HF' | 'HBr' | 'dust' | 'Hg' | 'PCDD' | 'CO';
+export type EmissionKey = 'HCl' | 'SO2' | 'SOx' | 'HF' | 'HBr' | 'dust' | 'Hg' | 'PCDD' | 'CO' | 'NOx' | 'NH3';
 
 /** omrekenfactor naar referentie-O2: c_ref = c_droog · (21 − O2ref)/(21 − O2droog) */
 export function refFactor(st: FlueStream, o2Ref: number): number {
@@ -151,6 +152,8 @@ export function emission(st: FlueStream, key: EmissionKey, o2Ref = 0.07): number
     case 'SOx': return mg((st.n[I.SO2] + st.tr.SO3) * MW.SO2);
     case 'HBr': return mg(st.tr.HBr * MW_TRACE.HBr);
     case 'CO': return mg(st.n[I.CO] * MW.CO);
+    case 'NOx': return mg((st.tr.NO + st.tr.NO2) * MW_TRACE.NO2); // als NO2 (IED)
+    case 'NH3': return mg(st.tr.NH3 * MW_TRACE.NH3);
     case 'dust': return mg(solidsTotal(st.s));
     case 'Hg': return mg(st.tr.Hg0 + st.tr.Hg2);
     case 'PCDD': return (st.tr.PCDD / v) * f;
@@ -163,7 +166,7 @@ export function fromEmission(st: FlueStream, c: number, o2Ref = 0.07): number {
   return f > 0 ? (c * nm3Dry(st)) / f / 1e6 : 0;
 }
 
-export const EMISSION_KEYS: EmissionKey[] = ['HCl', 'SO2', 'SOx', 'HF', 'HBr', 'dust', 'Hg', 'PCDD'];
+export const EMISSION_KEYS: EmissionKey[] = ['HCl', 'SO2', 'SOx', 'HF', 'HBr', 'dust', 'Hg', 'PCDD', 'NOx', 'NH3'];
 export function emissions(st: FlueStream, o2Ref = 0.07): Record<EmissionKey, number> {
   return Object.fromEntries(EMISSION_KEYS.map((k) => [k, emission(st, k, o2Ref)]).concat([['CO', emission(st, 'CO', o2Ref)]])) as Record<EmissionKey, number>;
 }

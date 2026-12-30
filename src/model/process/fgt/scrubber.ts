@@ -239,6 +239,8 @@ export class WetScrubber {
     const ntuQ = c.quench.ntuMass * rq;
     const yStar = (sp.pSO2 / Math.max(0.5, g.p)) * kmol(g); // kmol/s-equivalent bij evenwicht
     const absorb = (cur: number, f: number, star = 0): number => (cur - star) * (1 - Math.exp(-ntuQ * f));
+    /** NH3: als NH4⁺ gebonden zolang de pH onder ± 8,5 blijft; daarboven komt vrije NH3 terug vrij */
+    const fNH3 = sp.pH < 8.5 ? 1 : 0.3;
     if (Lq > 0) {
       let d = absorb(g.n[I.HCl], 1); g.n[I.HCl] -= d; abs.HCl += d;
       d = absorb(g.n[I.HF], 1); g.n[I.HF] -= d; abs.HF += d;
@@ -246,6 +248,8 @@ export class WetScrubber {
       d = absorb(g.n[I.SO2], 0.5, yStar); g.n[I.SO2] -= d; abs.SO2 += d;
       d = absorb(g.tr.SO3, 0.05); g.tr.SO3 -= d; abs.SO3 += d;
       g.tr.Hg2 *= Math.exp(-ntuQ * 0.5);
+      g.tr.NH3 -= absorb(g.tr.NH3, fNH3);
+      g.tr.NO2 -= absorb(g.tr.NO2, 0.05);
     }
     const tQ = g.t;
     // stof: de quench vangt het grootste deel van het reststof (zeer klein na het doekenfilter)
@@ -267,6 +271,9 @@ export class WetScrubber {
       g.tr.Hg2 *= Math.exp(-ntu * f.Hg2);
       g.tr.Hg0 *= Math.exp(-ntu * f.Hg0);
       g.tr.PCDD *= Math.exp(-ntu * f.PCDD);
+      // ammoniak (slip van een DeNOx) lost goed op in een neutrale tot zure wasvloeistof; NO2 matig, NO niet
+      g.tr.NH3 *= Math.exp(-ntu * fNH3);
+      g.tr.NO2 *= Math.exp(-ntu * 0.1);
       for (const s of Object.keys(g.s) as (keyof FlueStream['s'])[]) g.s[s] *= 0.5;
       // warmte en vocht: nog eens naar de vloeistoftemperatuur
       const e2 = 1 - Math.exp(-1.5 * ntu);

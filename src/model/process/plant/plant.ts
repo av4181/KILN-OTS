@@ -44,6 +44,7 @@ import {
   type Vec,
 } from '../thermo/thermo';
 import { DESIGN, type Design } from './design';
+import { SourceTracer } from './tracer';
 
 export type IoKind = 'AI' | 'DI' | 'AO' | 'DO';
 export interface IoPoint {
@@ -99,7 +100,7 @@ export class RotaryKilnPlant {
   /** afvalgas naar de SCC: on/off + regelklep (fractie van max) */
   wasteGas = { hv: false, fv: 0, kgs: 0 };
   // ── gasnetwerk ──
-  readonly net = new GasNetwork();
+  readonly net = new GasNetwork('FLUE-GAS');
   readonly atm: GasNode;
   readonly nKiln: GasNode;
   readonly nDc: GasNode;
@@ -153,6 +154,8 @@ export class RotaryKilnPlant {
   // ── afgeleide toestand ──
   /** samenstelling van het rookgas stroomafwaarts (genormaliseerd) – voor FGR */
   private fgComp: Vec = airVec(1);
+  /** molfractie NOx (als NO) in het rookgas stroomafwaarts, zelfde eerste orde als fgComp (voor de rookgasreiniging) */
+  fgXNOx = 0;
   noseT = 20; // °C temperatuur kiln-neus/afdichting (malfunctie: geen afdichtingslucht)
   /** rookgastemperatuur na de ketel [°C]: standaard het ontwerpgetal; met een gekoppeld ketelmodel  zet de
    *  eigenaar dit na elke ketelstap (één stap vertraging) */
@@ -172,6 +175,8 @@ export class RotaryKilnPlant {
   solidFeedAvg = 0; // kg/h
   /** gasanalyse kiln-/SCC-uitlaat, NOx, RAM-ladingen en bodemas (emissions.ts) */
   readonly emis = new Emissions();
+  /** herkomst van het rookgas per afvalstroom (Cl, S, F, N, as, warmte) */
+  readonly tracer = new SourceTracer();
   // ── instrumenten ──
   readonly tx = new Map<string, Transmitter>();
   readonly sw = new Map<string, Switch>();
@@ -293,6 +298,7 @@ export class RotaryKilnPlant {
       const f = this.fuels.get(id);
       this.kiln.addSolid(f, kg, tA, 0);
       this.emis.addAsh(f, kg);
+      this.tracer.add(id, f, kg / dt);
       solidKg += kg;
       solidKw += (kg * f.lhv) / dt;
     }
@@ -326,6 +332,7 @@ export class RotaryKilnPlant {
       if (l.kgs <= 0) continue;
       const f = this.fuels.get(l.cfg.fuelId);
       liqKw += l.kgs * f.lhv;
+      this.tracer.add(f.spec.id, f, l.kgs);
       const atom = l.cfg.atomizing ? l.quality : 0;
       const gasPart = l.kgs * atom;
       const dripPart = l.kgs - gasPart;
@@ -419,6 +426,9 @@ export class RotaryKilnPlant {
     }
     const airMassKiln = Math.max(0, this.tv2304.m) + Math.max(0, this.oSealIn.m) + Math.max(0, this.oRam.m) + Math.max(0, this.oKbuReg.m);
     this.kiln.step(dt, front, this.fuels, this.poolFuel);
+    // warmteontwikkeling in de kiln (brander + gasfase + char op het bed) en rookgas dat bij overdruk naar buiten lekt
+    this.kilnReleaseKw = kbuQFire + this.kiln.qRx + this.kiln.qBedChar;
+    this.fugitiveKgh = 3600 * (Math.max(0, -this.oSealIn.m) + Math.max(0, -this.oRam.m));
     const kilnGen = massFlow(this.kiln.gasOut) - airMassKiln;
 
     // ── 5. ontslakkingskamer onder (DC1) ──
@@ -468,6 +478,9 @@ export class RotaryKilnPlant {
       for (let i = 0; i < this.kiln.ash.length; i++) ashInv += this.kiln.ash[i];
       const lfoK = kbuFuel.spec.id === 'LFO' ? kbuFuelKgs : 0;
       const lfoS = sbuFuel.spec.id === 'LFO' ? sbuFuelKgs : 0;
+      this.tracer.add(kbuFuel.spec.id, kbuFuel, kbuFuelKgs, lfoK > 0);
+      this.tracer.add(sbuFuel.spec.id, sbuFuel, sbuFuelKgs, lfoS > 0);
+      this.tracer.step(dt);
       this.emis.update(dt, {
         kilnGas: this.kiln.gasOut, sccGas: this.scc.out,
         nKiln: nKiln + this.kiln.nRelease + (kbuFuelKgs * kbuFuel.w.N) / 14.007,
@@ -480,6 +493,7 @@ export class RotaryKilnPlant {
       const target = norm(this.scc.out);
       const a = Math.min(1, dt / 20);
       for (let i = 0; i < target.length; i++) this.fgComp[i] += a * (target[i] - this.fgComp[i]);
+      this.fgXNOx += a * (this.emis.noScc / total(this.scc.out) - this.fgXNOx);
     }
 
     // ── 8. WAC ──
@@ -610,6 +624,22 @@ export class RotaryKilnPlant {
   /** wettelijke verblijftijd: ≥ 2 s boven 850 °C (1100 °C bij > 1 % Cl in het gevaarlijk afval) in de SCC-effectieve zone */
   sccCompliant(minT = 850): boolean {
     return this.scc.T >= minT && this.scc.residence >= 2;
+  }
+  /** warmteontwikkeling in de kiln [kW]: brander + oxidatie in de gasfase + charverbranding op het bed */
+  kilnReleaseKw = 0;
+  /** rookgas dat bij overdruk langs de afdichting en het open luik naar buiten lekt [kg/h] */
+  fugitiveKgh = 0;
+  /** specifieke warmteontwikkeling [kW/m³] (Brunner: ontwerpgrens ± 745 MJ/m³·h = 207 kW/m³) */
+  get kilnHeatRelease(): number {
+    return this.kilnReleaseKw / this.kiln.volume;
+  }
+  /** manteltemperatuur per zone (scanner): het maximum van de cellen in de zone, zones van gelijke lengte */
+  shellZone(z: number, zones = 5): number {
+    const n = this.kiln.walls.length;
+    const a = Math.floor((z * n) / zones), b = Math.floor(((z + 1) * n) / zones);
+    let t = -Infinity;
+    for (let i = a; i < b; i++) t = Math.max(t, this.kiln.walls[i].tShell);
+    return t;
   }
   /** onverbrand in de bodemas (loss on ignition, massa-%) */
   get ashLOI(): number {
@@ -949,13 +979,29 @@ const WATER: ResolvedFuel = (() => {
   return f.get('WATER');
 })();
 
+/** vijf zones van gelijke lengte voor de mantelscanner en de storing "bekleding beschadigd" */
+const REFR_ZONES = [0, 1, 2, 3, 4];
+const refrZone = (id: string): number | null => (/^refr[1-5]$/.test(id) ? Number(id.slice(4)) - 1 : null);
+function zoneWalls(k: RotaryKiln, z: number): Wall[] {
+  const n = k.walls.length;
+  return k.walls.slice(Math.floor((z * n) / 5), Math.floor(((z + 1) * n) / 5));
+}
+
 function kilnMalf(k: RotaryKiln): Malfunctional {
   return {
     tag: 'KILN',
-    malfunctions: () => [{ id: 'ring', label: 'Ringvorming / aankoeking (verblijftijd ×)', min: 0, max: 2, default: 0 }],
-    setMalfunction: (_id, v) => {
-      k.ringFactor = Math.max(0, v);
+    malfunctions: () => [
+      { id: 'ring', label: 'Ringvorming / aankoeking (verblijftijd ×)', min: 0, max: 2, default: 0 },
+      ...REFR_ZONES.map((z) => ({ id: `refr${z + 1}`, label: `Bekleding beschadigd zone ${z + 1} (hete plek op de mantel)`, min: 0, max: 1, default: 0 })),
+    ],
+    setMalfunction: (id, v) => {
+      if (id === 'ring') k.ringFactor = Math.max(0, v);
+      const z = refrZone(id);
+      if (z !== null) for (const w of zoneWalls(k, z)) w.setDamage(v);
     },
-    getMalfunction: () => k.ringFactor,
+    getMalfunction: (id) => {
+      const z = refrZone(id);
+      return z === null ? k.ringFactor : (zoneWalls(k, z)[0]?.damage ?? 0);
+    },
   };
 }

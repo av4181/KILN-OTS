@@ -8,6 +8,7 @@
 | K4 · Uitval hydraulische pomp | warm | zonder gids |
 | K6 · Wisselende stoomafname | warm | stadsverwarming, turbinetrip, koude avond |
 | **K7 · Rondleiding hot plant** | warm | per L2-scherm: waar zit de regeling, welke trendgroep, wat doet een wijziging |
+| **K9 · Scrubber in bedrijf** | warm | quenchpomp weg met reserve op LOCAL (noodwater), zure piek (PVC/zwavel), drift van een pH-meting: waar zie je het en wanneer grijp je in |
 
 De vroegere scenario's "K1 koude opstart kiln" en "K5 ketel in bedrijf" zijn samengevoegd in de nieuwe K1.
 
@@ -125,3 +126,21 @@ die live afgevinkt worden in de gids (links onderaan "Voorwaarden om door te gaa
 gefilterde waarde (τ 2 min) ten opzichte van de waarde bij het begin van de stap, omdat elke push O2 en de
 kilntemperatuur laat schommelen. Nieuwe trendgroepen: "Emissies (na filter / schouw)", "Scrubber: pH en spui" en
 "Trek: onderdruk kiln → ID-fan".
+
+## K9 – scrubber in bedrijf: bewaken en ingrijpen
+
+Geleid scenario (strikte volgorde, 9 stappen in 5 fasen) op de warme installatie. De storingen worden gestart en
+hersteld door de stappen zelf (`onStart`), zodat de trainee telkens één situatie tegelijk ziet. Nieuwe trendgroep
+"Scrubber: bewaking": FSA-12003, UY-12001, AI-16030, AT-12001, AT-12004, FIA-12002, AI-14006, LICAS-12004.
+
+| Fase | Wat gebeurt er | Eerste signaal | Beveiliging | Operator |
+|---|---|---|---|---|
+| A · Overzicht | – | – | – | scherm, AICA-12004, trendgroep; de grenzen kennen (75/85/95 °C, 40/25 m³/h, 45/20 %, pH 5,5/8,5) en bevestigen |
+| B · Quench | P-12002-A valt uit, P-12002-B staat na onderhoud op LOCAL (geen automatische overname) | FSA-12003 LL, UY-12001 stijgt (± 72 °C) | UIC-12001 opent het noodwater uit T-12001 | B op REMOTE en starten, A op STOP; na de herstelling A standby, T-12001 bijvullen met V-12401 tot ≥ 85 % |
+| C · Zure piek | SW1 met 6× chloor en 4× zwavel | AI-16030 > 200 mg/Nm³, kalk FI-16021 op 300 kg/h | droge trap (kalk, bicarbonaat) en de pH-regeling | volgen; ingrijpen (doorzet terug) pas als AICA-12004 > 90 % of de schouw-HCl stijgt |
+| D · pH-meting | AT-12001 drift (+0,4 pH/min, status GOOD) | AT-12001 en AT-12004 lopen uiteen | geen (de DCS ziet het niet) | AICA-12004 in MAN op de normale uitgang; na kalibratie SP terug op 7,0 (in MAN volgt het SP de meting) en AUTO |
+| E · Samenvatting | – | – | – | drie regels: koeling eerst; een regeling die het haalt laat je werken, maar je bewaakt haar reserve; metingen die uiteenlopen vertrouw je niet |
+
+Strafpunten: FRP-trip (SIS), sumpniveau onder SLL, T-12001 onder 30 %, schouw-HCl > 10 of SO2 > 50 mg/Nm³, pH < 6,
+brandertrip. Test: `tests/scenarios.test.ts` (ideale operator, alle stappen, geen strafpunten).
+

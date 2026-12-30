@@ -8,6 +8,7 @@
  *
  * Interne eenheden: kmol/s, kJ/kmol, K of °C (aangegeven), kW.
  */
+import { newtonSafe } from '../../core/roots';
 
 export const T_REF_C = 25;
 export const R_GAS = 8.314462; // kJ/kmol/K
@@ -153,37 +154,14 @@ export function cpFlow(n: ArrayLike<number>, tC: number): number {
 
 /**
  * Temperatuur waarbij de voelbare enthalpie van n gelijk is aan H [kW]; f(T) mag een extra T-afhankelijke term zijn
- * (bv. warmteafgifte aan wand en bed): los H_out(T) + loss(T) = H op met beveiligde Newton (bisectie-fallback).
+ * (bv. warmteafgifte aan wand en bed): los H_out(T) + loss(T) = H op met beveiligde Newton (core/roots newtonSafe).
  */
 export function solveT(n: ArrayLike<number>, H: number, loss: (t: number) => number = () => 0, guess = 800, lo = -40, hi = 2400): number {
   let ntot = 0;
   for (let i = 0; i < NS; i++) ntot += n[i];
   if (ntot <= 1e-12) return guess;
   const f = (t: number): number => hFlow(n, t) + loss(t) - H;
-  let a = lo;
-  let b = hi;
-  let fa = f(a);
-  let fb = f(b);
-  if (fa >= 0) return a;
-  if (fb <= 0) return b;
-  let t = Math.min(hi - 1, Math.max(lo + 1, guess));
-  for (let it = 0; it < 40; it++) {
-    const ft = f(t);
-    if (Math.abs(ft) < 1e-6 * (Math.abs(H) + 1)) return t;
-    if (ft > 0) {
-      b = t;
-      fb = ft;
-    } else {
-      a = t;
-      fa = ft;
-    }
-    const d = (f(t + 0.5) - ft) / 0.5;
-    let tn = d > 0 ? t - ft / d : NaN;
-    if (!(tn > a && tn < b)) tn = (a + b) / 2;
-    if (Math.abs(tn - t) < 1e-4) return tn;
-    t = tn;
-  }
-  return t;
+  return newtonSafe(f, { guess, lo, hi, h: 0.5, ftol: 1e-6 * (Math.abs(H) + 1), xtol: 1e-4, maxIter: 40, name: 'gas.T(H)' }).x;
 }
 
 // ── gasvectoren ───────────────────────────────────────────────────────────────

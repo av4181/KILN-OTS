@@ -6,11 +6,12 @@
  *   Verstuivingslucht: perslucht van de utility via de drukregelaar PCV-09002 naar elke lans.
  *
  * Hydrauliek (quasi-stationair per stap): pompcurve Δp = Δp0·(1 − (Q/(n·Qmax))²); lans: m = kv·x·√(P − P_noz),
- * met P_noz = luchtdruk (tweestofsmondstuk); spillback: m = kv_s·x·√P. De persdruk volgt uit de massabalans (bisectie).
+ * met P_noz = luchtdruk (tweestofsmondstuk); spillback: m = kv_s·x·√P. De persdruk volgt uit de massabalans (Brent, core/roots).
  * Verstuivingslucht per lans: vaste opening → m_air = m_nom·(p_air + 1)/(p_nom + 1) zolang de lans in dienst is.
  * Tank: massa, ionentotalen (aqueous.Liquor, uit de spui), temperatuur (menging), overloop naar IPW.
  */
 import { dissolvedSalts, zeroLiquor, type Liquor } from './aqueous';
+import { brent } from '../../core/roots';
 
 export interface QuenchWaterCfg {
   /** tank: oppervlak [m²], hoogte [m], overloop [m] */
@@ -35,6 +36,9 @@ export interface QuenchWaterCfg {
 
 export interface QuenchWaterInputs {
   pumps: [boolean, boolean];
+  /** pompmodel: factor op de nuldebietdruk van de lopende pomp (slijtage, cavitatie) en extra weerstand (verstopping) */
+  pumpHead?: number;
+  pumpClog?: number;
   /** XV-09001 open */
   makeup: boolean;
   /** spillback PCV-09001 [0…1] */
@@ -111,15 +115,12 @@ export class QuenchWaterSystem {
       for (let k = 0; k < c.lances; k++) s += lanceAt(P, k);
       return s;
     };
-    const pump = (P: number): number => (n > 0 && suction ? n * c.pumpQmax * Math.sqrt(Math.max(0, 1 - P / c.pumpDp0)) : 0);
+    const dp0 = i.pumpHead === undefined ? c.pumpDp0 : c.pumpDp0 * i.pumpHead;
+    const qmax = i.pumpClog === undefined && i.pumpHead === undefined ? c.pumpQmax : c.pumpQmax * Math.sqrt((i.pumpHead ?? 1) / (1 + (i.pumpClog ?? 0)));
+    const pump = (P: number): number => (n > 0 && suction ? n * qmax * Math.sqrt(Math.max(0, 1 - P / dp0)) : 0);
     let P = 0;
     if (n > 0 && suction) {
-      let lo = 0, hi = c.pumpDp0;
-      for (let it = 0; it < 50; it++) {
-        const mid = (lo + hi) / 2;
-        if (pump(mid) > demand(mid)) lo = mid; else hi = mid;
-      }
-      P = (lo + hi) / 2;
+      P = brent((x) => pump(x) - demand(x), 0, dp0, { xtol: 1e-12 * dp0, name: 'fgt.quenchwater.P' }).x;
     }
     const lance = Array.from({ length: c.lances }, (_, k) => lanceAt(P, k));
     const spill = c.kvSpill * Math.min(1, Math.max(0, i.spill)) * Math.sqrt(Math.max(0, P));

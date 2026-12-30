@@ -136,3 +136,64 @@ describe('K7 rondleiding hot plant', () => {
     expect(w.k.fuels.get('SW1').lhv).toBeLessThan(16000); // samenstelling teruggezet
   }, 600000);
 });
+
+describe('K9 scrubber in bedrijf', () => {
+  it('ideale operator: elke storing wordt opgevangen zonder strafpunten', () => {
+    const def = SCENARIOS.find((x) => x.id === 'K9-SCRUBBER')!;
+    expect(def.guide?.steps.length).toBe(def.actions.length);
+    const e = new ScenarioEngine(def);
+    const w = e.t, p = w.plant, n = w.notes;
+    const ui = (...k: string[]): void => { for (const x of k) n[`ui:${x}`] = true; };
+    const cur = (): string => e.def.actions[e.current]?.id ?? 'END';
+    const since: Record<string, number> = {};
+    const age = (id: string, t: number): number => t - (since[id] ??= t);
+    const seen: string[] = [];
+    let emergency = false;
+    for (let t = 0; t < 3 * 3600 && !e.finished; t++) {
+      const c = cur();
+      if (seen[seen.length - 1] !== c) seen.push(c);
+      switch (c) {
+        case 'over': ui('opened:display:SCRUBBER', 'opened:faceplate:AICA-12004', 'opened:trend:SCRUBOPS'); break;
+        case 'limits': e.confirm('limits'); break;
+        case 'quench': {
+          if (w.fgtu.scrub.emergency.active) emergency = true;
+          if (age('quench', t) === 30) { // de operator reageert na een halve minuut
+            const b = p.dc('P-12002-B');
+            b.local = false;
+            b.setSp(1);
+            p.dc('P-12002-A').setSp(0);
+          }
+          break;
+        }
+        case 'repairA': {
+          const v = p.dc('V-12401');
+          const lvl = p.ai('LIAS-12002').pv;
+          if (lvl < 86 && n['k9:refillSeen'] !== true) v.setSp(1);
+          if (lvl >= 86) v.setSp(0);
+          break;
+        }
+        case 'acid': ui('opened:display:REACTOR'); break;
+        case 'drift': {
+          const pid = p.pid('AICA-12004');
+          if (n['k9:driftSeen'] === true && pid.target !== 'MAN') pid.setMode('MAN');
+          if (pid.target === 'MAN') pid.setOut(Math.max(3, Number(n['k9:out0'])));
+          break;
+        }
+        case 'driftfix': {
+          const pid = p.pid('AICA-12004');
+          if (Math.abs(p.ai('AT-12001').pv - p.ai('AT-12004').pv) < 0.1) { pid.setMode('AUTO'); pid.setSp(7); }
+          break;
+        }
+        case 'wrap': e.confirm('wrap'); break;
+      }
+      p.tick(1);
+    }
+    expect(seen).toEqual(def.actions.map((a) => a.id));
+    expect(emergency).toBe(true);
+    expect(e.results.filter((r) => r.doneAt === null).map((r) => r.id)).toEqual([]);
+    expect([...e.penaltyHits.keys()]).toEqual([]);
+    expect(w.k.fuels.get('SW1').spec.ultimate?.Cl).toBeLessThan(3); // samenstelling teruggezet
+    expect(p.ai('AT-12001').fault).toBe('NONE');
+  }, 900000);
+});
+

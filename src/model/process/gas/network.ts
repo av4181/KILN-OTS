@@ -1,5 +1,6 @@
 import { LevelCurve, totalVolume, type VesselGeom } from '../core/geometry';
 import { G, clamp } from '../core/units';
+import { solveLinear } from '../../core/roots';
 
 /** Gemeenschappelijke malfunctie-interface: elke module meldt zijn eigen fouten (zoals in de D-SPICE docs). */
 export interface MalfunctionDef {
@@ -134,7 +135,7 @@ export function orifice(av: number, rho: number, dp: number, dPcross = 1000, kfg
 /**
  * Netwerksolver (PressNode.pdf / Valve.pdf: kfgmx, delP). Eén gelineariseerde, volledig impliciete stap:
  *   Kcomp_i · δP_i/dt = Σ_in (m_k + g_k(δP_from − δP_to)) − Σ_out (…) − lek_i
- * De lineaire matrix wordt direct opgelost (Gauss) – netwerken zijn klein.
+ * De lineaire matrix wordt direct opgelost (core/roots solveLinear, Gauss) – netwerken zijn klein.
  */
 export class Network {
   nodes: PressNode[] = [];
@@ -191,7 +192,7 @@ export class Network {
     });
     // De bovenstaande tekens: A·δP = b waarbij elementen-bijdrage op de diagonaal +g staat voor beide knopen.
     // Voor knoop i (from): K δP_i/dt = −m − g(δPi − δPj) → (K/dt + g)δPi − g δPj = −m ✔; voor j: (K/dt + g)δPj − g δPi = +m ✔.
-    const dP = solve(A, b);
+    const dP = solveLinear(A, b);
     free.forEach((nd, i) => {
       nd.p = Math.max(1, nd.p + dP[i]);
     });
@@ -208,26 +209,4 @@ export class Network {
       e.to.netFlow += e.m;
     });
   }
-}
-
-function solve(A: number[][], b: number[]): number[] {
-  const n = b.length;
-  const M = A.map((r, i) => [...r, b[i]]);
-  for (let c = 0; c < n; c++) {
-    let piv = c;
-    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
-    [M[c], M[piv]] = [M[piv], M[c]];
-    const d = M[c][c] || 1e-30;
-    for (let r = c + 1; r < n; r++) {
-      const f = M[r][c] / d;
-      if (f !== 0) for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
-    }
-  }
-  const x = new Array(n).fill(0);
-  for (let r = n - 1; r >= 0; r--) {
-    let s = M[r][n];
-    for (let k = r + 1; k < n; k++) s -= M[r][k] * x[k];
-    x[r] = s / (M[r][r] || 1e-30);
-  }
-  return x;
 }

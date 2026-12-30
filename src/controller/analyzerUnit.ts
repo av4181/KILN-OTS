@@ -12,6 +12,7 @@ import type { LimitSpec } from '../model/control/limits';
 import type { GasAnalysis } from '../model/process/plant/emissions';
 import type { RotaryKilnPlant as ProcessPlant } from '../model/process/plant/plant';
 import { W } from './dcsKit';
+import type { ControlUnit, UnitContext } from './unit';
 
 export const ANALYSER_KEYS = ['O2', 'CO2', 'H2O', 'N2', 'CO', 'NO', 'NO2', 'SO2', 'HCl', 'HF'] as const;
 export type AnalyserKey = (typeof ANALYSER_KEYS)[number];
@@ -46,18 +47,22 @@ const ALARMS: Record<'kiln' | 'scc', Partial<Record<AnalyserKey, LimitSpec[]>>> 
   scc: { CO: [W('WARNING', 'HI_ALM', 100), W('CRITICAL', 'HI_HI_ALM', 500)], O2: [W('WARNING', 'LO_ALM', 6), W('CRITICAL', 'LO_LO_ALM', 3)] },
 };
 
-export interface AnalyserUnit {
+export interface AnalyserUnit extends ControlUnit {
   pre(dt: number): void;
   modules: string[];
 }
 
-export function buildAnalysers(plant: Plant, k: ProcessPlant, unit: string): AnalyserUnit {
+export function buildAnalyserUnit(ctx: UnitContext, proc: { k: ProcessPlant }, cfg: { unit: string }): AnalyserUnit {
+  const { plant } = ctx;
+  const { k } = proc;
+  const { unit } = cfg;
   const DEAD = 20; // s monsterleiding
-  const buf: Record<'kiln' | 'scc', { t: number; a: GasAnalysis }[]> = { kiln: [], scc: [] };
-  let t = 0;
+  // monsterleidingbuffer en klok staan in een geregistreerd toestandsobject (snapshots)
+  const S = plant.state.add('analysers', { t: 0, buf: { kiln: [], scc: [] } as Record<'kiln' | 'scc', { t: number; a: GasAnalysis }[]> });
+  const buf = S.buf;
   const delayed = (id: 'kiln' | 'scc'): GasAnalysis => {
     const b = buf[id];
-    while (b.length > 1 && b[1].t <= t - DEAD) b.shift();
+    while (b.length > 1 && b[1].t <= S.t - DEAD) b.shift();
     return b[0]?.a ?? (id === 'kiln' ? k.emis.kiln : k.emis.scc);
   };
   const modules: string[] = [];
@@ -72,11 +77,13 @@ export function buildAnalysers(plant: Plant, k: ProcessPlant, unit: string): Ana
     }
   }
   return {
+    name: 'ANALYSERS',
+    description: 'Gasanalysers kiln en SCC (monsterleiding)',
     modules,
     pre(dt: number): void {
-      t += dt;
-      buf.kiln.push({ t, a: { ...k.emis.kiln } });
-      buf.scc.push({ t, a: { ...k.emis.scc } });
+      S.t += dt;
+      buf.kiln.push({ t: S.t, a: { ...k.emis.kiln } });
+      buf.scc.push({ t: S.t, a: { ...k.emis.scc } });
     },
   };
 }

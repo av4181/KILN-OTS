@@ -6,12 +6,17 @@
  *   K4 – Uitval hydraulische pomp P-01001-A (zonder gids).
  *   K6 – Sterk wisselende stoomafname (stadsverwarming, turbinetrip, koude avond) – gevolgen voor ketel en kiln.
  *   K7 – Rondleiding warme installatie: per L2-scherm waar de regelingen zitten en wat een wijziging doet.
+ *   K8 – Kilngedrag begrijpen: toerental, puffs, vocht, valse lucht, hete plek (scenarioscript scripts/k8-kiln.json).
+ *   K9 – Scrubber in bedrijf: wat beschermt de FRP, hoe reageert de wasser op een zure piek, wanneer grijp je in.
  * K1–K3 hebben een opstartgids zoals TO-101: links per stap wat, waarom, let op en welke waarden te bewaken; rechts de volgorde,
  * het opstartblad en de kernwaarden.
  */
 import type { GuideDef, GuideStep, ScenarioDef, ScenarioEngine, World } from './engine';
 import type { FuelSpec } from '../model/process/thermo/fuel';
 import { setPlantDark } from '../controller/kilnWorld';
+import { compileScenario, type ScenarioScript } from './script';
+import k7Script from './scripts/k7-tour.json';
+import k8Script from './scripts/k8-kiln.json';
 
 const dcSp = (t: World, tag: string): number => t.plant.dc(tag).sp;
 const dcPv = (t: World, tag: string): number | null => t.plant.dc(tag).pv;
@@ -727,4 +732,181 @@ const K7_GUIDE: ScenarioDef = {
   },
 };
 
-export const SCENARIOS: ScenarioDef[] = [K1_GUIDE, K2_GUIDE, K3_GUIDE, K4, K6, K7_GUIDE];
+// ═══════════════════════════════════════════════════════════════════════════════════════════════ K9 scrubber
+/*
+ * Geleid scenario over de natte rookgasreiniging in de warme installatie. Drie storingen, elk met de vraag "waar zie je
+ * het en wanneer grijp je in":
+ *   B  quenchpomp P-12002-A valt uit terwijl reservepomp B na onderhoud op LOCAL staat → geen automatische overname,
+ *      UIC-12001 opent het noodwater uit T-12001 (FRP-bescherming); de operator neemt B in dienst en vult T-12001 bij;
+ *   C  een batch met veel PVC en zwavel: de droge trap (kalk, bicarbonaat) loopt achter, HCl en SO2 na het filter
+ *      pieken; de scrubber vangt de piek op (pH ↓, NaOH ↑), de schouw blijft schoon;
+ *   D  de pH-meting AT-12001 drift: de regelaar ziet een te hoge pH en knijpt de NaOH dicht; de operator herkent het
+ *      verschil met AT-12004 en neemt de regeling in MAN tot de meting gekalibreerd is.
+ * Storingen en herstel zitten in `onStart` van de stappen (gids in strikte volgorde).
+ */
+const k9 = (t: World, k: string): number => Number(t.notes[`k9:${k}`] ?? 0);
+const k9flag = (t: World, k: string): boolean => t.notes[`k9:${k}`] === true;
+const K9_EMA = ['FIA-12002', 'AICA-12004'];
+const k9ema = (t: World, tag: string): number => Number(t.notes[`k9:ema:${tag}`] ?? pvOf(t, tag));
+const K9_WASTE = new WeakMap<World, FuelSpec>();
+const atDiff = (t: World): number => Math.abs(pvOf(t, 'AT-12001') - pvOf(t, 'AT-12004'));
+
+const K9_STEPS: TourStep[] = [
+  // ── A · overzicht ──
+  { id: 'over', phase: 'A', screen: 'SCRUBBER', title: 'Open het SCRUBBER-scherm, de faceplate AICA-12004 en de trendgroep "Scrubber: bewaking"',
+    why: 'De scrubber bestaat uit twee delen met één gemeenschappelijke sump: de quench T-12002 koelt het gas tot ± 60 °C (verzadiging) en beschermt zo de FRP-kolom, de gepakte kolom R-12001 wast de laatste HCl en SO2 uit met natronloog. De sump wordt bijgevuld met industriewater (XV-12004 op niveau) en gespuid naar T-09002 (FIC-12005 op geleidbaarheid).',
+    doit: 'Klik in de navigatiebalk op Scrubber. Open de faceplate van AICA-12004 (pH → NaOH-pomp) en de trendgroep "Scrubber: bewaking". Zoek op het scherm de twee quenchpompen P-12002-A/B, de twee circulatiepompen P-12001-A/B en de noodwatertank T-12001.',
+    watch: ['AICA-12004', 'FIA-12002', 'FSA-12003', 'UY-12001', 'LICAS-12004'],
+    conds: [onDisp('SCRUBBER', 'SCRUBBER'), onFp('AICA-12004'), onTrend('SCRUBOPS', 'Scrubber: bewaking')] },
+  { id: 'limits', phase: 'A', screen: 'SCRUBBER', title: 'Ken de grenzen: waar grijpt de beveiliging in en waar jij',
+    why: 'Wie de grenzen kent, grijpt in vóór de beveiliging het moet doen. De beveiligingen zijn hard (noodwater, pompen stop, SIS), jouw ingreep kan zacht zijn (reservepomp, regelaar in MAN, doorzet terug).',
+    doit: 'Lees de grenzen op de faceplates en bevestig: quenchuitlaat UY-12001 HI 75 °C (jij), 85 °C noodwater (UIC-12001), 95 °C 2oo3 → SIS (FRP); quenchdebiet FSA-12003 LO 40 m³/h (jij), SLL 25 → noodwater; sumpniveau LICAS-12004 LO 45 % (jij), SLL 20 % → alle pompen stop; pH AICA-12004 LO 5,5 / HI 8,5; demister PDIAS-12006 HI 4 mbar (spoeling start zelf bij 3 mbar). Druk daarna op "Bevestig".',
+    watch: ['UY-12001', 'FSA-12003', 'LICAS-12004', 'AICA-12004', 'PDIAS-12006', 'LIAS-12002'],
+    confirm: true, conds: [] },
+  // ── B · quench en FRP ──
+  { id: 'quench', phase: 'B', screen: 'SCRUBBER', title: 'Quenchpomp P-12002-A valt uit – en de reserve neemt niet over',
+    why: 'Zonder quenchwater komt het gas van ± 135 °C ongekoeld op de FRP-kolom (max. 95 °C). Normaal start de reservepomp vanzelf, maar P-12002-B staat na onderhoud nog op LOCAL: de DCS kan hem niet starten. UIC-12001 opent dan het noodwater uit T-12001 (onder perslucht, ± 50 min autonomie): de installatie is beschermd, maar de klok tikt.',
+    doit: 'Bevestig de alarmen (FSA-12003 LL, noodwater). Open de faceplate van P-12002-B: zet hem op REMOTE en start hem. Zet P-12002-A op STOP, zodat hij na de herstelling niet vanzelf opnieuw start. Volg FSA-12003 en UY-12001; het noodwater sluit zelf 60 s nadat de quenchuitlaat onder 70 °C is.',
+    watch: ['FSA-12003', 'UY-12001', 'P-12002-A', 'P-12002-B', 'XV-12001', 'LIAS-12002'],
+    caution: 'Wacht niet op het noodwater om te handelen: T-12001 raakt leeg en zonder noodwater beslist de SIS (FRP > 95 °C → installatie uit).',
+    onStart: (t) => { t.plant.dc('P-12002-B').local = true; t.plant.dc('P-12002-A').tripNow(); },
+    conds: [{ label: 'Noodwater UIC-12001 aangesproken', ok: (t) => k9flag(t, 'emSeen') },
+      { label: 'P-12002-B op REMOTE en in bedrijf', ok: (t) => !t.plant.dc('P-12002-B').local && dcPv(t, 'P-12002-B') === 1 },
+      { label: 'P-12002-A op STOP', ok: (t) => dcSp(t, 'P-12002-A') === 0 },
+      { label: 'Quenchdebiet FSA-12003 ≥ 40 m³/h', ok: (t) => pvOf(t, 'FSA-12003') >= 40 },
+      { label: 'Noodwater weer dicht', ok: (t) => !t.fgtu.scrub.emergency.active }] },
+  { id: 'repairA', phase: 'B', screen: 'SCRUBBER', title: 'P-12002-A hersteld: standby klaar en noodwatertank T-12001 bijvullen',
+    why: 'Na een noodwaterinzet staat T-12001 lager. Onder 60 % (LIAS-12002 LO) is de reserve kleiner dan ontworpen; onder 30 % geeft de C&E het afval niet meer vrij. Vullen gebeurt met de handklep V-12401 (industriewater, ± 1 % per minuut).',
+    doit: 'De monteur meldt P-12002-A hersteld. Controleer dat hij op REMOTE/AUTO staat en gestopt is (standby). Open V-12401 tot LIAS-12002 ≥ 85 % en sluit hem dan weer.',
+    watch: ['P-12002-A', 'LIAS-12002', 'V-12401', 'PIAS-12011'],
+    onStart: (t) => { t.plant.dc('P-12002-A').blockOn = false; },
+    conds: [{ label: 'P-12002-A standby (AUTO, gestopt, geen storing)', ok: (t) => { const d = t.plant.dc('P-12002-A'); return d.target === 'AUTO' && d.sp === 0 && !d.blockOn && !d.local; } },
+      { label: 'V-12401 geopend', ok: (t) => k9flag(t, 'refillSeen') },
+      { label: 'LIAS-12002 ≥ 85 %', ok: (t) => pvOf(t, 'LIAS-12002') >= 85 },
+      { label: 'V-12401 weer dicht', ok: (t) => k9flag(t, 'refillSeen') && dcSp(t, 'V-12401') === 0 }] },
+  // ── C · zure piek ──
+  { id: 'acid', phase: 'C', screen: 'REACTOR', title: 'Batch met veel PVC en zwavel: volg de zure piek door de lijn',
+    why: 'De droge trap (kalk via FIC-16021, bicarbonaat via AIC-46032) rekent met een 20-minutengemiddelde en loopt dus achter op een plotse piek; de kalkdosering haalt zelfs haar maximum (300 kg/h). Wat de droge trap mist, komt in de scrubber: de pH zakt en AICA-12004 doseert meer NaOH. Zolang de NaOH-pomp reserve heeft, blijft de schouw schoon.',
+    doit: 'Het afval in de bunker bevat nu zes keer meer chloor en vier keer meer zwavel. Open het REACTOR-scherm en volg HCl na het filter (AI-16030) en de kalk (FI-16021). Volg daarna in "Scrubber: bewaking" de pH en FIA-12002. Grijp niet in zolang de regelingen het halen; let wel op de reserve: AICA-12004-uitgang en de schouwwaarden AI-14005/AI-14006.',
+    watch: ['AI-16030', 'FI-16021', 'AI-46032', 'AICA-12004', 'FIA-12002', 'AI-14006'],
+    caution: 'Ingrijpen is nodig als de NaOH-uitgang AICA-12004 > 90 % gaat of de schouw-HCl stijgt: neem dan de afvaldoorzet terug (minder cycli per uur) en meld de batch.',
+    onStart: (t) => {
+      const sp = t.k.fuels.get('SW1').spec;
+      K9_WASTE.set(t, structuredClone(sp));
+      const u = sp.ultimate;
+      if (u) t.k.fuels.update('SW1', { ultimate: { ...u, Cl: u.Cl * 6, S: u.S * 4, C: u.C - (5 * u.Cl + 3 * u.S) } });
+      t.notes['k9:naoh0'] = k9ema(t, 'FIA-12002');
+    },
+    conds: [onDisp('REACTOR', 'REACTOR'),
+      { label: 'HCl na het filter AI-16030 > 200 mg/Nm³ gezien', ok: (t) => k9(t, 'hclMax') > 200 },
+      { label: 'Kalk FI-16021 op maximum gezien (≥ 290 kg/h)', ok: (t) => k9(t, 'limeMax') >= 290 },
+      { label: 'NaOH FIA-12002 ≥ 8 l/h boven de basis', ok: (t) => k9ema(t, 'FIA-12002') >= k9(t, 'naoh0') + 8 },
+      { label: 'Schouw-HCl AI-14006 < 10 mg/Nm³', ok: (t) => pvOf(t, 'AI-14006') < 10 }] },
+  { id: 'acidback', phase: 'C', screen: 'SCRUBBER', title: 'Normaal afval terug: de scrubber herstelt',
+    why: 'Na de piek doseert de droge trap nog even te veel (gemiddelde), de scrubber krijgt minder zuur en AICA-12004 neemt de NaOH terug. De pH komt vanzelf terug naar het setpoint: een regeling die zijn werk doet, laat je met rust.',
+    doit: 'De batch is op. Volg de pH terug naar 7,0 en AI-16030 terug naar normaal. Laat AICA-12004 in AUTO.',
+    watch: ['AICA-12004', 'FIA-12002', 'AI-16030', 'FI-16021'],
+    onStart: (t) => { const sp = K9_WASTE.get(t); if (sp) t.k.fuels.set(sp); },
+    conds: [{ label: 'AICA-12004 in AUTO', ok: (t) => pidAuto(t, 'AICA-12004') },
+      { label: 'HCl na het filter AI-16030 < 150 mg/Nm³', ok: (t) => pvOf(t, 'AI-16030') < 150 },
+      { label: 'pH ≥ 6,95', ok: (t) => t.plant.pid('AICA-12004').pv >= 6.95 }] },
+  // ── D · pH-meting ──
+  { id: 'drift', phase: 'D', screen: 'SCRUBBER', title: 'pH-meting AT-12001 loopt weg',
+    why: 'AICA-12004 regelt op het gemiddelde van AT-12001 en AT-12004. Een elektrode die drift, blijft "GOOD": de DCS merkt niets. De regelaar ziet een te hoge pH en knijpt de NaOH dicht, terwijl de echte pH zakt – de emissie volgt pas later. Het verschil tussen twee metingen van hetzelfde is je vroegste signaal.',
+    doit: 'Vergelijk AT-12001 en AT-12004 (trend). Lopen ze meer dan 0,3 pH uit elkaar, zet AICA-12004 in MAN en houd de NaOH-dosering op de normale waarde (uitgang zoals vóór de storing, zie de trend). Meld de meting aan instrumentatie.',
+    watch: ['AT-12001', 'AT-12004', 'AICA-12004', 'FIA-12002'],
+    caution: 'In MAN volgt het setpoint de (foute) meting. Zet het setpoint terug op 7,0 voordat je weer naar AUTO gaat.',
+    onStart: (t) => { t.notes['k9:out0'] = k9ema(t, 'AICA-12004'); t.plant.ai('AT-12001').setFault('DRIFT'); },
+    conds: [{ label: 'Verschil AT-12001 / AT-12004 > 0,3 gezien', ok: (t) => k9flag(t, 'driftSeen') },
+      { label: 'AICA-12004 in MAN', ok: (t) => t.plant.pid('AICA-12004').target === 'MAN' },
+      { label: 'NaOH-uitgang op de normale waarde (≥ 70 % van vóór de storing)', ok: (t) => t.plant.pid('AICA-12004').out >= Math.max(2, 0.7 * k9(t, 'out0')) }] },
+  { id: 'driftfix', phase: 'D', screen: 'SCRUBBER', title: 'AT-12001 gekalibreerd: AICA-12004 terug in AUTO',
+    why: 'Pas als beide metingen weer overeenkomen, mag de regelaar weer zelf beslissen. Het setpoint moet eerst terug: in MAN heeft het de foute meting gevolgd.',
+    doit: 'Instrumentatie heeft AT-12001 gekalibreerd. Controleer dat AT-12001 en AT-12004 weer overeenkomen, zet het setpoint van AICA-12004 op 7,0 en de regelaar in AUTO.',
+    watch: ['AT-12001', 'AT-12004', 'AICA-12004'],
+    onStart: (t) => t.plant.ai('AT-12001').setFault('NONE'),
+    conds: [{ label: 'AT-12001 en AT-12004 binnen 0,1 pH', ok: (t) => atDiff(t) < 0.1 },
+      { label: 'SP AICA-12004 = 7,0 (± 0,1)', ok: (t) => Math.abs(t.plant.pid('AICA-12004').sp - 7) <= 0.1 },
+      { label: 'AICA-12004 in AUTO', ok: (t) => pidAuto(t, 'AICA-12004') }] },
+  // ── E · samenvatting ──
+  { id: 'wrap', phase: 'E', screen: 'SCRUBBER', title: 'Samenvatting: wanneer grijp je in?',
+    why: 'Drie regels: (1) koeling eerst – zonder quenchwater heb je minuten, niet uren; (2) een regeling die het haalt, laat je werken, maar je bewaakt haar reserve (uitgang); (3) twee metingen die uit elkaar lopen, vertrouw je niet: regelaar in MAN.',
+    doit: 'Overloop de drie situaties: wat zag je eerst, wat deed de beveiliging, wat deed jij? Druk op "Bevestig" om af te sluiten.',
+    watch: ['UY-12001', 'AICA-12004', 'AI-14006'],
+    confirm: true, conds: [] },
+];
+const K9: ScenarioDef = {
+  id: 'K9-SCRUBBER',
+  title: 'K9 · Scrubber in bedrijf: bewaken en ingrijpen',
+  level: 'gevorderd',
+  initial: 'hot',
+  setup: (t) => {
+    t.plant.onPost((dt: number) => {
+      const a = Math.min(1, dt / 120);
+      for (const tag of K9_EMA) { const key = `k9:ema:${tag}`; t.notes[key] = t.notes[key] === undefined ? pvOf(t, tag) : Number(t.notes[key]) + a * (pvOf(t, tag) - Number(t.notes[key])); }
+      if (t.fgtu.scrub.emergency.active) t.notes['k9:emSeen'] = true;
+      if (dcSp(t, 'V-12401') === 1) t.notes['k9:refillSeen'] = true;
+      t.notes['k9:hclMax'] = Math.max(k9(t, 'hclMax'), pvOf(t, 'AI-16030'));
+      t.notes['k9:limeMax'] = Math.max(k9(t, 'limeMax'), pvOf(t, 'FI-16021'));
+      if (atDiff(t) > 0.3) t.notes['k9:driftSeen'] = true;
+    });
+  },
+  briefing:
+    'De installatie draait warm met de rookgasreiniging in dienst. Je leert de scrubber kennen: wat beschermt de FRP-kolom, hoe reageert de wasser op een zure piek en wanneer moet jij ingrijpen. ' +
+    'Er volgen storingen; volg de gids en grijp in waar het nodig is. Simulatie op 5×.',
+  instructorNote:
+    'B: P-12002-B wordt op LOCAL gezet en P-12002-A valt uit (geen automatische overname, UIC-12001 opent het noodwater); bij de volgende stap wordt A hersteld. ' +
+    'C: SW1 krijgt 6× chloor en 4× zwavel (kalk op maximum, HCl na filter > 200 mg/Nm³, pH ↓, NaOH ↑); bij de volgende stap teruggezet. ' +
+    'D: AT-12001 drift (+0,4 pH/min, status blijft GOOD); bij de volgende stap gekalibreerd. Bespreek per storing: eerste signaal, beveiliging, operatoringreep.',
+  timeline: [],
+  actions: K9_STEPS.map((s) => ({
+    id: s.id, text: s.title, hint: s.doit, from: 0, until: 3 * 3600, points: s.points ?? 10, why: s.why, onStart: s.onStart,
+    check: (t: World, e?: ScenarioEngine) => s.conds.every((c) => c.ok(t)) && (!s.confirm || !!e?.confirmed.has(s.id)),
+  })),
+  penalties: [
+    { id: 'frp', text: 'FRP-scrubber > 95 °C (SIS)', points: 30, check: (t) => t.fgtu.scrub.trip() !== null },
+    { id: 'sll', text: 'Sumpniveau LICAS-12004 onder SLL (alle pompen stop)', points: 20, check: (t) => pvOf(t, 'LICAS-12004') < 20 },
+    { id: 'tank', text: 'Noodwatertank T-12001 onder 30 % (afvalvoeding geblokkeerd)', points: 15, check: (t) => pvOf(t, 'LIAS-12002') < 30 },
+    { id: 'hcl', text: 'Schouw-HCl AI-14006 boven de grenswaarde (10 mg/Nm³)', points: 15, check: (t) => pvOf(t, 'AI-14006') > 10 },
+    { id: 'so2', text: 'Schouw-SO2 AI-14005 boven de grenswaarde (50 mg/Nm³)', points: 15, check: (t) => pvOf(t, 'AI-14005') > 50 },
+    { id: 'phlo', text: 'pH van de wasvloeistof onder 6', points: 10, check: (t) => t.fgt.scrubber.out.pH < 6 },
+    { id: 'trip', text: 'Brandertrip', points: 20, check: (t) => t.seq.tripped || t.scc.seq.tripped },
+  ],
+  maxTime: 3 * 3600,
+  speedHint: 5,
+};
+const K9_GUIDE: ScenarioDef = {
+  ...K9,
+  guide: {
+    title: 'SCRUBBER IN BEDRIJF',
+    intro: 'Bij elke storing drie vragen: waar zie je het eerst, wat doet de beveiliging zelf, en wanneer moet jij ingrijpen?',
+    phases: [
+      { id: 'A', title: 'A · Overzicht en grenzen', why: 'Waar staan de regelingen en de beveiligingen, en wat zijn hun grenzen?' },
+      { id: 'B', title: 'B · Quench beschermt de FRP', why: 'Koeling is de eerste plicht: zonder quenchwater is de kunststofkolom in minuten verloren.' },
+      { id: 'C', title: 'C · Zure piek', why: 'De droge trap vangt het meeste; de scrubber vangt de pieken. De regeling werkt, jij bewaakt haar reserve.' },
+      { id: 'D', title: 'D · Foute meting', why: 'Een meting die drift, misleidt de regelaar. Twee metingen vergelijken is je beste verdediging.' },
+      { id: 'E', title: 'E · Samenvatting', why: 'Wanneer grijp je in en wanneer laat je de automaat werken?' },
+    ],
+    sheet: [
+      { label: 'Quench', value: 'FSA-12003 ± 57 m³/h (LO 40, SLL 25), UY-12001 ± 62 °C (HI 75, noodwater 85, SIS 95)' },
+      { label: 'Sump', value: 'LICAS-12004 62–72 % (suppletie), LO 45 %, SLL 20 %' },
+      { label: 'pH', value: 'AICA-12004 SP 7,0 (LO 5,5 / HI 8,5); AT-12001 en AT-12004 binnen 0,1' },
+      { label: 'Zout', value: 'AIC-12002 80 mS/cm → spui FIC-12005 0,5–5 m³/h' },
+      { label: 'Noodwater', value: 'T-12001: LIAS-12002 ≥ 85 %, PIAS-12011 ≥ 3 barg' },
+      { label: 'Schouw', value: 'HCl < 10, SO2 < 50 mg/Nm³' },
+    ],
+    keyTags: ['FSA-12003', 'UY-12001', 'LICAS-12004', 'AICA-12004', 'AT-12001', 'AT-12004', 'FIA-12002', 'AI-16030', 'LIAS-12002', 'AI-14006'],
+    steps: K9_STEPS.map((s) => ({ id: s.id, phase: s.phase, title: s.title, doit: s.doit, why: s.why, watch: s.watch, screen: s.screen, caution: s.caution, confirm: s.confirm, conds: s.conds,
+      check: (t: World, e: ScenarioEngine) => s.conds.every((c) => c.ok(t)) && (!s.confirm || e.confirmed.has(s.id)) })),
+  },
+};
+
+/** K7 als TypeScript (oorspronkelijke versie): enkel nog voor de gelijkwaardigheidstest met het script */
+export const K7_TS = K7_GUIDE;
+/** K7 als scenarioscript (configuratie): `scripts/k7-tour.json` */
+export const K7_SCRIPT = compileScenario(k7Script as ScenarioScript);
+
+/** K8 kilngedrag als scenarioscript: `scripts/k8-kiln.json` */
+export const K8_SCRIPT = compileScenario(k8Script as ScenarioScript);
+
+export const SCENARIOS: ScenarioDef[] = [K1_GUIDE, K2_GUIDE, K3_GUIDE, K4, K6, K7_SCRIPT, K8_SCRIPT, K9_GUIDE];

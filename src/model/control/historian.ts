@@ -40,6 +40,15 @@ export class Historian {
     }
   }
 
+  /** samples na tijdstip `t` verwijderen (na het laden van een snapshot loopt de tijd terug) */
+  truncateAfter(t: number): void {
+    let n = this.times.length;
+    while (n > 0 && this.times[n - 1] > t) n--;
+    if (n === this.times.length) return;
+    this.times.length = n;
+    for (const s of this.series.values()) if (s.length > n) s.length = n;
+  }
+
   /** Geeft index-range [i0, i1) voor tijdsinterval. */
   range(t0: number, t1: number): [number, number] {
     const ts = this.times;

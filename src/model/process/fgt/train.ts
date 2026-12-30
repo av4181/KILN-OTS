@@ -16,12 +16,18 @@ import { ResidueSystem } from './residue';
 import { LimeSystem } from './limeSystem';
 import { GasGasHeater } from './ggh';
 import { EmergencyWaterTank } from './emergencyTank';
+import { Scr, Sncr } from './denox';
 import { MW_TRACE, P_ATM_FGT as P_ATM, emissions, emptyStream, fromEmission, type EmissionKey, type FlueStream } from './stream';
 
+/** rookgas naar de rookgasreiniging: gasvector [kmol/s], t, p, en optioneel NO/NO2 [kmol/s] uit het NOx-model */
+export interface FgtGasIn { n: ArrayLike<number>; t: number; p?: number; no?: number; no2?: number }
+
 /** rookgas uit de ketel (gasvector + t + p) aanvullen met sporen en stof volgens de inlaatconfiguratie */
-export function fgtInlet(gas: { n: ArrayLike<number>; t: number; p?: number }, c: FgtInletCfg): FlueStream {
+export function fgtInlet(gas: FgtGasIn, c: FgtInletCfg): FlueStream {
   const s = emptyStream(gas.t, gas.p ?? P_ATM);
   s.n.set(Array.from(gas.n));
+  s.tr.NO = Math.max(0, gas.no ?? 0);
+  s.tr.NO2 = Math.max(0, gas.no2 ?? 0);
   s.tr.SO3 = s.n[I.SO2] * c.so3FromSO2;
   s.n[I.SO2] *= 1 - c.so3FromSO2;
   s.tr.HBr = fromEmission(s, c.hbr, c.o2Ref) / MW_TRACE.HBr;
@@ -48,6 +54,9 @@ export class FgtTrain {
   /** GGH1 E-12001 en noodwatertank T-12001 */
   readonly ggh: GasGasHeater;
   readonly emTank: EmergencyWaterTank;
+  /** DeNOx (alleen als de configuratie er een heeft) */
+  readonly sncr: Sncr | null;
+  readonly scr: Scr | null;
   /** stromen op de meetpunten (laatste stap) */
   readonly at: Record<FgtPoint, FlueStream>;
 
@@ -61,16 +70,19 @@ export class FgtTrain {
     this.lime = new LimeSystem(cfg.lime);
     this.ggh = new GasGasHeater(cfg.ggh);
     this.emTank = new EmergencyWaterTank(cfg.emergencyTank);
+    this.sncr = cfg.denox?.sncr ? new Sncr(cfg.denox.sncr) : null;
+    this.scr = cfg.denox?.scr ? new Scr(cfg.denox.scr) : null;
     const e = emptyStream();
     this.at = { inlet: e, gct: e, reactor: e, baghouse: e, ggh: e, scrubber: e, stack: e };
   }
 
   /** één tijdstap met rookgas uit de ketel (gasvector [kmol/s] in thermo.SPECIES) */
-  stepGas(dt: number, gas: { n: Vec | ArrayLike<number>; t: number; p?: number }): FlueStream {
+  stepGas(dt: number, gas: FgtGasIn): FlueStream {
     return this.step(dt, fgtInlet(gas, this.cfg.inlet));
   }
 
-  step(dt: number, inlet: FlueStream): FlueStream {
+  step(dt: number, raw: FlueStream): FlueStream {
+    const inlet = this.sncr ? this.sncr.apply(raw) : raw;
     // lanswater en verstuivingslucht uit het watersysteem (T-09002, pompen, TCV's, perslucht)
     const q = this.qw.out;
     for (let k = 0; k < this.cfg.gct.lances; k++) {
@@ -95,7 +107,8 @@ export class FgtTrain {
     this.emTank.step(dt);
     this.scrubber.inputs.emergency = this.emTank.out.flow / Math.max(1e-6, this.cfg.scrubber.quench.emergencyMax);
     const g4 = this.scrubber.step(dt, gh);
-    const g5 = this.ggh.cold(dt, g4);
+    const g5c = this.ggh.cold(dt, g4);
+    const g5 = this.scr ? this.scr.apply(g5c, dt) : g5c;
     this.qw.step(dt, this.scrubber.out.blowdown, this.scrubber.conc, this.scrubber.T);
     Object.assign(this.at, { inlet, gct: g1, reactor: g2, baghouse: g3, ggh: gh, scrubber: g4, stack: g5 });
     return g5;
