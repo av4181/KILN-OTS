@@ -1,5 +1,5 @@
 /**
- * Instructeursstation – regelunits in of buiten dienst (D-SPICE: blokstatus). Alleen een extra sectie in de
+ * Instructeursstation – regelunits in of buiten dienst (blokstatus). Alleen een extra sectie in de
  * instructeurslade; de rest van de view is ongewijzigd.
  *
  *   In dienst    normaal

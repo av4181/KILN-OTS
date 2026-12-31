@@ -1,5 +1,5 @@
 /**
- * Instructeursstation – snapshots, startcondities en modelstatus (D-SPICE Control | Snapshots, Overview | P/F Networks).
+ * Instructeursstation – snapshots, startcondities en modelstatus (snapshots, overzicht, druk-debietnetwerken).
  * Alleen een extra sectie in de instructeurslade; de rest van de view is ongewijzigd.
  */
 import type { Simulator } from '../controller/simulator';

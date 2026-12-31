@@ -1,28 +1,27 @@
 /**
  * DCS-configuratie van de naverbrandingskamer I-04001 (SCC), de secundaire luchtventilator F-04001, de noodschoorsteen
- * en de natte ontslakker C-04001 volgens de P&ID (SCC + deashing).
+ * en de natte ontslakker C-04001.
  *
  * Op de HMI (DCS/SPLC-bubbels):
  *   SCC boven       TI-04001A/B/C → TICAS-04001 (2oo3, SIS: SHH AH AL SLL) → SCC-brander; TI-04001;
  *                   PI-04001A/B/C → PICA-04001 (2oo3, AH AL)
  *   kiln-uitlaat    TIA-04002A/B/C (AH AL) → TICS-04002 (2oo3, SHH SLL) → SIC-02002 en RK-brander
- *   noodschoorsteen XV-04001 (SPLC, ZSO/ZSC-04001) via UC-04001; HS-04001 testknop (noot 1); opent op noodstop en op
+ *   noodschoorsteen XV-04001 (SPLC, ZSO/ZSC-04001) via UC-04001; HS-04001 testknop; opent op noodstop en op
  *                   AIAS-08004 SLL (O2 ketel-uitlaat). PIAS-8007 en TIAS-09008 liggen buiten het model.
  *   F-04001         M-04001 (VSD, XL-04001), PICA-04002 (AL), TCV-04001 (FO) met TZI-04001
  *   C-04001         M-04002 (XL-04002, UC-04005), SIAS-04001 (AL SLL), LIAS-04001 (SHH AH AL SLL), LSH-04002 (SHH AH),
  *                   LSL-04001, XV-04002 suppletiewater (ZSO/ZSC)
- * P&ID-dubbels: "M-04001" staat zowel bij F-04001 als bij C-04001 en "XV-04001" zowel bij de noodschoorsteen als bij het
- * suppletiewater. In de OTS: M-04001 = ventilator (bij XL-04001), M-04002 = ontslakker (bij XL-04002), XV-04001 =
- * noodschoorsteen (SPLC), XV-04002 = suppletiewater (PLC). Te bevestigen.
+ * Tagtoewijzing in de OTS: M-04001 = ventilator (bij XL-04001), M-04002 = ontslakker (bij XL-04002), XV-04001 =
+ * noodschoorsteen (SPLC), XV-04002 = suppletiewater (PLC).
  * OTS-tags: SIC-04001 (toerental F-04001), TIC-04001 (koellucht via TCV-04001), SIC-04002 (snelheid ontslakker).
  *
- * Regeling (interpretatie, met FD part 3 van de referentie-installatie als referentie voor SCA en WAC):
- *   SIC-04001  toerental F-04001 in CAS vanuit SY-04001 = max(AIC-04001, TIC-04001, 30 %) – maximumselector van FD part 3
- *              §3.2.1 (TIC-2325 / QIC-2321); bij O2 laag-laag (AIAS-08004 SLL) 100 % ("fast reaction", FGT-specificatie §2.3)
+ * Regeling:
+ *   SIC-04001  toerental F-04001 in CAS vanuit SY-04001 = max(AIC-04001, TIC-04001, 30 %) – maximumselector;
+ *              bij O2 laag-laag (AIAS-08004 SLL) 100 % ("fast reaction")
  *   AIC-04001  O2-regeling (OTS-tag) op AIAS-08004 (O2 ketel-uitlaat, heeft geen O2-meting na de SCC), SP 6 %, reverse
  *   TIC-04001  TICAS-04001 boven SP + 50 °C → TCV-04001 verder open (koelen met lucht), minimum 20 %
- *   LY-04001   suppletiewater: open onder 50 %, dicht boven 70 % (LIAS-04001) – FD part 3 §4.5.1
- *   rotatiebewaking: SIAS-04001 SLL terwijl de motor draait (15 s) → ontslakker stop (FD part 3 §4.3)
+ *   LY-04001   suppletiewater: open onder 50 %, dicht boven 70 % (LIAS-04001)
+ *   rotatiebewaking: SIAS-04001 SLL terwijl de motor draait (15 s) → ontslakker stop
  */
 import type { Plant } from '../model/control/plant';
 import type { AlarmDef } from '../model/control/types';
@@ -174,7 +173,7 @@ export function buildSccUnit(ctx: UnitContext, proc: { k: RotaryKilnPlant }, por
       wac: ['M-04002', 'SIC-04002', 'SIAS-04001', 'LIAS-04001', 'LSH-04002', 'LSL-04001', 'XV-04002'],
     },
     pre(dt: number): void {
-      // noodschoorsteen: open op noodstop, ketelbeveiliging (SIS P&ID: trommeldruk SHH, trommelniveau SLL/SHH) of O2
+      // noodschoorsteen: open op noodstop, ketelbeveiliging (SIS: trommeldruk SHH, trommelniveau SLL/SHH) of O2
       // laag-laag (30 s); test met HS-04001; blijft open tot reset (operator)
       S.o2T = o.o2LL() ? S.o2T + dt : 0;
       const cause = liveCause() ?? (release.test ? 'Test HS-04001' : null);

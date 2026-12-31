@@ -1,8 +1,8 @@
 /**
- * Serialiseerbare modeltoestand (D-SPICE "values file", handleiding 2.5.7 en 5.3.1).
+ * Serialiseerbare modeltoestand ("values file").
  *
- * In D-SPICE bewaart elk blok zijn toestanden (tagtype s), in- en uitgangen in een waardenbestand; een snapshot is een
- * kopie daarvan. Hier gebeurt dat generiek: de objectgraaf van het model (blokken, toestellen, netwerken, regelaars,
+ * Elk blok bewaart zijn toestanden (tagtype s), in- en uitgangen; een snapshot is een kopie daarvan. Dat gebeurt
+ * generiek: de objectgraaf van het model (blokken, toestellen, netwerken, regelaars,
  * alarmen) wordt vanaf geregistreerde wortels doorlopen en alle gegevens worden gekopieerd. Functies (gedrag) worden
  * niet gekopieerd. Herstellen gebeurt *in place*: bestaande objecten houden hun identiteit, zodat schermen, trends en
  * scenario's die naar een object verwijzen gewoon blijven werken.

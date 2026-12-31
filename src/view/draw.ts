@@ -2,7 +2,7 @@ import type { App } from './app';
 import { fmt, h, s } from './dom';
 
 /**
- * Tekenkit in DeltaV Live-stijl: dunne grijze leidingen, gestippelde gebiedskaders met
+ * Tekenkit in DCS-stijl: dunne grijze leidingen, gestippelde gebiedskaders met
  * label linksboven, blauwgrijze connectorvlakken (navigatie naar een ander display), gecentreerde vetgedrukte titel.
  */
 export const pts = (p: number[]): string => p.reduce((a, v, i) => a + (i % 2 ? `,${v}` : `${i ? ' ' : ''}${v}`), '');
@@ -61,7 +61,7 @@ export function valueBox(x: number, y: number, w: number, label: string, get: ()
   return { el, refresh: () => { v.textContent = get(); el.classList.toggle('alm', !!opts.alarm?.()); } };
 }
 
-/** paneel (HTML) met kopstrook zoals de DeltaV Live-detailpanelen */
+/** paneel (HTML) met kopstrook zoals de detailpanelen van een DCS-HMI */
 export function panel(x: number, y: number, w: number, ht: number, head: string, ...kids: (HTMLElement | null)[]): HTMLElement {
   return h('div', { class: 'dvp', style: `left:${x}px;top:${y}px;width:${w}px;${ht ? `height:${ht}px` : ''}` }, h('div', { class: 'dvp-h' }, head), h('div', { class: 'dvp-b' }, ...kids));
 }

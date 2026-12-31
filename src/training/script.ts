@@ -1,5 +1,5 @@
 /**
- * Scenarioscripts als configuratie (de tegenhanger van K-Spice MCL voor training).
+ * Scenarioscripts als configuratie (een scriptformaat voor training).
  *
  * Een scenario is JSON: briefing, opstartgids (fasen, opstartblad, kernwaarden), stappen met uitleg, acties bij de
  * start van een stap en voorwaarden, strafpunten en een tijdlijn. `compileScenario` maakt er een gewone `ScenarioDef`

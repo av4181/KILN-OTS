@@ -73,9 +73,9 @@ export function evapCircuit(id: string, name: string, o: { h: number; n: number;
  * Aanname (interpretatie van "three evaporator sections followed by a superheating section"): in de gasweg na de
  * twee lege trekken EV1 → EV2 → EV3 → SH (de lage oververhitting van ≈ 5 K past bij een oververhitter achteraan).
  * Alle afmetingen zijn OTS-aannames, afgeregeld op het ontwerppunt (9,5 kg/s rookgas, 1150 °C).
- * P&ID: na de oververhitter een "temperature and pressure reducer" met voedingswaterinspuiting
+ * Na de oververhitter een "temperature and pressure reducer" met voedingswaterinspuiting
  * (TCV-08012 via TIC-08012) → verzadigde exportstoom; hier als inspuitkoeler na SH1. Temperatuurmeetpunten in de
- * gasweg (interpretatie van de ligging op de P&ID): TT-08001 ingang, TT-08002 na de 1e trek, TT-08003 bovenaan
+ * gasweg: TT-08001 ingang, TT-08002 na de 1e trek, TT-08003 bovenaan
  * de 2e trek, TT-08004 na de 2e trek, TT-08005/06/07 na EV1/EV2/EV3, TT-08011 (TIAS) ketelui­tlaat.
  */
 const WHB_DUCT = { width: 2.2, height: 5.0 };

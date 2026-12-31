@@ -1,7 +1,7 @@
 # Tag-IO van het procesmodel
 
 Gegenereerd met `npm run tags`. AI/DI = lezen (wat de DCS ziet), AO/DO = schrijven (commando's).
-Tags volgen de FD's van de referentie-installatie (02.x); tags met "(OTS-tag)" of 145-32xx (lansen) zijn OTS-toewijzingen.
+Tags volgen de tagnummering van de installatie; tags met "(OTS-tag)" of 145-32xx (lansen) zijn OTS-toewijzingen.
 
 ## AI
 
@@ -264,298 +264,520 @@ Tags volgen de FD's van de referentie-installatie (02.x); tags met "(OTS-tag)" o
 | `145TT-2201` | drift: Drift | -80 … 80 °C/min |
 | `145TT-2201` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145TT-2201` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145TT-2201` | span: Spanfout | -20 … 20 % |
+| `145TT-2201` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145TT-2201` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145TT-2202` | bias: Bias | -800 … 800 °C |
 | `145TT-2202` | drift: Drift | -80 … 80 °C/min |
 | `145TT-2202` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145TT-2202` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145TT-2202` | span: Spanfout | -20 … 20 % |
+| `145TT-2202` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145TT-2202` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145TT-2203` | bias: Bias | -800 … 800 °C |
 | `145TT-2203` | drift: Drift | -80 … 80 °C/min |
 | `145TT-2203` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145TT-2203` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145TT-2203` | span: Spanfout | -20 … 20 % |
+| `145TT-2203` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145TT-2203` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-2204` | bias: Bias | -10 … 10 mbarg |
 | `145PT-2204` | drift: Drift | -1 … 1 mbarg/min |
 | `145PT-2204` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-2204` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-2204` | span: Spanfout | -20 … 20 % |
+| `145PT-2204` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-2204` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-2205` | bias: Bias | -10 … 10 mbarg |
 | `145PT-2205` | drift: Drift | -1 … 1 mbarg/min |
 | `145PT-2205` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-2205` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-2205` | span: Spanfout | -20 … 20 % |
+| `145PT-2205` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-2205` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-2206` | bias: Bias | -10 … 10 mbarg |
 | `145PT-2206` | drift: Drift | -1 … 1 mbarg/min |
 | `145PT-2206` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-2206` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-2206` | span: Spanfout | -20 … 20 % |
+| `145PT-2206` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-2206` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145TT-2301` | bias: Bias | -800 … 800 °C |
 | `145TT-2301` | drift: Drift | -80 … 80 °C/min |
 | `145TT-2301` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145TT-2301` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145TT-2301` | span: Spanfout | -20 … 20 % |
+| `145TT-2301` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145TT-2301` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145TT-2302` | bias: Bias | -800 … 800 °C |
 | `145TT-2302` | drift: Drift | -80 … 80 °C/min |
 | `145TT-2302` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145TT-2302` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145TT-2302` | span: Spanfout | -20 … 20 % |
+| `145TT-2302` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145TT-2302` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145TT-2303` | bias: Bias | -800 … 800 °C |
 | `145TT-2303` | drift: Drift | -80 … 80 °C/min |
 | `145TT-2303` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145TT-2303` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145TT-2303` | span: Spanfout | -20 … 20 % |
+| `145TT-2303` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145TT-2303` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145TT-2305` | bias: Bias | -800 … 800 °C |
 | `145TT-2305` | drift: Drift | -80 … 80 °C/min |
 | `145TT-2305` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145TT-2305` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145TT-2305` | span: Spanfout | -20 … 20 % |
+| `145TT-2305` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145TT-2305` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145TT-2306` | bias: Bias | -800 … 800 °C |
 | `145TT-2306` | drift: Drift | -80 … 80 °C/min |
 | `145TT-2306` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145TT-2306` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145TT-2306` | span: Spanfout | -20 … 20 % |
+| `145TT-2306` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145TT-2306` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145TT-2307` | bias: Bias | -800 … 800 °C |
 | `145TT-2307` | drift: Drift | -80 … 80 °C/min |
 | `145TT-2307` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145TT-2307` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145TT-2307` | span: Spanfout | -20 … 20 % |
+| `145TT-2307` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145TT-2307` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145TT-2309` | bias: Bias | -800 … 800 °C |
 | `145TT-2309` | drift: Drift | -80 … 80 °C/min |
 | `145TT-2309` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145TT-2309` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145TT-2309` | span: Spanfout | -20 … 20 % |
+| `145TT-2309` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145TT-2309` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145TT-2310` | bias: Bias | -800 … 800 °C |
 | `145TT-2310` | drift: Drift | -80 … 80 °C/min |
 | `145TT-2310` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145TT-2310` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145TT-2310` | span: Spanfout | -20 … 20 % |
+| `145TT-2310` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145TT-2310` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145TT-2311` | bias: Bias | -800 … 800 °C |
 | `145TT-2311` | drift: Drift | -80 … 80 °C/min |
 | `145TT-2311` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145TT-2311` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145TT-2311` | span: Spanfout | -20 … 20 % |
+| `145TT-2311` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145TT-2311` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145TT-2322` | bias: Bias | -800 … 800 °C |
 | `145TT-2322` | drift: Drift | -80 … 80 °C/min |
 | `145TT-2322` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145TT-2322` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145TT-2322` | span: Spanfout | -20 … 20 % |
+| `145TT-2322` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145TT-2322` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145TT-2323` | bias: Bias | -800 … 800 °C |
 | `145TT-2323` | drift: Drift | -80 … 80 °C/min |
 | `145TT-2323` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145TT-2323` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145TT-2323` | span: Spanfout | -20 … 20 % |
+| `145TT-2323` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145TT-2323` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145TT-2324` | bias: Bias | -800 … 800 °C |
 | `145TT-2324` | drift: Drift | -80 … 80 °C/min |
 | `145TT-2324` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145TT-2324` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145TT-2324` | span: Spanfout | -20 … 20 % |
+| `145TT-2324` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145TT-2324` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-2346` | bias: Bias | -10 … 10 mbarg |
 | `145PT-2346` | drift: Drift | -1 … 1 mbarg/min |
 | `145PT-2346` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-2346` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-2346` | span: Spanfout | -20 … 20 % |
+| `145PT-2346` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-2346` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-2347` | bias: Bias | -10 … 10 mbarg |
 | `145PT-2347` | drift: Drift | -1 … 1 mbarg/min |
 | `145PT-2347` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-2347` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-2347` | span: Spanfout | -20 … 20 % |
+| `145PT-2347` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-2347` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-2348` | bias: Bias | -10 … 10 mbarg |
 | `145PT-2348` | drift: Drift | -1 … 1 mbarg/min |
 | `145PT-2348` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-2348` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-2348` | span: Spanfout | -20 … 20 % |
+| `145PT-2348` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-2348` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-2326` | bias: Bias | -15 … 15 mbarg |
 | `145PT-2326` | drift: Drift | -1.5 … 1.5 mbarg/min |
 | `145PT-2326` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-2326` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-2326` | span: Spanfout | -20 … 20 % |
+| `145PT-2326` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-2326` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-2823` | bias: Bias | -55 … 55 mbarg |
 | `145PT-2823` | drift: Drift | -5.5 … 5.5 mbarg/min |
 | `145PT-2823` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-2823` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-2823` | span: Spanfout | -20 … 20 % |
+| `145PT-2823` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-2823` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145QT-2321` | bias: Bias | -10.5 … 10.5 vol% |
 | `145QT-2321` | drift: Drift | -1.05 … 1.05 vol%/min |
 | `145QT-2321` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145QT-2321` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145QT-2321` | span: Spanfout | -20 … 20 % |
+| `145QT-2321` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145QT-2321` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145QT-2321CO` | bias: Bias | -2500 … 2500 ppm |
 | `145QT-2321CO` | drift: Drift | -250 … 250 ppm/min |
 | `145QT-2321CO` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145QT-2321CO` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145QT-2321CO` | span: Spanfout | -20 … 20 % |
+| `145QT-2321CO` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145QT-2321CO` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145FT-2214` | bias: Bias | -12500 … 12500 Nm³/h |
 | `145FT-2214` | drift: Drift | -1250 … 1250 Nm³/h/min |
 | `145FT-2214` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145FT-2214` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145FT-2214` | span: Spanfout | -20 … 20 % |
+| `145FT-2214` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145FT-2214` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-2212` | bias: Bias | -30 … 30 mbarg |
 | `145PT-2212` | drift: Drift | -3 … 3 mbarg/min |
 | `145PT-2212` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-2212` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-2212` | span: Spanfout | -20 … 20 % |
+| `145PT-2212` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-2212` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145ZI-2304` | bias: Bias | -50 … 50 % |
 | `145ZI-2304` | drift: Drift | -5 … 5 %/min |
 | `145ZI-2304` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145ZI-2304` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145ZI-2304` | span: Spanfout | -20 … 20 % |
+| `145ZI-2304` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145ZI-2304` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-2213` | bias: Bias | -30 … 30 mbarg |
 | `145PT-2213` | drift: Drift | -3 … 3 mbarg/min |
 | `145PT-2213` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-2213` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-2213` | span: Spanfout | -20 … 20 % |
+| `145PT-2213` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-2213` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145TT-2216` | bias: Bias | -500 … 500 °C |
 | `145TT-2216` | drift: Drift | -50 … 50 °C/min |
 | `145TT-2216` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145TT-2216` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145TT-2216` | span: Spanfout | -20 … 20 % |
+| `145TT-2216` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145TT-2216` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145FT-2334` | bias: Bias | -10000 … 10000 Nm³/h |
 | `145FT-2334` | drift: Drift | -1000 … 1000 Nm³/h/min |
 | `145FT-2334` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145FT-2334` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145FT-2334` | span: Spanfout | -20 … 20 % |
+| `145FT-2334` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145FT-2334` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-2335` | bias: Bias | -50 … 50 mbarg |
 | `145PT-2335` | drift: Drift | -5 … 5 mbarg/min |
 | `145PT-2335` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-2335` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-2335` | span: Spanfout | -20 … 20 % |
+| `145PT-2335` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-2335` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145FT-2336` | bias: Bias | -15000 … 15000 Nm³/h |
 | `145FT-2336` | drift: Drift | -1500 … 1500 Nm³/h/min |
 | `145FT-2336` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145FT-2336` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145FT-2336` | span: Spanfout | -20 … 20 % |
+| `145FT-2336` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145FT-2336` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-2314` | bias: Bias | -30 … 30 mbarg |
 | `145PT-2314` | drift: Drift | -3 … 3 mbarg/min |
 | `145PT-2314` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-2314` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-2314` | span: Spanfout | -20 … 20 % |
+| `145PT-2314` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-2314` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-2315` | bias: Bias | -30 … 30 mbarg |
 | `145PT-2315` | drift: Drift | -3 … 3 mbarg/min |
 | `145PT-2315` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-2315` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-2315` | span: Spanfout | -20 … 20 % |
+| `145PT-2315` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-2315` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-2316` | bias: Bias | -30 … 30 mbarg |
 | `145PT-2316` | drift: Drift | -3 … 3 mbarg/min |
 | `145PT-2316` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-2316` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-2316` | span: Spanfout | -20 … 20 % |
+| `145PT-2316` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-2316` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145TT-2338` | bias: Bias | -250 … 250 °C |
 | `145TT-2338` | drift: Drift | -25 … 25 °C/min |
 | `145TT-2338` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145TT-2338` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145TT-2338` | span: Spanfout | -20 … 20 % |
+| `145TT-2338` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145TT-2338` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145TT-2339` | bias: Bias | -250 … 250 °C |
 | `145TT-2339` | drift: Drift | -25 … 25 °C/min |
 | `145TT-2339` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145TT-2339` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145TT-2339` | span: Spanfout | -20 … 20 % |
+| `145TT-2339` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145TT-2339` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145TT-2340` | bias: Bias | -250 … 250 °C |
 | `145TT-2340` | drift: Drift | -25 … 25 °C/min |
 | `145TT-2340` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145TT-2340` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145TT-2340` | span: Spanfout | -20 … 20 % |
+| `145TT-2340` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145TT-2340` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145ZI-2308` | bias: Bias | -50 … 50 % |
 | `145ZI-2308` | drift: Drift | -5 … 5 %/min |
 | `145ZI-2308` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145ZI-2308` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145ZI-2308` | span: Spanfout | -20 … 20 % |
+| `145ZI-2308` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145ZI-2308` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145ZI-2312` | bias: Bias | -50 … 50 % |
 | `145ZI-2312` | drift: Drift | -5 … 5 %/min |
 | `145ZI-2312` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145ZI-2312` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145ZI-2312` | span: Spanfout | -20 … 20 % |
+| `145ZI-2312` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145ZI-2312` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145FT-3002` | bias: Bias | -250 … 250 Nm³/h |
 | `145FT-3002` | drift: Drift | -25 … 25 Nm³/h/min |
 | `145FT-3002` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145FT-3002` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145FT-3002` | span: Spanfout | -20 … 20 % |
+| `145FT-3002` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145FT-3002` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-3003` | bias: Bias | -3 … 3 barg |
 | `145PT-3003` | drift: Drift | -0.3 … 0.3 barg/min |
 | `145PT-3003` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-3003` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-3003` | span: Spanfout | -20 … 20 % |
+| `145PT-3003` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-3003` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-3005` | bias: Bias | -3 … 3 barg |
 | `145PT-3005` | drift: Drift | -0.3 … 0.3 barg/min |
 | `145PT-3005` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-3005` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-3005` | span: Spanfout | -20 … 20 % |
+| `145PT-3005` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-3005` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-3007` | bias: Bias | -3 … 3 barg |
 | `145PT-3007` | drift: Drift | -0.3 … 0.3 barg/min |
 | `145PT-3007` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-3007` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-3007` | span: Spanfout | -20 … 20 % |
+| `145PT-3007` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-3007` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145BT-3025` | bias: Bias | -50 … 50 % |
 | `145BT-3025` | drift: Drift | -5 … 5 %/min |
 | `145BT-3025` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145BT-3025` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145BT-3025` | span: Spanfout | -20 … 20 % |
+| `145BT-3025` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145BT-3025` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-3030` | bias: Bias | -50 … 50 mbarg |
 | `145PT-3030` | drift: Drift | -5 … 5 mbarg/min |
 | `145PT-3030` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-3030` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-3030` | span: Spanfout | -20 … 20 % |
+| `145PT-3030` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-3030` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145ZI-3008` | bias: Bias | -50 … 50 % |
 | `145ZI-3008` | drift: Drift | -5 … 5 %/min |
 | `145ZI-3008` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145ZI-3008` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145ZI-3008` | span: Spanfout | -20 … 20 % |
+| `145ZI-3008` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145ZI-3008` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145FT-3102` | bias: Bias | -250 … 250 Nm³/h |
 | `145FT-3102` | drift: Drift | -25 … 25 Nm³/h/min |
 | `145FT-3102` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145FT-3102` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145FT-3102` | span: Spanfout | -20 … 20 % |
+| `145FT-3102` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145FT-3102` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-3103` | bias: Bias | -3 … 3 barg |
 | `145PT-3103` | drift: Drift | -0.3 … 0.3 barg/min |
 | `145PT-3103` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-3103` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-3103` | span: Spanfout | -20 … 20 % |
+| `145PT-3103` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-3103` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-3105` | bias: Bias | -3 … 3 barg |
 | `145PT-3105` | drift: Drift | -0.3 … 0.3 barg/min |
 | `145PT-3105` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-3105` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-3105` | span: Spanfout | -20 … 20 % |
+| `145PT-3105` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-3105` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-3107` | bias: Bias | -3 … 3 barg |
 | `145PT-3107` | drift: Drift | -0.3 … 0.3 barg/min |
 | `145PT-3107` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-3107` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-3107` | span: Spanfout | -20 … 20 % |
+| `145PT-3107` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-3107` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145BT-3125` | bias: Bias | -50 … 50 % |
 | `145BT-3125` | drift: Drift | -5 … 5 %/min |
 | `145BT-3125` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145BT-3125` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145BT-3125` | span: Spanfout | -20 … 20 % |
+| `145BT-3125` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145BT-3125` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-3130` | bias: Bias | -50 … 50 mbarg |
 | `145PT-3130` | drift: Drift | -5 … 5 mbarg/min |
 | `145PT-3130` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-3130` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-3130` | span: Spanfout | -20 … 20 % |
+| `145PT-3130` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-3130` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145ZI-3108` | bias: Bias | -50 … 50 % |
 | `145ZI-3108` | drift: Drift | -5 … 5 %/min |
 | `145ZI-3108` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145ZI-3108` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145ZI-3108` | span: Spanfout | -20 … 20 % |
+| `145ZI-3108` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145ZI-3108` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145LT-2342` | bias: Bias | -50 … 50 % |
 | `145LT-2342` | drift: Drift | -5 … 5 %/min |
 | `145LT-2342` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145LT-2342` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145LT-2342` | span: Spanfout | -20 … 20 % |
+| `145LT-2342` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145LT-2342` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145LT-2343` | bias: Bias | -50 … 50 % |
 | `145LT-2343` | drift: Drift | -5 … 5 %/min |
 | `145LT-2343` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145LT-2343` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145LT-2343` | span: Spanfout | -20 … 20 % |
+| `145LT-2343` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145LT-2343` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-2117` | bias: Bias | -3 … 3 barg |
 | `145PT-2117` | drift: Drift | -0.3 … 0.3 barg/min |
 | `145PT-2117` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-2117` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-2117` | span: Spanfout | -20 … 20 % |
+| `145PT-2117` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-2117` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145WT-2111` | bias: Bias | -1000 … 1000 kg |
 | `145WT-2111` | drift: Drift | -100 … 100 kg/min |
 | `145WT-2111` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145WT-2111` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145WT-2111` | span: Spanfout | -20 … 20 % |
+| `145WT-2111` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145WT-2111` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145ST-2112` | bias: Bias | -50 … 50 % |
 | `145ST-2112` | drift: Drift | -5 … 5 %/min |
 | `145ST-2112` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145ST-2112` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145ST-2112` | span: Spanfout | -20 … 20 % |
+| `145ST-2112` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145ST-2112` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145FT-3201` | bias: Bias | -480 … 480 kg/h |
 | `145FT-3201` | drift: Drift | -48 … 48 kg/h/min |
 | `145FT-3201` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145FT-3201` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145FT-3201` | span: Spanfout | -20 … 20 % |
+| `145FT-3201` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145FT-3201` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-3202` | bias: Bias | -15 … 15 barg |
 | `145PT-3202` | drift: Drift | -1.5 … 1.5 barg/min |
 | `145PT-3202` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-3202` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-3202` | span: Spanfout | -20 … 20 % |
+| `145PT-3202` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-3202` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-3203` | bias: Bias | -5 … 5 barg |
 | `145PT-3203` | drift: Drift | -0.5 … 0.5 barg/min |
 | `145PT-3203` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-3203` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-3203` | span: Spanfout | -20 … 20 % |
+| `145PT-3203` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-3203` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145FT-3211` | bias: Bias | -480 … 480 kg/h |
 | `145FT-3211` | drift: Drift | -48 … 48 kg/h/min |
 | `145FT-3211` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145FT-3211` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145FT-3211` | span: Spanfout | -20 … 20 % |
+| `145FT-3211` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145FT-3211` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-3212` | bias: Bias | -15 … 15 barg |
 | `145PT-3212` | drift: Drift | -1.5 … 1.5 barg/min |
 | `145PT-3212` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-3212` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-3212` | span: Spanfout | -20 … 20 % |
+| `145PT-3212` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-3212` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-3213` | bias: Bias | -5 … 5 barg |
 | `145PT-3213` | drift: Drift | -0.5 … 0.5 barg/min |
 | `145PT-3213` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-3213` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-3213` | span: Spanfout | -20 … 20 % |
+| `145PT-3213` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-3213` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145FT-3221` | bias: Bias | -360 … 360 kg/h |
 | `145FT-3221` | drift: Drift | -36 … 36 kg/h/min |
 | `145FT-3221` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145FT-3221` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145FT-3221` | span: Spanfout | -20 … 20 % |
+| `145FT-3221` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145FT-3221` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-3222` | bias: Bias | -15 … 15 barg |
 | `145PT-3222` | drift: Drift | -1.5 … 1.5 barg/min |
 | `145PT-3222` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-3222` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-3222` | span: Spanfout | -20 … 20 % |
+| `145PT-3222` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-3222` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145FT-3231` | bias: Bias | -360 … 360 kg/h |
 | `145FT-3231` | drift: Drift | -36 … 36 kg/h/min |
 | `145FT-3231` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145FT-3231` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145FT-3231` | span: Spanfout | -20 … 20 % |
+| `145FT-3231` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145FT-3231` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-3232` | bias: Bias | -15 … 15 barg |
 | `145PT-3232` | drift: Drift | -1.5 … 1.5 barg/min |
 | `145PT-3232` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-3232` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-3232` | span: Spanfout | -20 … 20 % |
+| `145PT-3232` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-3232` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-3233` | bias: Bias | -5 … 5 barg |
 | `145PT-3233` | drift: Drift | -0.5 … 0.5 barg/min |
 | `145PT-3233` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-3233` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-3233` | span: Spanfout | -20 … 20 % |
+| `145PT-3233` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-3233` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145FT-3241` | bias: Bias | -600 … 600 kg/h |
 | `145FT-3241` | drift: Drift | -60 … 60 kg/h/min |
 | `145FT-3241` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145FT-3241` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145FT-3241` | span: Spanfout | -20 … 20 % |
+| `145FT-3241` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145FT-3241` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-3242` | bias: Bias | -15 … 15 barg |
 | `145PT-3242` | drift: Drift | -1.5 … 1.5 barg/min |
 | `145PT-3242` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-3242` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-3242` | span: Spanfout | -20 … 20 % |
+| `145PT-3242` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-3242` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145PT-3243` | bias: Bias | -5 … 5 barg |
 | `145PT-3243` | drift: Drift | -0.5 … 0.5 barg/min |
 | `145PT-3243` | fail: Faalmode (0 ok, 1 bevroren, 2 laag, 3 hoog) | 0 … 3  |
 | `145PT-3243` | noise: Ruisvermenigvuldiger | 0 … 20  |
+| `145PT-3243` | span: Spanfout | -20 … 20 % |
+| `145PT-3243` | deadband: Dode band (vastzittend membraan) | 0 … 10 % |
+| `145PT-3243` | delay: Vertraging (verstopte impulsleiding / monsterleiding) | 0 … 300 s |
 | `145BS-3026.I` | stuck: Vast (0 normaal, 1 uit, 2 aan) | 0 … 2  |
 | `145BS-3126.I` | stuck: Vast (0 normaal, 1 uit, 2 aan) | 0 … 2  |
 | `145SS-2344` | stuck: Vast (0 normaal, 1 uit, 2 aan) | 0 … 2  |
@@ -593,18 +815,38 @@ Tags volgen de FD's van de referentie-installatie (02.x); tags met "(OTS-tag)" o
 | `145TV-2304` | airFail: Instrumentenlucht weg (naar fail-positie) | 0 … 1  |
 | `145TV-2304` | stuck: Klep vast | 0 … 1  |
 | `145TV-2304` | leak: Inwendig lek (doorlaat dicht) | 0 … 0.015 m² |
+| `145TV-2304` | forcedPos: Vast op stand (−1 = uit) | -1 … 100 % |
+| `145TV-2304` | slow: Trage aandrijving (slagtijd ×) | 1 … 10  |
+| `145TV-2304` | deadband: Stiction / dode band | 0 … 10 % |
+| `145TV-2304` | bias: Positionerafwijking | -20 … 20 % |
 | `145TV-2308` | airFail: Instrumentenlucht weg (naar fail-positie) | 0 … 1  |
 | `145TV-2308` | stuck: Klep vast | 0 … 1  |
 | `145TV-2308` | leak: Inwendig lek (doorlaat dicht) | 0 … 0.004 m² |
+| `145TV-2308` | forcedPos: Vast op stand (−1 = uit) | -1 … 100 % |
+| `145TV-2308` | slow: Trage aandrijving (slagtijd ×) | 1 … 10  |
+| `145TV-2308` | deadband: Stiction / dode band | 0 … 10 % |
+| `145TV-2308` | bias: Positionerafwijking | -20 … 20 % |
 | `145TV-2312` | airFail: Instrumentenlucht weg (naar fail-positie) | 0 … 1  |
 | `145TV-2312` | stuck: Klep vast | 0 … 1  |
 | `145TV-2312` | leak: Inwendig lek (doorlaat dicht) | 0 … 0.004 m² |
+| `145TV-2312` | forcedPos: Vast op stand (−1 = uit) | -1 … 100 % |
+| `145TV-2312` | slow: Trage aandrijving (slagtijd ×) | 1 … 10  |
+| `145TV-2312` | deadband: Stiction / dode band | 0 … 10 % |
+| `145TV-2312` | bias: Positionerafwijking | -20 … 20 % |
 | `145HV-2313` | airFail: Instrumentenlucht weg (naar fail-positie) | 0 … 1  |
 | `145HV-2313` | stuck: Klep vast | 0 … 1  |
 | `145HV-2313` | leak: Inwendig lek (doorlaat dicht) | 0 … 0.0025000000000000005 m² |
+| `145HV-2313` | forcedPos: Vast op stand (−1 = uit) | -1 … 100 % |
+| `145HV-2313` | slow: Trage aandrijving (slagtijd ×) | 1 … 10  |
+| `145HV-2313` | deadband: Stiction / dode band | 0 … 10 % |
+| `145HV-2313` | bias: Positionerafwijking | -20 … 20 % |
 | `145HV-2820` | airFail: Instrumentenlucht weg (naar fail-positie) | 0 … 1  |
 | `145HV-2820` | stuck: Klep vast | 0 … 1  |
 | `145HV-2820` | leak: Inwendig lek (doorlaat dicht) | 0 … 0.05 m² |
+| `145HV-2820` | forcedPos: Vast op stand (−1 = uit) | -1 … 100 % |
+| `145HV-2820` | slow: Trage aandrijving (slagtijd ×) | 1 … 10  |
+| `145HV-2820` | deadband: Stiction / dode band | 0 … 10 % |
+| `145HV-2820` | bias: Positionerafwijking | -20 … 20 % |
 | `SEAL.IN` | factor: Openingsfactor (lek ×) | 0 … 10  |
 | `SEAL.OUT` | factor: Openingsfactor (lek ×) | 0 … 10  |
 | `KBU` | pilotFail: Piloot ontsteekt niet | 0 … 1  |
@@ -660,3 +902,8 @@ Tags volgen de FD's van de referentie-installatie (02.x); tags met "(OTS-tag)" o
 | `KILN.DRIVE` | det1: Rotatiedetectie 1 defect | 0 … 1  |
 | `KILN.DRIVE` | det2: Rotatiedetectie 2 defect | 0 … 1  |
 | `KILN` | ring: Ringvorming / aankoeking (verblijftijd ×) | 0 … 2  |
+| `KILN` | refr1: Bekleding beschadigd zone 1 (hete plek op de mantel) | 0 … 1  |
+| `KILN` | refr2: Bekleding beschadigd zone 2 (hete plek op de mantel) | 0 … 1  |
+| `KILN` | refr3: Bekleding beschadigd zone 3 (hete plek op de mantel) | 0 … 1  |
+| `KILN` | refr4: Bekleding beschadigd zone 4 (hete plek op de mantel) | 0 … 1  |
+| `KILN` | refr5: Bekleding beschadigd zone 5 (hete plek op de mantel) | 0 … 1  |

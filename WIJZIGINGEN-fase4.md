@@ -33,7 +33,7 @@ elektrische storing is, draait de installatie zoals voorheen.
   Net en borden verschijnen ook in het bestaande instructeurspaneel. De motorstoringen (49 × 6) zitten alleen in het
   storingsbeheer en in scenarioscripts, om het paneel overzichtelijk te houden.
 
-## Eendraadsschema Struga (vereenvoudigd)
+## Eendraadsschema (vereenvoudigd)
 
 ```
 GRID-20KV ─ TR-01 20/6,6 kV ─ HV-01 (6,6 kV) ─┬─ M-14001 ID-fan (355 kW, VSD)
@@ -61,7 +61,7 @@ Elke rekenstap: spanningen van boven naar onder, dan de motoren, dan de stromen 
 | Bestand | Inhoud |
 |---|---|
 | `src/model/process/electrical/electrical.ts` | net, borden, motoren, elektrisch systeem (procesmodel) |
-| `src/controller/electricalUnit.ts` | eendraadsschema Struga, koppeling met de DCS-toestellen (PWR-vergrendeling, stroom), alarmen, journaal, storingsregistratie |
+| `src/controller/electricalUnit.ts` | eendraadsschema, koppeling met de DCS-toestellen (PWR-vergrendeling, stroom), alarmen, journaal, storingsregistratie |
 | `src/controller/kilnWorld.ts` | elektrisch systeem na alle DCS-toestellen gebouwd; `world.el` |
 | `tests/electrical.test.ts` | 9 tests: aanloopstroom DOL/VSD, beveiligingen, startbeperking, spanningsval, overstroom, aardfout op een MCC, dip met overbrugging en afgevallen contactor, configuratiefouten, koppeling met de DCS (trip, alarm, weigering, herstel), dip op de warme installatie |
 
@@ -77,7 +77,7 @@ Elke rekenstap: spanningen van boven naar onder, dan de motoren, dan de stromen 
 
 ## Niet in deze fase
 
-- Turbogenerator en eilandbedrijf (PowerSystemManager, SynchronousMachine): Struga exporteert stoom maar heeft geen
+- Turbogenerator en eilandbedrijf (PowerSystemManager, SynchronousMachine): de installatie exporteert stoom maar heeft geen
   turbine in het model.
 - Noodstroomaggregaat en UPS: de DCS en de instrumenten blijven gevoed; kleppen gaan pas naar hun fail-positie als de
   instrumentenlucht wegvalt (compressor niet gemodelleerd).

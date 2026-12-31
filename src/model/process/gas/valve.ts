@@ -3,7 +3,7 @@ import { Spline } from '../core/spline';
 import { C1, clamp } from '../core/units';
 import { ActuatorFaults } from '../core/actuator';
 
-/** Karakteristieken uit Valve.pdf (op = fractie van volle Cv als functie van steelstand vsp). */
+/** Klepkarakteristieken (op = fractie van volle Cv als functie van steelstand vsp). */
 export type Charact = 'LINEAR' | 'EQUAL_PCT' | 'QUICK_OPEN' | 'USER' | 'PARABOLIC' | 'HYPERBOLIC' | 'SQUARE_ROOT';
 export type ActuatorMotion = 'RAMP' | 'FIRST_ORDER';
 
@@ -54,7 +54,7 @@ export function opening(charact: Charact, vsp: number, cx = 0.04, user?: Spline)
 }
 
 /**
- * Valve (Valve.pdf): hoofdklep + blokklep + bypass + leidingequivalent, Av = K / √(1/Cv_eff² + 1/Cv_pipe²).
+ * Klep: hoofdklep + blokklep + bypass + leidingequivalent, Av = K / √(1/Cv_eff² + 1/Cv_pipe²).
  * Actuator: ramp of eerste-orde, fail_pos bij verlies van lucht, vastzitten, inwendig lek.
  */
 export class Valve implements FlowElement, Malfunctional {

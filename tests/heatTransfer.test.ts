@@ -1,8 +1,8 @@
 /**
  * boiler/heatTransfer.ts en thermo/gasTransport.ts. Toetsing aan:
- *  - een Python-port van de VBA FDBRALFAc / FDBRALFAi (tests/fixtures/fdbr-vba-ref.json)
- *  - de tussenresultaten van de bladen "arook" en "a oververh stoom" (507.MAST Heat_transfer_coeff)
- *  - de add-in-waarden η, λ van rookgas uit de ECO- en oververhittersheets
+ *  - een onafhankelijke referentierekening van FDBRALFAc / FDBRALFAi (tests/fixtures/fdbr-vba-ref.json)
+ *  - handberekende tussenresultaten (rookgaszijde en oververhitte stoom)
+ *  - referentiewaarden η, λ van rookgas
  *  - fysische consistentie (energiebalans, grenzen van ε-NTU, weerstanden in serie)
  */
 import { describe, expect, it } from 'vitest';
@@ -15,7 +15,7 @@ const gas = (eta: number, lambda: number, cp: number, t = 500): GasProps => ({ t
 
 describe('FDBR: convectie dwars op een buizenbundel', () => {
   for (const c of ref.cross) {
-    it(`gelijk aan de VBA FDBRALFAc (d = ${c.De} mm, ${c.verz === 2 ? 'versetzt' : 'fluchtend'})`, () => {
+    it(`gelijk aan de referentie FDBRALFAc (d = ${c.De} mm, ${c.verz === 2 ? 'versetzt' : 'fluchtend'})`, () => {
       const bank: H.TubeBank = {
         dOut: c.De / 1000, wall: 0.004, sl: c.tl / 1000, sq: c.tb / 1000, arrangement: c.verz === 2 ? 'staggered' : 'inline',
         rows: 10, tubesPerRow: 10, length: c.H / 1000, ductArea: (c.B / 1000) * (c.H / 1000), parallelPaths: 10,
@@ -26,7 +26,7 @@ describe('FDBR: convectie dwars op een buizenbundel', () => {
       expect(rel(r.alpha, c.alpha)).toBeLessThan(1e-8);
     });
   }
-  it('schikkingsfactor en Nu* zoals het blad "arook" (FDBR Handbuch, 38 mm, 75/100 mm, fluchtend)', () => {
+  it('schikkingsfactor en Nu* zoals de handberekening (FDBR Handbuch, 38 mm, 75/100 mm, fluchtend)', () => {
     const f = H.fdbrBankFactors({ dOut: 0.038, sq: 0.075, sl: 0.1, arrangement: 'inline' });
     expect(f.psi).toBeCloseTo(0.8487846736072113, 12);
     expect(f.f1).toBeCloseTo(2.1329727856615053, 12);
@@ -35,7 +35,7 @@ describe('FDBR: convectie dwars op een buizenbundel', () => {
     expect(f.warnings).toEqual([]);
   });
   it('waarschuwt buiten het geldigheidsgebied zonder te stoppen', () => {
-    const f = H.fdbrBankFactors({ dOut: 0.0337, sq: 0.091, sl: 0.091, arrangement: 'inline' }); // ECO-sheet: f1 = 3,07
+    const f = H.fdbrBankFactors({ dOut: 0.0337, sq: 0.091, sl: 0.091, arrangement: 'inline' }); // handberekening: f1 = 3,07
     expect(f.f1).toBeCloseTo(3.06779491634391, 10);
     expect(f.fe).toBeCloseTo(1.46233186286183, 10);
     expect(f.warnings.some((w) => w.includes('f1'))).toBe(true);
@@ -46,7 +46,7 @@ describe('FDBR: convectie dwars op een buizenbundel', () => {
 });
 
 describe('VDI-Wärmeatlas: convectie dwars op een buizenbundel', () => {
-  it('ψ, fA en Nu_l,0 zoals het blad "arook" (VDI)', () => {
+  it('ψ, fA en Nu_l,0 zoals de handberekening (VDI)', () => {
     const f = H.vdiBankFactors({ dOut: 0.038, sq: 0.075, sl: 0.1, arrangement: 'inline' });
     expect(f.psi).toBeCloseTo(0.6020649305452929, 12);
     expect(f.fA).toBeCloseTo(1.3745038806071515, 12);
@@ -68,16 +68,16 @@ describe('VDI-Wärmeatlas: convectie dwars op een buizenbundel', () => {
 });
 
 describe('binnenzijde', () => {
-  it('Hausen (FDBR Handbuch) zoals het blad "a oververh stoom"', () => {
+  it('Hausen (FDBR Handbuch) zoals de handberekening voor oververhitte stoom', () => {
     expect(H.nuHausen(63527.07303373389, 1.244753291492292)).toBeCloseTo(155.01249503409667, 9);
   });
   for (const c of ref.inside) {
-    it(`gelijk aan de VBA FDBRALFAi (d = ${c.De} mm)`, () => {
+    it(`gelijk aan de referentie FDBRALFAi (d = ${c.De} mm)`, () => {
       const di = (c.De - 2 * c.e) / 1000;
       const m = c.DM / c.PP;
       const re = (4 * m) / (Math.PI * di * c.VIS);
       const pr = (c.cp * c.VIS * 1000) / c.k;
-      // de VBA gebruikte De/L in de inloopterm
+      // de referentie gebruikte De/L in de inloopterm
       expect(rel((H.nuHausen(re, pr, c.De / c.L, c.VIS / c.VISW) * c.k) / di, c.alpha)).toBeLessThan(1e-9);
     });
   }
@@ -123,7 +123,7 @@ describe('gasstraling en straallengte', () => {
     expect(H.beamBundle({ dOut: 0.0461, sq: 0.091, sl: 0.079, length: 1e9 })).toBeCloseTo(0.85 * X, 9);
     expect(H.beamBox(2, 2, 2)).toBeCloseTo(0.85 * (2 / 3) * 2, 12); // kubus: 4V/A = 2a/3
   });
-  it('stralingscoëfficiënt binnen 5 % van de VBA FDBRALFAs (1500 °C, wand 200 °C)', () => {
+  it('stralingscoëfficiënt binnen 5 % van de referentie FDBRALFAs (1500 °C, wand 200 °C)', () => {
     const S = H.beamBundle({ dOut: 0.0461, sq: 0.091, sl: 0.079, length: 5.1 });
     expect(rel(H.alphaRadiation(0.0519, 0.0486, 1500, 200, S, 0.8316, 1), 10.688378885115734)).toBeLessThan(0.05);
   });
@@ -141,7 +141,7 @@ describe('rookgaseigenschappen (gasTransport.ts)', () => {
     { t: 885, x: { N2: 0.718, O2: 0.01, CO2: 0.092, H2O: 0.18 }, eta: 43.57472610749444e-6, lam: 0.07809004824854508 },
   ];
   for (const c of cases) {
-    it(`η en λ binnen 4 % van de add-in-waarden in de sheets (${Math.round(c.t)} °C)`, () => {
+    it(`η en λ binnen 4 % van de referentiewaarden (${Math.round(c.t)} °C)`, () => {
       const g = gasProps(composition(c.x), c.t);
       expect(rel(g.eta, c.eta)).toBeLessThan(0.04);
       expect(rel(g.lambda, c.lam)).toBeLessThan(0.04);

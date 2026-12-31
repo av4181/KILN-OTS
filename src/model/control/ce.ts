@@ -1,5 +1,5 @@
 /**
- * Cause & effect-matrix naar K-Spice CauseAndEffectChart.
+ * Cause & effect-matrix.
  *
  * Oorzaken zijn handmatig (drukknop/ESD, instructeur) of afgeleid uit het proces (functie of tagvergelijking).
  * Effecten worden door devices als interlock-conditie gelezen, of schrijven zelf naar een tag (zie `writes`).

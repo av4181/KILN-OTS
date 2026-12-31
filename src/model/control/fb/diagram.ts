@@ -1,14 +1,14 @@
 /**
- * Regeldiagram: een geordende lijst functieblokken, als data beschreven (JSON), zoals een K-Spice-model of een
- * DCS/PLC-functieblokschema. Zo kan de regelstrategie of de vergrendelingslogica van een klant ingelezen worden
+ * Regeldiagram: een geordende lijst functieblokken, als data beschreven (JSON), zoals een
+ * DCS/PLC-functieblokschema. Zo kan de regelstrategie of de vergrendelingslogica van een installatie ingelezen worden
  * zonder code te schrijven.
  *
  * Een verwijzing is
  *   - een getal of boolean (constante),
  *   - `id` of `id.uitgang` van een blok in hetzelfde diagram (eerste uitgang als de uitgang ontbreekt), of
  *   - een tag van het model: `BLOK:tag` of `BLOK:pad[0].veld` (bevat altijd een dubbele punt).
- * Een blok dat naar een later blok verwijst, leest diens uitgang van de vorige rekenstap (terugkoppeling), zoals in
- * K-Spice waar de uitvoeringsvolgorde bepaalt wat "nu" en wat "vorige stap" is.
+ * Een blok dat naar een later blok verwijst, leest diens uitgang van de vorige rekenstap (terugkoppeling): de
+ * uitvoeringsvolgorde bepaalt wat "nu" en wat "vorige stap" is.
  *
  * Elk blok stelt tags ter beschikking: `DIAGRAM:id.uitgang` (uitgang) en `DIAGRAM:id.parameter` (aanpasbaar).
  */

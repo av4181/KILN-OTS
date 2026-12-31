@@ -9,9 +9,9 @@ export interface PidCfg {
   ti: number; // s
   direct: boolean; // true: PV > SP verhoogt OUT
   deadband?: number; // hysterese van de limietalarmen (niet de foutdeadband); standaard 1 % van het bereik, zoals kit.ai
-  // ---- optionele uitbreidingen (K-Spice PidController/DcsPidController); alles standaard uit, bestaande lussen veranderen niet ----
-  td?: number; // s, afgeleide tijd (0 = PI); D werkt op de fout, 'Rate' in DeltaV
-  tdFilter?: number; // RD = Td/Tf (K-Spice DerivativeFiltering); standaard 8 als td > 0
+  // ---- optionele uitbreidingen; alles standaard uit, bestaande lussen veranderen niet ----
+  td?: number; // s, afgeleide tijd (0 = PI); D werkt op de fout ('Rate')
+  tdFilter?: number; // RD = Td/Tf (filter op de D-actie); standaard 8 als td > 0
   errDeadband?: number; // % van de span: fout binnen deze band telt als 0 (ErrorDeadband)
   spHi?: number; // grenzen van het setpoint in eenheden (SetpointHighLimit/LowLimit); standaard = bereik
   spLo?: number;
@@ -24,13 +24,13 @@ export interface PidCfg {
   onOffHyst?: number; // % van de span (Hysteresis)
   devHi?: number; // afwijkingsalarm: PV − SP > devHi (eenheden)  → DEV_HI_ALM
   devLo?: number; // SP − PV > devLo → DEV_LO_ALM
-  errSquared?: boolean; // error-squared (K-Spice ErrorSquared): versterking × |fout|/100, rustig rond het setpoint
+  errSquared?: boolean; // error-squared: versterking × |fout|/100, rustig rond het setpoint
   /** gain scheduling: kp volgt een tabel (x → kp) als functie van een plantgrootheid, bv. de last */
   kpSchedule?: { x: number[]; kp: number[]; source: () => number };
 }
 
 /**
- * Regulatory control module (PID) met modi MAN / AUTO / CAS / IMAN / OOS (module 10 en 12).
+ * Regulatory control module (PID) met modi MAN / AUTO / CAS / IMAN / OOS.
  * - AUTO: operator stelt SP in, regelaar stuurt OUT.
  * - MAN: operator stelt OUT in; SP volgt PV (bumploze overgang).
  * - CAS: SP komt van primaire lus (secundaire regelaar in cascade). Optioneel BYPASS.
@@ -43,7 +43,7 @@ export class Pid implements SimModule {
   out: number;
   target: Mode = 'AUTO';
   actual: Mode = 'AUTO';
-  /** normale mode (DeltaV MODE.NORMAL): wijkt de target af, dan krijgt de GEM een blauw kader */
+  /** normale mode (MODE.NORMAL): wijkt de target af, dan krijgt de GEM een blauw kader */
   normal: Mode = 'AUTO';
   primary: Pid | null = null; // gezet op secundaire
   secondary: Pid | null = null; // gezet op primaire
@@ -125,7 +125,7 @@ export class Pid implements SimModule {
 
   // ---------- operatoracties ----------
   setSp(v: number): WriteResult {
-    // DeltaV: met target AUTO blijft het SP schrijfbaar als de actuele mode IMAN (slave niet in CAS) of LO (tracking) is;
+    // met target AUTO blijft het SP schrijfbaar als de actuele mode IMAN (slave niet in CAS) of LO (tracking) is;
     // het SP wordt dan bewaard en stootvrij gebruikt zodra de regelaar terug in AUTO komt.
     const spOk = this.actual === 'AUTO' || (this.target === 'AUTO' && (this.actual === 'IMAN' || this.actual === 'LO'));
     if (!spOk) return { ok: false, reason: `SP can only be changed in AUTO (actual mode ${this.actual})` };
@@ -205,7 +205,7 @@ export class Pid implements SimModule {
       case 'IMAN': {
         const sec = this.secondary!;
         this.out = clamp(sec.spToOut(sec.sp), this.outLo, this.outHi);
-        // BELANGRIJK: this.sp NIET overschrijven! Operator-SP blijft behouden (DeltaV Module 12).
+        // BELANGRIJK: this.sp NIET overschrijven! Operator-SP blijft behouden.
         // Bereken ix terug voor een stootvrije (bumpless) overgang zodra de slave terug in CAS gaat:
         this.spw = this.sp;
         this.ePrev = errOf(this.sp);
@@ -255,7 +255,7 @@ export class Pid implements SimModule {
         }
         this.ePrev = e;
 
-        // K-Spice PIDCont Cascade Anti-Windup: bevries integratie als slave verzadigd is in dezelfde richting
+        // cascade anti-windup: bevries integratie als slave verzadigd is in dezelfde richting
         const secSat = this.secondary && this.secondary.actual === 'CAS' ? this.secondary.saturated : 0;
         const blockInt = (secSat === 1 && e > 0) || (secSat === -1 && e < 0);
         if (!blockInt) {
@@ -300,7 +300,7 @@ export class Pid implements SimModule {
   }
 
   /**
-   * Externe reset (override-selectie, K-Spice DcsPidController "external reset feedback"): de uitgang wordt op de
+   * Externe reset (override-selectie, "external reset feedback"): de uitgang wordt op de
    * geselecteerde waarde gezet en de integraal teruggerekend, zodat de regelaar stootvrij overneemt zodra hij zelf
    * geselecteerd wordt. Alleen in AUTO/CAS.
    */

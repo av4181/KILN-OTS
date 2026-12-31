@@ -1,5 +1,5 @@
 /**
- * Herkomst van het rookgas per afvalstroom, naar K-Spice Tracer.
+ * Herkomst van het rookgas per afvalstroom (tracer).
  *
  * Per bron (afvalsoort, vloeibaar afval van een lans, olie van de steunbranders) wordt bijgehouden hoeveel chloor,
  * zwavel, fluor, stikstof, as en warmte ze nu aanbrengt. Elke bron gaat door een eigen buffer (vast afval brandt in

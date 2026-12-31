@@ -2,12 +2,11 @@
  * SEQ-02001 – Brandersturing K-02001: één sequentie voor opstart, bedrijf en stop van de brander, met de BMS-beveiligingen
  * (Master Fuel Trip) erin geïntegreerd zoals een brander-PLC.
  *
- * Gebaseerd op EN 746-2 en de aangeleverde referenties:
- *  - BMS control narrative: safe-start check, spoelpositie, voorspoelen ≥ 5 volumewisselingen,
+ * Gebaseerd op EN 746-2 en gangbare BMS-praktijk:
+ *  - safe-start check, spoelpositie, voorspoelen ≥ 5 volumewisselingen,
  *    valve proving (VPS) stappen A–E, laagvuurpositie, waakvlam-TFI 10 s + PFEP 3 s, hoofdvlam-TFI 10 s + MFEP 3 s
  *    (onderbroken waakvlam), run mode, reset na TRIP.
- *  - Bertrams A681 AWL (FB680 lektest, FB740/FC612 ontsteking, FC651 opwarmen 500/700 °C, FC620 restgas-vrijgave):
- *    stapnummering, opwarmfasen en vrijgave van de afvalvoeding pas "op temperatuur".
+ *  - stapnummering, opwarmfasen (500/700 °C) en vrijgave van de afvalvoeding pas "op temperatuur".
  *
  * Stappen (startprogramma):
  *   000 TRIP – reset vereist        010 gereed (safe-start)        020 ventilator start
@@ -20,13 +19,13 @@
  *   130 naspoelen                   140 afkoelen met lucht          150 ventilator stop → 010
  * Na een TRIP: 001 naspoelen (ventilator blijft draaien), daarna 000 tot reset.
  *
- * Uitbreidingen (FD 02.10 KBU/SBU, BMS-beschrijving BMS ,  SRS sulphur burner 3), alle optioneel in de cfg:
+ * Uitbreidingen, alle optioneel in de cfg:
  *   - ontstekingspogingen: na een mislukte waakvlam-TFI → 062 wachten (kamer doorblazen) → 050 → 060, max. `ignitionTrials`;
  *     daarna TRIP + lock-out. Een nieuwe poging mag enkel binnen de ontstekingsvrijgavetijd na het voorspoelen, anders opnieuw spoelen.
- *   - opwarmprofiel (`heatProfile`): plateau op t1, `rate1` °C/h tot t2, `rate2` °C/h tot het setpoint (FD 02.10 §2.6.1).
- *   - branderbedrijf MOD (temperatuurregeling) of ON/OFF (FD 02.10: vaste last onder `onOff.on`, uit boven `onOff.off`):
+ *   - opwarmprofiel (`heatProfile`): plateau op t1, `rate1` °C/h tot t2, `rate2` °C/h tot het setpoint.
+ *   - branderbedrijf MOD (temperatuurregeling) of ON/OFF (vaste last onder `onOff.on`, uit boven `onOff.off`):
  *     uit = 120 brandstof dicht → 130 naspoelen → 160 STANDBY; onder `onOff.on` herstart via 040 (voorspoelen + VPS).
- *   - extra trip-oorzaken per installatie via `addCause()` (vergrendelingen SIS/DCS van de FD, lambda-bewaking, klepterugmelding).
+ *   - extra trip-oorzaken per installatie via `addCause()` (vergrendelingen SIS/DCS, lambda-bewaking, klepterugmelding).
  *   - lans van de hoofdbrander niet doorgeblazen na een TRIP → `lancePurged = false`; PURGE LANCE (operator) blaast ze door.
  */
 import type { SimContext } from './context';
@@ -111,7 +110,7 @@ export const DEFAULT_LABELS: SeqLabels = {
 export interface BurnerSeqCfg {
   /** teksten met de tags van deze brander */
   labels?: Partial<SeqLabels>;
-  /** '2oo2' = twee scanners zien waakvlam en hoofdvlam (TO-101); 'pilotMain' = B bewaakt de waakvlam, A de hoofdvlam */
+  /** '2oo2' = twee scanners zien waakvlam en hoofdvlam; 'pilotMain' = B bewaakt de waakvlam, A de hoofdvlam */
   flameMode?: '2oo2' | 'pilotMain';
   /** brandstoftrein met ontluchtingskleppen (gas, double block & bleed); olie: geen ventielen */
   vents?: boolean;
@@ -135,9 +134,9 @@ export interface BurnerSeqCfg {
   ignitionTrials?: number;
   /** wachttijd tussen twee ontstekingspogingen [s] (kamer doorblazen met ontstekingslucht) */
   retryWait?: number;
-  /** ontstekingsvrijgavetijd na het voorspoelen [s]; daarna eerst opnieuw spoelen (BMS-beschrijving: 10 min) */
+  /** ontstekingsvrijgavetijd na het voorspoelen [s]; daarna eerst opnieuw spoelen (typisch 10 min) */
   ignitionRelease?: number;
-  /** opwarmprofiel volgens FD 02.10: plateau op heat.t1 [s], helling t1→t2 en t2→sp [°C/h] */
+  /** opwarmprofiel: plateau op heat.t1 [s], helling t1→t2 en t2→sp [°C/h] */
   heatProfile?: { hold: number; rate1: number; rate2: number };
   /** ON/OFF-bedrijf: brander aan onder `on`, uit boven `off` [°C], vaste TCV-stand `load` [%] */
   onOff?: { on: number; off: number; load: number };
@@ -306,7 +305,7 @@ export class BurnerSequence implements SimModule {
     this.mode = m;
     return { ok: true };
   }
-  /** olielans doorblazen met reinigingslucht na een TRIP (BMS-beschrijving §6.2.2 "lance not purged") */
+  /** olielans doorblazen met reinigingslucht na een TRIP ("lance not purged") */
   purgeLance(): WriteResult {
     if (this.step !== 0 && this.step !== 1 && this.step !== 10) return this.reject('Lans doorblazen enkel met de brander uit (000/001/010)');
     if (this.lancePurged) return this.reject('Lans is al doorgeblazen');
@@ -342,7 +341,7 @@ export class BurnerSequence implements SimModule {
     this.io.out.ticSp = null;
     this.stopReq = false;
     this.onOffCycle = false;
-    // olie stond in de lans: na een TRIP niet automatisch doorgeblazen (BMS-beschrijving: "T/N lance not purged")
+    // olie stond in de lans: na een TRIP niet automatisch doorgeblazen ("lance not purged")
     if (this.step >= 70 && this.step < 130) this.lancePurged = false;
     this.purgedVolume = 0;
     this.purgeTime = 0;
@@ -461,7 +460,7 @@ export class BurnerSequence implements SimModule {
         // herstart uit ON/OFF-standby: de kamer is al warm → meteen terug naar RUN
         if (this.stepTime >= 3) { this.ticRampSp = io.tChamber; this.heatHoldT = 0; this.onOffPos = c.lowFirePos; this.goto(this.onOffCycle ? 95 : 80); }
         break;
-      case 80: case 85: case 90: { // opwarmen in drie fasen (Bertrams FC651: 500 / 700 °C)
+      case 80: case 85: case 90: { // opwarmen in drie fasen (500 / 700 °C)
         o.fvForce = null; o.airForce = null;
         const target = this.step === 80 ? c.heat.t1 : this.step === 85 ? c.heat.t2 : c.heat.sp;
         o.ticSp = this.ticRampSp;
@@ -473,7 +472,7 @@ export class BurnerSequence implements SimModule {
         this.ticRampSp = Math.min(target, Math.max(this.ticRampSp, io.tChamber - 50) + (rate / 3600) * dt);
         o.ticSp = this.ticRampSp;
         if (io.tChamber >= target - 10 && this.ticRampSp >= target) {
-          // plateau op t1 (FD: 8 h na nieuwe bekleding, anders 300 s); niet nodig als de kamer al warmer was
+          // plateau op t1 (8 h na nieuwe bekleding, anders 300 s); niet nodig als de kamer al warmer was
           if (this.step === 80 && hp && io.tChamber < c.heat.t1 + 50 && this.heatHoldT < hp.hold) { this.heatHoldT += dt; this.hold = null; break; }
           this.goto(this.step === 80 ? 85 : this.step === 85 ? 90 : 95);
         }
@@ -485,7 +484,7 @@ export class BurnerSequence implements SimModule {
         this.onOffCycle = false;
         if (this.mode !== 'ONOFF') this.onOffPos = -1;
         if (this.mode === 'ONOFF' && c.onOff) {
-          // vaste last (FD: FIC-21002.SP = M006.SP1), met een helling van 1 %/s vanaf laagvuur zodat lucht en vlam volgen
+          // vaste last, met een helling van 1 %/s vanaf laagvuur zodat lucht en vlam volgen
           if (this.onOffPos < 0) this.onOffPos = c.onOff.load;
           this.onOffPos = Math.min(c.onOff.load, this.onOffPos + dt);
           o.fvForce = this.onOffPos;

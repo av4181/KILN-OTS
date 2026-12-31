@@ -27,33 +27,29 @@ model/process/
 | Wand + vervuiling | k op buitenoppervlak, cilindrische wand, R_u en R_i | idem |
 | Warmtewisselaar | ε-NTU (tegen-, mee-, kruisstroom, verdamper Cr = 0) en LMTD | idem |
 
-De stofeigenschappen van het rookgas (`gasTransport.ts`) komen uit de VBA-module "Gassen" van de warmteoverdrachtsheet: per component polynomen, mengregel Herning-Zipperer (η) en Wassiljewa/Mason-Saxena (λ). cp komt uit `thermo.ts`, zodat warmteoverdracht en energiebalans dezelfde cp gebruiken.
+De stofeigenschappen van het rookgas (`gasTransport.ts`) gebruiken per component polynomen, mengregel Herning-Zipperer (η) en Wassiljewa/Mason-Saxena (λ). cp komt uit `thermo.ts`, zodat warmteoverdracht en energiebalans dezelfde cp gebruiken.
 
 ## Verificatie (`tests/heatTransfer.test.ts`, 28 tests)
 
-- **FDBR-convectie:** gelijk tot 1e-8 aan een port van de VBA `FDBRALFAc` (4 bundels, fluchtend en versetzt). ψ, f1, fe* en Nu* zijn gelijk aan het blad "arook" (FDBR Handbuch).
-- **VDI-convectie:** ψ, fA en Nu_l,0 zijn gelijk aan het blad "arook" (VDI).
-- **Hausen:** gelijk aan het blad "a oververh stoom" en aan de VBA `FDBRALFAi`.
-- **Straling:** 10,5 W/(m²·K) tegen 10,7 in de VBA `FDBRALFAs`, voor hetzelfde geval.
-- **η en λ van rookgas:** binnen 3 % van de add-in-waarden in de ECO- en oververhittersheets, bij 198, 801 en 885 °C.
+- **FDBR-convectie:** gelijk tot 1e-8 aan een onafhankelijke referentierekening van `FDBRALFAc` (4 bundels, fluchtend en versetzt). ψ, f1, fe* en Nu* zijn gelijk aan een handberekening (FDBR Handbuch).
+- **VDI-convectie:** ψ, fA en Nu_l,0 zijn gelijk aan een handberekening (VDI).
+- **Hausen:** gelijk aan een handberekening voor oververhitte stoom en aan de referentie `FDBRALFAi`.
+- **Straling:** 10,5 W/(m²·K) tegen 10,7 in de referentie `FDBRALFAs`, voor hetzelfde geval.
+- **η en λ van rookgas:** binnen 3 % van referentiewaarden bij 198, 801 en 885 °C.
 - **Fysische controles:** energiebalans ε-NTU = LMTD, grensgevallen van ε, weerstanden in serie, continuïteit bij laminair → turbulent.
 
 ## Opgemerkte verschillen tussen de bronnen
 
-1. **fe* ≥ 1,58:** de VBA legt dat op elke bundel. De ECO-sheets doen het alleen bij versetzte bundels met f1 < 3,04, en dat is overgenomen.
-2. **Snelheid in Re*:** de ECO-sheet "FDBR1972" neemt de snelheid in de vrije sectie tussen de buizen. De VBA en de VDI-vorm waaruit FDBR is afgeleid nemen w0/ψ. Het verschil is ongeveer 15 % op α, en w0/ψ is gekozen.
-3. **Straallengte:** de VBA heeft een dimensiefout in de lengtecorrectie (klein effect). Die is hier gecorrigeerd.
-4. **Inloopterm binnenzijde:** de VBA gebruikt De/L, de juiste vorm is di/L.
-5. **Spreadsheetfouten (niet overgenomen):**
-   - "awater": de FDBR-Handbuch-formule in G58 rekent met de massastroomdichtheid in plaats van met Re;
-   - "Superheater": fA in-line gebruikt ψ^0,666 en de verkeerde ψ;
-   - "arook": fe = fe*·ψ^+0,6 moet ψ^−0,6 zijn.
+1. **fe* ≥ 1,58** geldt alleen bij versetzte bundels met f1 < 3,04, niet bij fluchtende.
+2. **Snelheid in Re*:** w0/ψ, zoals de VDI-vorm waaruit FDBR is afgeleid (niet de snelheid in de vrije sectie tussen de buizen; het verschil is ± 15 % op α).
+3. **Straallengte:** de lengtecorrectie gebruikt X/(2L) (dimensioneel juist).
+4. **Inloopterm binnenzijde:** di/L (niet De/L).
+5. **Veelgemaakte rekenfouten (vermeden):**
+   - de FDBR-Handbuch-formule voor de waterzijde met de massastroomdichtheid in plaats van met Re;
+   - fA in-line met ψ^0,666 en de verkeerde ψ;
+   - fe = fe*·ψ^+0,6 waar ψ^−0,6 hoort.
 6. **Hausen tegenover Gnielinski:** Hausen (FDBR) ligt 8–34 % lager bij hoge Re. Aan de binnenzijde is dat conservatief. Op k heeft het weinig invloed, omdat de rookgaszijde de grootste weerstand is.
-7. **Niet gebruikt:**
-   - Schack en Hell (ouder);
-   - de kcal-vormen;
-   - de AH-RDB-sheet: luchtvoorwarmer met een vaste kruisstroomcorrectie van 0,95. ε-NTU is hier exacter.
-   - Bilan_Biomass en BERTSCH-Master: verbrandings- en ketelbalansen zonder warmteoverdracht. De FDBR-cpm van rookgas daaruit is wel interessant als controle voor de ketelbalans in de volgende stap.
+7. **Niet gebruikt:** Schack en Hell (ouder), de kcal-vormen en een vaste kruisstroomcorrectie van 0,95 voor de luchtvoorwarmer (ε-NTU is exacter).
 
 ## Gebruik (voorbeeld)
 

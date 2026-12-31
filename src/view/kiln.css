@@ -1,4 +1,4 @@
-/* TO-101: aanvullingen op dv.css in DeltaV Live-stijl
+/* aanvullingen op dv.css
    (dunne grijze leidingen, gestippelde gebiedskaders, blauwgrijze connectoren, gecentreerde titel). */
 #app { --pl: #8b929e; --area: #9aa3b2; --conn: #b9c8db; --conn-line: #3f5674; }
 #app[data-theme="night"] { --pl: #8a93a3; --area: #5f6a7c; --conn: #3a4a60; --conn-line: #9db3d3; }

@@ -11,7 +11,7 @@ export const PRIORITY_LEVEL: Record<Priority, string> = {
 
 export type AlarmType = 'PROCESS' | 'DEVICE' | 'HARDWARE';
 export type Status = 'GOOD' | 'BAD';
-/** Regelmodi zoals in DeltaV (module 10 + 12) */
+/** Regelmodi */
 export type Mode = 'OOS' | 'IMAN' | 'LO' | 'MAN' | 'AUTO' | 'CAS';
 export type Kind = 'AI' | 'DC' | 'PID' | 'EM' | 'SEQ';
 
@@ -24,7 +24,7 @@ export interface AlarmDef {
   node: string;
   type: AlarmType;
   priority: Priority;
-  /** K-Spice AlarmAnalog / DeltaV: alarm pas na zoveel seconden ononderbroken conditie (ON_DELAY) */
+  /** alarm pas na zoveel seconden ononderbroken conditie (ON_DELAY) */
   onDelay?: number;
   /** alarm pas inactief na zoveel seconden zonder conditie (OFF_DELAY) */
   offDelay?: number;

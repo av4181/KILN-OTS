@@ -1,5 +1,5 @@
 /**
- * Modelkern naar het voorbeeld van D-SPICE / K-Spice: geordende blokken met status en uitvoeringsinterval, threads,
+ * Modelkern: geordende blokken met status en uitvoeringsinterval, threads,
  * tags per blok, serialiseerbare toestand, snapshots/startcondities en de druk-debietnetwerken met convergentiemelding.
  */
 import { describe, expect, it } from 'vitest';

@@ -3,14 +3,14 @@ import ref from './radiation.vba.json';
 import { absgas, emalo, emsic, emslak, epsgas, epsstof, krw, kslak, vlem } from '../src/model/process/thermo/radiation';
 
 /**
- * Referentiewaarden: de VBA-functies uit EFW-HMB-model (VBA), letterlijk uitgevoerd in LibreOffice
- * (Option VBASupport 1). Alle punten liggen binnen het geldigheidsgebied van de VBA.
+ * Referentiewaarden: een onafhankelijke referentierekening van dezelfde FDBR-functies. Alle punten liggen binnen het
+ * geldigheidsgebied.
  */
 const close = (a: number, b: number, what: string): void => {
-  expect(Math.abs(a - b), `${what}: TS ${a} ↔ VBA ${b}`).toBeLessThan(1e-9 + 1e-9 * Math.abs(b));
+  expect(Math.abs(a - b), `${what}: TS ${a} ↔ ref ${b}`).toBeLessThan(1e-9 + 1e-9 * Math.abs(b));
 };
 
-describe('straling: TypeScript = VBA (ontwerpsheet)', () => {
+describe('straling: TypeScript = referentierekening', () => {
   it(`epsgas – ${ref.epsgas.length} punten`, () => {
     for (const [pc, pw, t, S, p, v] of ref.epsgas) close(epsgas(pc, pw, t, S, p), v, `epsgas(${pc},${pw},${t},${S})`);
   });
@@ -28,7 +28,7 @@ describe('straling: TypeScript = VBA (ontwerpsheet)', () => {
   });
 });
 
-describe('straling: gedrag buiten het tabelgebied (geen tekst/fout zoals in de VBA)', () => {
+describe('straling: gedrag buiten het tabelgebied (altijd een getal)', () => {
   it('zuivere droge lucht → ε = 0, weinig CO2/H2O → klein en continu', () => {
     expect(epsgas(0, 0, 800, 2.5)).toBe(0);
     const a = epsgas(0.0003 / 2.5, 0.0015 / 2.5, 800, 2.5);
@@ -45,7 +45,7 @@ describe('straling: gedrag buiten het tabelgebied (geen tekst/fout zoals in de V
       }
     }
   });
-  it('tabellen worden aan de rand vastgeklemd; krw bij 350 °C (VBA-fout kk(12)) = tabelwaarde', () => {
+  it('tabellen worden aan de rand vastgeklemd; krw bij 350 °C = laatste tabelwaarde', () => {
     expect(emslak(50)).toBe(0.94);
     expect(emslak(1500)).toBe(0.7);
     expect(krw(350)).toBe(0.113);

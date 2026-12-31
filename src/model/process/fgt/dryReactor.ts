@@ -1,5 +1,5 @@
 /**
- * Droge reactor (referentie §4.2, Dry_Reactor_Sizing): venturireactor met binnen- en buitenkolom. Het rookgas uit de
+ * Droge reactor: venturireactor met binnen- en buitenkolom. Het rookgas uit de
  * gaskoeltoren mengt met pneumatisch ingeblazen kalkhydraat, (gemalen) natriumbicarbonaat en actieve kool; transportlucht is
  * elektrisch voorverwarmd tot ≥ 90 °C (anders kleeft het reagens).
  *

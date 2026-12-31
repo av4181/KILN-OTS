@@ -9,12 +9,12 @@
  *   P-12002-A/B       scrubber quench pumps (zuigen uit de sump van R-12001) – FSA-12003 (H/L/SLL), PIAS-12003 (AL)
  *   R-12001           caustic scrubber (gepakte kolom, demister): PDIA-12007 pakking, PDIAS-12006 demister → spoeling XV-12003,
  *                     PIA-12008, LICAS-12004 sumpniveau → XV-12004 (FC) industriewater, LSL-12003 (pompbeveiliging)
- *   P-12001-A/B       caustic scrubber pumps – FIA-12004; AT-12001/AT-12004 pH → AICA-12004 → NaOH-pomp (*                     FIA-12002); AT-12002 geleidbaarheid → AIC-12002 → FIC-12005 (FIT-12005/FCV-12005, noot 3: binnen een
+ *   P-12001-A/B       caustic scrubber pumps – FIA-12004; AT-12001/AT-12004 pH → AICA-12004 → NaOH-pomp (*                     FIA-12002); AT-12002 geleidbaarheid → AIC-12002 → FIC-12005 (FIT-12005/FCV-12005, binnen een
  *                     minimum- en maximumdebiet) spui naar de blowdown water holding tank
  *   T-12001           noodwatertank onder perslucht (V-12101, PIAS-12011), LIAS-12002, LSL-12001, vullen via V-12401
  *
- * OTS-keuzes: de lokale manometers PI-12001A/B en PI-12002A/B staan niet in de DCS (PI-12001A/B bestaat al op P&ID).
- * Er is geen redoxregeling op deze P&ID: NaHSO3 blijft 0.
+ * OTS-keuzes: de lokale manometers PI-12001A/B en PI-12002A/B staan niet in de DCS.
+ * Er is geen redoxregeling: NaHSO3 blijft 0.
  */
 import type { Plant } from '../model/control/plant';
 import type { Pid } from '../model/control/pid';
@@ -31,7 +31,7 @@ export const SCRUB_SP = {
   emergencyClose: 70,
   levelSLL: 20, makeupOpen: 62, makeupClose: 72, // % van de overloop
   demisterS: 3.0, washEvery: 4 * 3600, washTime: 120, // mbar, s
-  bdMin: 0.5, bdMax: 5, // m³/h (noot 3)
+  bdMin: 0.5, bdMax: 5, // m³/h
   quenchFlowSLL: 25, // m³/h
 };
 
@@ -142,7 +142,7 @@ export function buildScrubberUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, por
   const cond = pid('AIC-12002', 'Scrubber conductivity → blowdown flow FIC-12005 (cascade)', U, 'mS/cm', 0, 200, () => ok(aK), [W('WARNING', 'HI_ALM', 120), W('WARNING', 'LO_ALM', 20)], { kp: 3, ti: 600, direct: true }, { sp: 80, out: 0, mode: 'AUTO' });
   const bdMaxM3h = (c.scrubber.dosing.blowdownMax * 3600) / RHO;
   const bdFic = pid('FIC-12005', 'Scrubber blowdown to T-09002 (FIT-12005 → FCV-12005)', U, 'm3/h', 0, 6, () => ({ pv: (s.out.blowdown * (1 + s.out.tds) * 3600) / s.out.rho, status: 'GOOD' }), [W('WARNING', 'HI_ALM', 5.5), W('WARNING', 'LO_ALM', 0.3)], { kp: 0.4, ti: 8, direct: false }, { sp: 1, out: 20, mode: 'CAS' });
-  // noot 3: spui binnen een minimum- en maximumdebiet
+  // spui binnen een minimum- en maximumdebiet
   bdFic.casSpProvider = () => SCRUB_SP.bdMin + (cond.out / 100) * (SCRUB_SP.bdMax - SCRUB_SP.bdMin);
   (bdFic.cfg as { ff?: () => number }).ff = () => (100 * bdFic.sp) / bdMaxM3h;
   // ── kleppen ──

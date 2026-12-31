@@ -1,6 +1,5 @@
 /**
- * Steunbrander (Kiln Burner Unit KBU / SCC Burner Unit SBU) – de fysische kant die het BMS bedient
- * (FD 02.10 Rev 7, Functional Description part 10):
+ * Steunbrander (Kiln Burner Unit KBU / SCC Burner Unit SBU) – de fysische kant die het BMS bedient:
  *
  *   gasnet ─ PCV (PT-x003) ─ HV-x004 ─ [V1: PT-x005] ─ HV-x006 ─ [V2: PT-x007] ─ TV-x008 (FC) ─ brandermond ─ kamer
  *                         └─ pilootlijn HV-x010 ─ HV-x011 ─ pilootbrander (perslucht-vernevelde ontsteking, BS-x026)

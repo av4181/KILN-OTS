@@ -1,15 +1,15 @@
 /**
- * Sequentie van een pneumatische transportlijn (blower + draaischuif), zoals de "Lime distribution"-panelen in de
- * referentie-DCS: START / STOP / FORCE STOP, lijnfout en RESET.
+ * Sequentie van een pneumatische transportlijn (blower + draaischuif), met de bediening
+ * START / STOP / FORCE STOP, lijnfout en RESET.
  *
  *   START      blower aan → wacht op transportdruk (> AL) → draaischuif aan → RUNNING
- *   STOP       draaischuif uit → leegblazen (FD 02.5 ATS/ARE.TIMER3, 300 s) → blower uit → STOPPED
+ *   STOP       draaischuif uit → leegblazen (TIMER3, 300 s) → blower uit → STOPPED
  *   FORCE STOP alles meteen uit (leiding kan vol blijven staan)
- *   Gedeeltelijke verstopping (FD 02.5 "Alarms"): transportdruk > H → draaischuif 60 s stil; daarna, als de druk
+ *   Gedeeltelijke verstopping: transportdruk > H → draaischuif 60 s stil; daarna, als de druk
  *              terug onder H is, na 20 s herstarten, anders alarm "partial obstruction" (draaischuif blijft stil).
  *   FAULT      blower valt uit, druk < SLL, druk > HH (forced stop, blower blijft blazen) of draaischuif draait niet (SAL)
  *   RESET      alleen als de oorzaak weg is
- *   Drukalarmen pas 30 s na de start van de blower (FD: "activate pressure alarms 30 s after blower start").
+ *   Drukalarmen pas 30 s na de start van de blower.
  * Tijdens RUNNING kan `hold()` de draaischuif tijdelijk stilzetten (bv. LSL in de trechter, silo vol); de blower blijft lopen.
  * De apparaten worden in CAS gestuurd (casCommand); zet de operator er één in AUTO/MAN, dan neemt hij het over.
  */

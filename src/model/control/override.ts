@@ -1,5 +1,5 @@
 /**
- * Override-regeling (K-Spice SelectSwitch + DcsPidController met external reset feedback).
+ * Override-regeling (selectieschakelaar + PID-regelaars met external reset feedback).
  *
  * Meerdere regelaars sturen één eindorgaan; de selector neemt de laagste (LOW) of hoogste (HIGH) uitgang. De
  * regelaars die niet geselecteerd zijn, volgen via externe reset de geselecteerde uitgang, zodat er geen windup is

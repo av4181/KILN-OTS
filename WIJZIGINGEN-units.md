@@ -17,7 +17,7 @@ Bouwt verder op de roots-levering. Alle rekenresultaten zijn bit voor bit gelijk
 
   In fase POST: `BFW-CTRL-POST, BOILER-CTRL-POST, RK-BURNER-POST, SCC-BURNER-POST, SCC-CTRL-POST, lansen → DCS-IN`.
 - De logica die in de wereldopbouw staat (basisregeling, kiln, voeding) is als **inline unit** opgenomen
-  (`BASE-CTRL`, `KILN-CTRL`, `FEED-CTRL`); hun DCS-modules komen uit de DeltaV-eenheden (C-01005, F-02001 …).
+  (`BASE-CTRL`, `KILN-CTRL`, `FEED-CTRL`); hun DCS-modules komen uit de DCS-eenheden (C-01005, F-02001 …).
 - De ±60 handmatige `pre`/`post`-aanroepen in `kilnWorld.ts` zijn vervangen door twee lijsten.
 
 ## Stap 2 – bouwvorm `buildXxxUnit(ctx, proc, ports?, cfg?)`

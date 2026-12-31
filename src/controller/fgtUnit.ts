@@ -1,6 +1,6 @@
 /**
- * DCS-configuratie van de rookgasreiniging. De quench volgt de P&ID; de
- * andere delen gebruiken nog OTS-tags in generieke stijl (sectie 46) tot hun P&ID's er zijn.
+ * DCS-configuratie van de rookgasreiniging. De quench gebruikt de installatietags; de
+ * andere delen OTS-tags in generieke stijl (sectie 46).
  *
  * Quench column / EV cooler T-09001
  *   TIA-09001 inlaat (H), TIA-09002/09003/09004 kolom (AH/AL), PIA-09013 uitlaatdruk (H/L)
@@ -69,21 +69,21 @@ export interface FgtUnit extends ControlUnit {
   scrub: ScrubberUnit;
   header: Pid;
   qwPumps: [DiscreteDevice, DiscreteDevice];
-  /** P&ID: reiniging, asafvoer, compartimentstand (IN dienst / OUT of service / ISOlated) */
+  /** reiniging, asafvoer, compartimentstand (IN dienst / OUT of service / ISOlated) */
   cleaning: FilterCleaning;
-  /** HGF.AE (asafvoer) en de HGF-hoofdsequentie (FD 02.6) */
+  /** HGF.AE (asafvoer) en de HGF-hoofdsequentie */
   ash: AshEvacuation;
   hgf: HgfSequence;
-  /** kalkopslag en -dosering LSD/LSF (FD 02.9) */
+  /** kalkopslag en -dosering LSD/LSF */
   lime: LimeUnit;
   /** compartiment buiten dienst (operator OUT/ISO of automatisch: schuif dicht, niveau SHH, klepfout) */
   oos(k: number): boolean;
-  /** FD 02.6 "ISOLATED": uitlaat- en inlaatklep dicht, trechterschuif dicht, trechterschroef stil */
+  /** "ISOLATED": uitlaat- en inlaatklep dicht, trechterschuif dicht, trechterschroef stil */
   isolated(k: number): boolean;
   /** operatorknoppen (BHF-display) */
   hgfStart(): { ok: boolean; reason?: string };
   initiateClean(): { ok: boolean; reason?: string };
-  /** C&E (CL-03.1): reden waarom de afvalvoeding ("reject feed released") geblokkeerd is, of null */
+  /** C&E: reden waarom de afvalvoeding ("reject feed released") geblokkeerd is, of null */
   releaseBlock(): string | null;
   compMode: CompMode[];
   setCompMode(k: number, m: CompMode): { ok: boolean; reason?: string };
@@ -102,7 +102,7 @@ export interface FgtUnit extends ControlUnit {
   /** begintoestand koud: alles op omgevingstemperatuur, pompen en regelingen klaar */
   initCold(c: InitContext): void;
   units: { gct: string[]; qw: string[]; reactor: string[]; residue: string[]; silo: string[]; bhf: string[]; ash: string[]; scrubber: string[] };
-  /** P&ID: recirculatie (F-10001/V-10001), transport naar de silo (F-10002/V-10002), uitladen */
+  /** recirculatie (F-10001/V-10001), transport naar de silo (F-10002/V-10002), uitladen */
   recircLine: ConveyLine;
   transferLine: ConveyLine;
   loading: { state: 'IDLE' | 'LOADING' | 'TRUCK FULL'; start(): void; stop(): void };
@@ -174,7 +174,7 @@ export function buildFgtUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: F
   const m09001 = kit.dc('M-09001', 'EV cooler rotary valve V-09001', U.GCT, 'MOTOR', MOTOR_CFG, 1);
   kit.ai('SAL-09001', 'Rotary valve V-09001 speed switch (SS-09001)', U.GCT, '-', 0, 1, [W('WARNING', 'LO_ALM', 0.5)], () => (m09001.position > 0.9 ? 1 : 0), 0, 1)
     .limits.gate = () => m09001.sp === 1;
-  // OTS-hulpmetingen (niet op de P&ID): verdamping en dauwpunt
+  // OTS-hulpmetingen: verdamping en dauwpunt
   kit.ai('DI-09015', 'Spray gun 1 D32 droplet size (OTS)', U.GCT, 'um', 0, 400, [W('WARNING', 'HI_ALM', 60)], () => g.out.d32[0], 0, 5).limits.gate = () => g.out.water > 0.05;
   kit.ai('LI-09016', 'Wet bottom – water reaching the cone (OTS)', U.GCT, 'kg/h', 0, 2000, [W('WARNING', 'HI_ALM', 20)], () => 3600 * g.out.wetBottom, 0, 10);
   kit.ai('TDI-09017', 'Wall margin to acid dew point (OTS)', U.GCT, 'K', -50, 150, [W('WARNING', 'LO_ALM', 10)], () => g.out.wallMargin, 0, 30).limits.gate = () => flowing();
@@ -241,7 +241,7 @@ export function buildFgtUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: F
   void pi01;
   const compMode: CompMode[] = new Array(N).fill('IN');
   plant.state.add('fgtUnit.compMode', compMode);
-  // FD 02.6 §2.2: een compartiment is buiten dienst door de operator, of als de trechterschuif niet open is, het
+  // een compartiment is buiten dienst door de operator, of als de trechterschuif niet open is, het
   // trechterniveau SHH bereikt of een kleppositie fout is
   const autoOos = (k: number): string | null =>
     gates[k].position < 0.5 ? `hopper slide gate ${BHF_TAGS.gate[k]} not open`
@@ -261,7 +261,7 @@ export function buildFgtUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: F
   kit.ai('YS-11012', 'Local control panel: cleaning compartment finished', U.F, '-', 0, 1, [], () => (cleaning.finished ? 1 : 0), 0, 1);
   const setCompMode = (k: number, m: CompMode): { ok: boolean; reason?: string } => {
     if (m !== 'IN') {
-      // CL-02.20: max. één compartiment buiten dienst (plus één in reiniging); FD 2.5: een uitlaatklep sluit alleen als
+      // max. één compartiment buiten dienst (plus één in reiniging); een uitlaatklep sluit alleen als
       // alle andere (op die ene in reiniging na) open zijn
       if (compMode.some((x, j) => j !== k && x !== 'IN')) return { ok: false, reason: 'Maximum one compartment out of service (HGF.COMPNR.OOSERVICE.SP = 1)' };
       const othersOpen = xvOut.filter((d, j) => j !== k && d.position > 0.95).length;
@@ -286,7 +286,7 @@ export function buildFgtUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: F
   kit.ai('SAL-11009', 'C-11008 speed monitor (SS-11009)', U.ASH, '-', 0, 1, [W('WARNING', 'LO_ALM', 0.5)], () => (ashRun(m11008) ? 1 : 0), 0, 1).limits.gate = () => m11008.sp === 1;
   kit.ai('SAL-11005', 'C-11009 speed monitor (SS-11005)', U.ASH, '-', 0, 1, [W('WARNING', 'LO_ALM', 0.5)], () => (ashRun(m11009) ? 1 : 0), 0, 1).limits.gate = () => m11009.sp === 1;
   Array.from({ length: N }, (_, k) => kit.ai(`LIAS-${pdiNo(k)}`, `Compartment ${k + 1} hopper level (LT-${pdiNo(k)})`, U.ASH, '%', 0, 100, [W('WARNING', 'HI_ALM', 60), W('CRITICAL', 'HI_HI_ALM', 85)], () => b.out.hopperLevel[k], 0, 10));
-  /** C&E 03.1: oorzaken in de rookgasreiniging die "reject feed released" op 0 zetten (of de hoofdsequentie
+  /** C&E afvalvoeding: oorzaken in de rookgasreiniging die "reject feed released" op 0 zetten (of de hoofdsequentie
    *  stoppen – in de OTS blokkeert dat de voeding) */
   const releaseBlock = (): string | null => {
     if (!flowing()) return null;
@@ -352,7 +352,7 @@ export function buildFgtUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: F
   pt02.limits.gate = () => recircLine.pressureAlarmsActive;
   kit.cond(m10002, 'PSLL', 'No conveying air in the recirculation line (PIAS-10002 SLL)', () => !(m10005.position > 0.9 && res.out.pRecirc > 80));
   kit.ai('SAL-10004', 'V-10002 speed monitor (SS-10004)', U.RES, '-', 0, 1, [W('WARNING', 'LO_ALM', 0.5)], () => sw(res.out.turning.recircFeed), 0, 1).limits.gate = () => runFor(m10002) >= RUN_GATE;
-  // FD 02.5 ARE: toerental draaischuif = factor × toerental kalkdoseerschroef (145SIC-2550 = 145M084.SP1 × 145M122.1.RV)
+  // toerental draaischuif = factor × toerental kalkdoseerschroef
   const ARE = { factor: 1.5 };
   plant.state.add('fgtUnit.ARE', ARE);
   kit.ai('SIC-10002', 'V-10002 recirculation rotary valve speed (= factor × lime dosing screw speed)', U.RES, '%', 0, 100, [], () => 100 * res.inputs.recircSpeed, 0, 2);

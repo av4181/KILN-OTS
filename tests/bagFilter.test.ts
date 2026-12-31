@@ -3,7 +3,7 @@ import { buildKilnWorld } from '../src/controller/kilnWorld';
 
 const OUT = ['XV-11001', 'XV-11002', 'XV-11003', 'XV-11053', 'XV-11054', 'XV-11055'];
 
-describe('Doekenfilter S-11001 volgens FD 02.6 (HGF) op P&ID', () => {
+describe('Doekenfilter S-11001 (HGF)', () => {
   it('warme plant: HGF stap 4, FLUEGAS.CLEAR; INITIATE CLEANING reinigt elk compartiment offline – telkens één uitlaatklep dicht', () => {
     const w = buildKilnWorld('hot'); const p = w.plant, u = w.fgtu;
     expect(u.hgf.step).toBe(4);
@@ -39,7 +39,7 @@ describe('Doekenfilter S-11001 volgens FD 02.6 (HGF) op P&ID', () => {
     expect(w.fgt.baghouse.out.dp / 100).toBeLessThan(fc.cfg.sp2 + 0.5);
   }, 600000);
 
-  it('compartiment buiten dienst: uitlaatklep dicht en trechterschroef stil (CL-02.20); een tweede wordt geweigerd; ISOLATED vraagt ook de schuif', () => {
+  it('compartiment buiten dienst: uitlaatklep dicht en trechterschroef stil; een tweede wordt geweigerd; ISOLATED vraagt ook de schuif', () => {
     const w = buildKilnWorld('hot'); const p = w.plant, u = w.fgtu;
     expect(u.setCompMode(2, 'OUT').ok).toBe(true);
     expect(u.setCompMode(4, 'OUT').ok).toBe(false);

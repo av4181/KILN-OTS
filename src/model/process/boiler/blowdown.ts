@@ -7,11 +7,10 @@
  *    bodemspui trommel/collectoren) en afvoeren; flashstoom via de ontluchting naar buiten; koelwaterinspuiting houdt
  *    de afvoer onder de lozingstemperatuur; overloop naar de goot (procesbeschrijving: naar de askoeling)
  *
- * Bronnen:
- *  - Orifice_continuous_BlowDown.xlsm (HP Valves, Th. Breuls 1997): massastroomdichtheid door de orifice als functie
- *    van het drukverschil (verzadigd water, blad "curve"), klepkarakteristiek lift ↔ debiet, dimensionering van de
- *    orifice (Calculs HP: H15) en de opening bij basislast (H25)
- *  - Flash_Tank_design.xlsm: diameter uit de toelaatbare massastroomdichtheid G = 800·(p/280)·(693,15/T) en het
+ * Basis:
+ *  - continue spuiklep: massastroomdichtheid door de orifice als functie van het drukverschil (verzadigd water),
+ *    klepkarakteristiek lift ↔ debiet, dimensionering van de orifice en de opening bij basislast
+ *  - flash tank: diameter uit de toelaatbare massastroomdichtheid G = 800·(p/280)·(693,15/T) en het
  *    drukverlies Δp = G²/(2ρ)·(56 + l/d) zonder, 72·G²/(2ρ) met vortex breaker
  *
  * Eenheden: bar, °C, kg/s, kJ/kg, m.
@@ -19,9 +18,9 @@
 import * as W from '../thermo/water';
 import { P_ATM_ABS as P_ATM, sat, type Stream } from './vessel';
 
-// ── continue spuiklep (HP Valves) ────────────────────────────────────────────────────────────────────────────────────
+// ── continue spuiklep ────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** drukverschil [bar] → massastroomdichtheid door de orifice [kg/(m²·s)] voor verzadigd water (blad "curve") */
+/** drukverschil [bar] → massastroomdichtheid door de orifice [kg/(m²·s)] voor verzadigd water */
 const FLUX: [number, number][] = [
   [1, 3000], [1.5, 3950], [2, 4550], [4, 7000], [6, 8900], [8, 10232.929922807549], [10, 11668.096170609644],
   [15, 15205.475297324992], [25, 20137.2424986239], [35, 25000], [45, 29500], [60, 35000], [70, 39264.49353996005],
@@ -62,9 +61,9 @@ export const liftAtFlow = (flowPct: number): number => interp(FLOW_LIFT, Math.mi
 export function cbdFlow(d: number, lift: number, dp: number): number {
   return ((Math.PI / 4) * d * d * cbdMassFlux(dp) * flowAtLift(lift * 100)) / 100;
 }
-/** orificediameter [m] voor een spuidebiet m [kg/s] bij een drukverschil [bar] en lift [%] (sheet H15) */
+/** orificediameter [m] voor een spuidebiet m [kg/s] bij een drukverschil [bar] en lift [%] */
 export const cbdOrificeDiameter = (m: number, dp: number, liftPct = 100): number => Math.sqrt((4 * (m / (flowAtLift(liftPct) / 100))) / (Math.PI * cbdMassFlux(dp)));
-/** lift [%] om m [kg/s] te spuien met orifice d [m] bij een drukverschil [bar] (sheet H25) */
+/** lift [%] om m [kg/s] te spuien met orifice d [m] bij een drukverschil [bar] */
 export const cbdLift = (m: number, d: number, dp: number): number => liftAtFlow((m / ((Math.PI / 4) * d * d * cbdMassFlux(dp))) * 100);
 
 // ── flash tank ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -74,7 +73,7 @@ export function flashFraction(h: number, p: number): number {
   const s = sat(p);
   return Math.min(1, Math.max(0, (h - s.hf) / (s.hg - s.hf)));
 }
-/** toelaatbare massastroomdichtheid in de flash tank [kg/(m²·s)] (Flash_Tank_design: 800·(p/280)·(693,15/T)) */
+/** toelaatbare massastroomdichtheid in de flash tank [kg/(m²·s)] (800·(p/280)·(693,15/T)) */
 export const flashTankMaxFlux = (p: number, t: number): number => 800 * (p / 280) * (693.15 / (t + 273.15));
 /** binnendiameter van de flash tank [m] voor m [kg/s] verdeeld over n tanks */
 export const flashTankDiameter = (m: number, p: number, t: number, n = 1): number => Math.sqrt(((m / n) * 4) / (Math.PI * flashTankMaxFlux(p, t)));

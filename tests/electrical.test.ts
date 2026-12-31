@@ -1,5 +1,5 @@
 /**
- * Fase 4 naar K-Spice: elektrische verdeling (net, borden, MCC's, schakelaars) en asynchrone motoren
+ * Fase 4: elektrische verdeling (net, borden, MCC's, schakelaars) en asynchrone motoren
  * (aanloopstroom, beveiligingen, onderspanning, startbeperking), gekoppeld aan de DCS-toestellen.
  */
 import { describe, expect, it } from 'vitest';

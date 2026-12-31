@@ -1,11 +1,11 @@
 /**
  * TIJDELIJKE basisregeling ("stand-in DCS") om het procesmodel te testen en in bedrijf te brengen zolang de DCS-laag
- * (DeltaV-blokken, SFC's, BMS, alarmen uit HDPE-OTS) nog niet gekoppeld is. Werkt uitsluitend via de tag-IO van de
- * plant, zoals de echte DCS straks. De regelfilosofie volgt de Process Description van de referentie-installatie (OXI-modus):
+ * (regelblokken, SFC's, BMS, alarmen) nog niet gekoppeld is. Werkt uitsluitend via de tag-IO van de
+ * plant, zoals de echte DCS straks. Regelfilosofie (OXI-modus):
  *
  *  PIC-2207  kiln-druk          → ID-fan toerental (direct: druk te hoog → sneller)
  *  TIC-2304  kiln-uitlaat (OXI) → KCA-toerental (direct: te warm → meer lucht), TV-2304 100 % boven min-toerental
- *  QIC-2321  O2 uitlaat SCC     → SCA-toerental (reverse)  ┐ maximumselectie (§4.1)
+ *  QIC-2321  O2 uitlaat SCC     → SCA-toerental (reverse)  ┐ maximumselectie
  *  TIC-2325  T uitlaat SCC      → SCA-toerental (direct)   ┘
  *  TIC-2312A T inlaat SCC       → FGR-toerental ('TEMP'-modus, dempers vast open)
  *  TIC-2304B / TIC-2312B        → TV-3008 / TV-3108 (branders in MOD), branderventilator volgens λ·9,6·gasdebiet
@@ -102,7 +102,7 @@ export class BasicControl {
     const lv = (p.num('145LT-2342') + p.num('145LT-2343')) / 2;
     if (lv < 50) w('145LV-2342.O', true);
     else if (lv > 70) w('145LV-2342.O', false);
-    // ── KCA: 'flow control' (PD §3.2) – benodigde lucht = λ × stoichiometrische lucht van de brandstoffen in de kiln
+    // ── KCA: 'flow control' – benodigde lucht = λ × stoichiometrische lucht van de brandstoffen in de kiln
     //    (20-min-gemiddelde afvalvoeding, samenstelling uit de brandstofbibliotheek), gecorrigeerd met TIC-2304 ──
     w('145M007.1.O', this.on.kca);
     const tKo = med3(p, '145TT-2301', '145TT-2302', '145TT-2303');
@@ -127,7 +127,7 @@ export class BasicControl {
     const a = this.qic2321.step(o2, dt);
     const b = this.tic2325.step(tScc, dt);
     w('145M013.1.RV', this.on.sca ? Math.max(a, b) : 0);
-    // ── FGR ('PRESS'-modus, §4.2): ventilator houdt de headerdruk 20 mbar boven de kamer, dempers regelen de temperaturen ──
+    // ── FGR ('PRESS'-modus): ventilator houdt de headerdruk 20 mbar boven de kamer, dempers regelen de temperaturen ──
     w('145M014.1.O', this.on.fgr);
     w('145HV-2820.O', this.on.fgr);
     const tIn = med3(p, '145TT-2309', '145TT-2310', '145TT-2311');

@@ -1,5 +1,5 @@
 /**
- * boiler/circulation.ts (Gericke, Denaeyer, sheet 504.MAST 4807NAT) en boiler/unbalance.ts (Trans_Unbalance_Vert_Boiler).
+ * boiler/circulation.ts (Gericke, Denaeyer, handberekening) en boiler/unbalance.ts (gesloten vormen per collectorschikking).
  */
 import { describe, expect, it } from 'vitest';
 import * as C from '../src/model/process/boiler/circulation';
@@ -9,7 +9,7 @@ import ref from './fixtures/unbalance-ref.json';
 
 const rel = (a: number, b: number): number => Math.abs(a / b - 1);
 
-// geometrie van blad 4807NAT (504.MAST Natural_Circulation_calculation.xls): 37 bar, 3210 kW, hoogte 6 m
+// geometrie van de referentiehandberekening: 37 bar, 3210 kW, hoogte 6 m
 const DOWN: C.PipeSegment[] = [{ name: 'valpijp', dOut: 0.1683, wall: 0.02, n: 2, length: 15, height: -6, zetaIn: 0.5, zetaOut: 4, zetaBend: 1.5 }];
 const RISER: C.PipeSegment[] = [
   { name: 'voeding', dOut: 0.051, wall: 0.0036, n: 176, length: 1, height: 0.1, zetaIn: 0.5 },
@@ -20,8 +20,8 @@ const RISER: C.PipeSegment[] = [
 const SHEET = { friction: 'hopf', density: 'arithmetic' } as const;
 const withHeat = (f: number): C.PipeSegment[] => RISER.map((s) => (s.heat ? { ...s, heat: s.heat * f } : s));
 
-describe('natuurlijke circulatie: blad 4807NAT', () => {
-  it('stuwkracht 151,06 mbar en wrijving 147,60 mbar bij U = 23 (methode van de sheet)', () => {
+describe('natuurlijke circulatie: handberekening', () => {
+  it('stuwkracht 151,06 mbar en wrijving 147,60 mbar bij U = 23 (methode van de handberekening)', () => {
     const sat = C.saturation(37);
     const m = 42.523364811967994;
     const d = C.pathDp(DOWN, m, sat.hL, sat, SHEET);
@@ -30,13 +30,13 @@ describe('natuurlijke circulatie: blad 4807NAT', () => {
     expect(rel((d.dpFriction + r.dpFriction) / 100, 147.59877270758403)).toBeLessThan(0.01);
     expect(r.xOut).toBeCloseTo(1 / 23, 3);
   });
-  it('de solver vindt het evenwicht dat in de sheet met de hand werd gezocht (U ≈ 23)', () => {
+  it('de solver vindt het evenwicht dat in de handberekening werd gezocht (U ≈ 23)', () => {
     const s = C.solveCirculation({ downcomer: DOWN, circuits: [{ name: 'r', segments: RISER }] }, { p: 37 }, SHEET);
     expect(Math.abs(s.residual)).toBeLessThan(1e-3);
     expect(s.U).toBeGreaterThan(22.5);
     expect(s.U).toBeLessThan(24);
     expect(s.circuits[0].stable).toBe(true);
-    expect(s.circuits[0].voidOut).toBeCloseTo(0.66, 1); // sheet: 66 % volume stoom
+    expect(s.circuits[0].voidOut).toBeCloseTo(0.66, 1); // handberekening: 66 % volume stoom
   });
   it('Gericke-methode (Colebrook in de valpijp, exacte homogene dichtheid) geeft meer omloop', () => {
     const sys = { downcomer: DOWN, circuits: [{ name: 'r', segments: RISER }] };
@@ -46,7 +46,7 @@ describe('natuurlijke circulatie: blad 4807NAT', () => {
 
 describe('natuurlijke circulatie: gedrag', () => {
   const sys = (f: number, extra: Partial<C.CirculationSystem> = {}): C.CirculationSystem => ({ downcomer: DOWN, circuits: [{ name: 'r', segments: withHeat(f) }], ...extra });
-  it('circulatiegetal stijgt bij dalende last (zoals de Al Nouran-resultaten: 20 → 23 → 28 → 33)', () => {
+  it('circulatiegetal stijgt bij dalende last (± 20 → 23 → 28 → 33)', () => {
     const u = [1.2, 1, 0.75, 0.6].map((f) => C.solveCirculation(sys(f), { p: 37, hFeed: 500 }).U);
     for (let k = 1; k < u.length; k++) expect(u[k]).toBeGreaterThan(u[k - 1]);
   });
@@ -94,7 +94,7 @@ describe('natuurlijke circulatie: gedrag', () => {
 });
 
 describe('Gericke en Denaeyer: losse formules', () => {
-  it('minimumsnelheid tegen ontmenging: voorbeeld Bild 14 (105 bar, 50 mm, 60 kW/m² → 0,85 m/s) en sheet 4807NAT', () => {
+  it('minimumsnelheid tegen ontmenging: voorbeeld Bild 14 (105 bar, 50 mm, 60 kW/m² → 0,85 m/s) en de handberekening', () => {
     expect(C.wMinStratification(105, 60000, 50)).toBeCloseTo(0.85, 2);
     expect(C.wMinStratification(37, 14830, 30)).toBeCloseTo(0.17789680781414555, 12);
   });
@@ -103,7 +103,7 @@ describe('Gericke en Denaeyer: losse formules', () => {
     expect(rel((C.maxPressureDecayRate(rho, 0.3, 0.04) * 60) / 1e5, 21)).toBeLessThan(0.05);
     expect(C.wDowncomerOptimal(0.3, 0.04)).toBeCloseTo(Math.sqrt((0.3 * 2 * 9.80665) / 0.12), 12);
   });
-  it('wrijvingsfactoren: Hopf = 0,01136·d^−0,314 (sheet) en Colebrook ruw', () => {
+  it('wrijvingsfactoren: Hopf = 0,01136·d^−0,314 en Colebrook ruw', () => {
     expect(C.lambdaHopf(0.0436)).toBeCloseTo(0.01136 * 0.0436 ** -0.314, 4);
     expect(C.lambdaRough(0.05)).toBeCloseTo((1.14 - 2 * Math.log10(0.03 / 50)) ** -2, 12);
   });
@@ -116,17 +116,17 @@ describe('Gericke en Denaeyer: losse formules', () => {
   });
 });
 
-describe('onbalans: gesloten vormen per collectorschikking (Trans_Unbalance_Vert_Boiler)', () => {
+describe('onbalans: gesloten vormen per collectorschikking', () => {
   const cases = ['1E+1S', '1E+1SO', '2E+1SO', '1E+2S', '1E+NT', 'NT+1S', '2E+3S'] as const;
   for (const layout of cases) {
-    it(`${layout}: U gelijk aan de sheet`, () => {
+    it(`${layout}: U gelijk aan de referentie`, () => {
       const r = (ref as Record<string, { VHi?: number; VHo?: number; dp: number; I: number; S: number; F: number | null; U: number; Uraw: number }>)[layout];
       const res = U.flowUnbalance({ layout, dp: r.dp, vhIn: r.VHi, vhOut: r.VHo, I: r.I, S: r.S, F: r.F ?? undefined });
       expect(res.raw).toBeCloseTo(r.Uraw, 9);
       expect(res.u).toBeCloseTo(r.U, 9);
     });
   }
-  it('I, S, F en snelheidsdruk uit de collectorgeometrie (SI; sheet: w²/9274 psi → 0,08 % verschil)', () => {
+  it('I, S, F en snelheidsdruk uit de collectorgeometrie (SI; vuistregel w²/9274 psi → 0,08 % verschil)', () => {
     const r = ref['1E+1S'];
     expect(U.stabilityIndex(r.vIn, r.vOut)).toBeCloseTo(r.I, 12);
     expect(U.stabilityFactor(r.vIn, r.vOut)).toBeCloseTo(r.S, 12);
@@ -144,11 +144,11 @@ describe('onbalans: gesloten vormen per collectorschikking (Trans_Unbalance_Vert
 describe('onbalans: profiel langs de collector en heetste buis', () => {
   for (const [layout, outlet] of [['1E+1S', 'same'], ['1E+1SO', 'opposite']] as const) {
     const r = ref[layout];
-    it(`${layout}: debiet per positie gelijk aan de sheet`, () => {
+    it(`${layout}: debiet per positie gelijk aan de referentie`, () => {
       const d = U.distribution({ outlet, dp: r.dp, vhIn: r.VHi, vhOut: r.VHo, I: r.I, F: r.F, mean: r.flow_th / r.N / r.par / 2, normalize: false });
       d.m.forEach((m, k) => expect(m).toBeCloseTo(r.prof_Q[k], 9));
     });
-    it(`${layout}: uittredetemperatuur per positie en DT MAX binnen 0,5 °C (eigenschappen IF97 i.p.v. de add-in)`, () => {
+    it(`${layout}: uittredetemperatuur per positie en DT MAX binnen 0,5 °C (eigenschappen IF97)`, () => {
       const x: U.TubeExchange = {
         tGasIn: r.tgIn, tGasOut: r.tgOut, tIn: r.tIn, hIn: W.h(r.pIn, r.tIn), qMean: r.qTube, tOutMean: r.tOut, h: (t) => W.h(r.pOut, t),
       };

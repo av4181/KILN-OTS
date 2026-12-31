@@ -16,7 +16,7 @@ interface Owner {
 }
 
 /**
- * Limietalarmen met hysterese (deadband), zoals analoge alarmen in DeltaV.
+ * Limietalarmen met hysterese (deadband), zoals analoge alarmen in een DCS.
  * De hysterese per limiet is begrensd tot een kwart van de afstand tot de naburige limiet van hetzelfde blok: een
  * span-gebaseerde deadband (bv. 1 % van −10…60 mbar = 0,7 mbar) mag een LO_LO op −0,7 niet laten "vastzitten" tot 0 mbar.
  */

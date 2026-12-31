@@ -5,7 +5,7 @@ bestaande schermen zijn ongewijzigd.
 
 ## De vrijgave van de afvalvoeding is nu een echte C&E-matrix
 
-De vrijgave stond in één functie met ± 25 voorwaarden in een vaste volgorde (C&E 03.1, FD 02.0 §3.6). Daarnaast
+De vrijgave stond in één functie met ± 25 voorwaarden in een vaste volgorde. Daarnaast
 controleerden drie andere plaatsen elk een deel ervan apart:
 - de vergrendeling van het kiln-luik XV-01011;
 - de wachtstap van de voedingscyclus;
@@ -62,4 +62,4 @@ De teksten op het scherm zijn Engels, zoals de rest van de HMI.
 - Een overbrugging met een einddatum die vanzelf vervalt (zoals bij shelving van alarmen).
 - Op het HOME-scherm toont "Feeding permissive" nog BLOCKED tijdens een override; een melding "OVERRIDE" zou daar
   passen.
-- Andere C&E's van Struga (ketel-SIS, rookgasreiniging C&E 03.x) op dezelfde manier omzetten.
+- Andere C&E's (ketel-SIS, rookgasreiniging) op dezelfde manier omzetten.

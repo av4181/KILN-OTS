@@ -14,7 +14,7 @@ import { h, makeStage } from './dom';
 import { title } from './draw';
 import { TrendChart } from './trend';
 
-/** Een procesdisplay (zoals een DeltaV Live-graphic): id, titel, revisie en een bouwfunctie die gems en animaties levert. */
+/** Een procesdisplay (zoals een DCS-graphic): id, titel, revisie en een bouwfunctie die gems en animaties levert. */
 export interface DisplayInstance {
   el: HTMLElement;
   gems: Gem[];
@@ -30,7 +30,7 @@ export interface DisplayDef {
   unit?: string;
   /** extra units voor alarm-rollup (naast `unit`) */
   units?: string[];
-  /** hiërarchieniveau (1 = overzicht … 4 = diagnose, zoals in DeltaV Live display sets) */
+  /** hiërarchieniveau (1 = overzicht … 4 = diagnose, zoals in DCS display sets) */
   level: 1 | 2 | 3 | 4;
   /** parent-display (voor de UP-pijl en de tab-dropdown) */
   parent?: string;
@@ -58,7 +58,7 @@ const trendDisplay: DisplayDef = {
 };
 
 /**
- * Hiërarchie (DeltaV Live display set):
+ * Hiërarchie (display set):
  *   L1 HOME
  *   L2 FEED · KILN (rotary kiln) · SCC · BOILER · LANCES      ← tabs in de navigatiebalk, in deze volgorde
  *   L3 onder KILN: RKLANCES, RKBURNER, BMS · onder SCC: SCCLANCES, SCCBURNER, BMS2 · onder BOILER: BFW   ← dropdown ▾

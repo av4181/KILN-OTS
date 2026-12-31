@@ -5,7 +5,7 @@ model/process/boiler/
 ├── vessel.ts      generiek verzadigd vat + geometrie (liggend/staand, korfboogbodems) + verzadigingstabel
 ├── steamDrum.ts   SteamDrum (extends SaturatedVessel) + drumDesignCheck
 ├── deaerator.ts   Deaerator (gebruikt SaturatedVessel) + deaeratorBalance
-└── blowdown.ts    CBD-klep (HP Valves), flash tank, BlowdownVessel
+└── blowdown.ts    CBD-klep, flash tank, BlowdownVessel
 ```
 
 ## vessel.ts – gemeenschappelijke basis
@@ -19,11 +19,11 @@ Trommel, ontgasser en flash tank zijn alle drie vaten met water en stoom in even
 **Overige functies:**
 - `hiddenSteam`: stoom buiten het vat (dampbellen in de stijgpijpen). Die duwt het niveau omhoog: zwelling.
 - `flashRate(dp/dt)`: dampvorming bij een drukdaling (condensatie bij een stijging).
-- **Geometrie:** korfboogbodems volgens 101.MAST Steam_Drum_dimensions: volume 0,1298·Di³, hoogte 0,26·De + 3,5·s.
+- **Geometrie:** korfboogbodems: volume 0,1298·Di³, hoogte 0,26·De + 3,5·s.
 
 ## steamDrum.ts – stoomtrommel
 
-**Bronnen:** 101.MAST Steam_Drum_dimensions (blad TROM1) en Drum-Sizing.xlsm.
+**Basis:** gangbare ontwerpregels voor stoomtrommels (niveaus, verblijftijd, stoombelasting, zwelling).
 
 - **Niveaus:** HHL, HL, NWL, LL, LLL t.o.v. NWL, per project in `drum.levels` (standaard +200/+100/−100/−250 mm). De alarmen van de ketel gebruiken ze.
 - **Zout en geleidbaarheid:**
@@ -31,7 +31,7 @@ Trommel, ontgasser en flash tank zijn alle drie vaten met water en stoom in even
   - geleidbaarheid = 1,5·mg/kg; °Bé = mg/kg / 10 000;
   - alarm boven `drum.tdsMax` (standaard 150 mg/kg).
 - **Stoombelasting:**
-  - volumetrisch, met de toelaatbare waarde 2950/(p^0,81·°Bé^0,7) uit TROM1;
+  - volumetrisch, met de toelaatbare waarde 2950/(p^0,81·°Bé^0,7);
   - oppervlaktebelasting, norm 150–200 m³/(m²·h).
 - **Meesleur (OTS-aanname):**
   - normaal 0,05 %;
@@ -40,7 +40,7 @@ Trommel, ontgasser en flash tank zijn alle drie vaten met water en stoom in even
 - **`drumDesignCheck`:** wachttijd NWL→LL en NWL→leeg, belastingen, demister (Souders-Brown K = 0,085 boven 20 bar, anders 0,107) en snelheid in de stoomafname (< 10 m/s).
 
 **Toets:**
-- getoetst aan TROM1 kolom E;
+- getoetst aan een handberekening;
 - de ref.-trommel werd verlengd naar Ø 1,7 × 8 m, voor de 30 min water tussen de bodem en het regelniveau uit de procesbeschrijving.
 
 ## deaerator.ts – ontgasser met voedingswatertank
@@ -57,17 +57,17 @@ Trommel, ontgasser en flash tank zijn alle drie vaten met water en stoom in even
 - bij onderkoeling daalt dat rendement sterk;
 - alarm boven 20 ppb.
 
-**`deaeratorBalance`:** de stationaire balans van Bilan_Deaerator.xlsx, rechtstreeks opgelost in plaats van met goal seek. Ze geeft exact dezelfde waarden.
+**`deaeratorBalance`:** de stationaire massa- en energiebalans, rechtstreeks opgelost (geen iteratie).
 
 ## blowdown.ts – spuisysteem
 
-- **CBD-klep** (Orifice_continuous_BlowDown, HP Valves):
+- **CBD-klep:**
   - massastroomdichtheid door de orifice als functie van Δp (verzadigd water);
   - klepkarakteristiek lift ↔ debiet;
-  - `cbdOrificeDiameter` (sheet H15) en `cbdLift` (sheet H25) zijn exact gelijk aan de sheet.
+  - `cbdOrificeDiameter` en `cbdLift` zijn exact gelijk aan een handberekening.
 - **Flash tank:**
   - `flash()` ontspant het spuiwater tot de ontgasserdruk: bij 41 → 1,5 bar is dat ~28 % stoom;
-  - `flashTankDiameter` en `flashTankDp` volgen Flash_Tank_design (exact).
+  - `flashTankDiameter` en `flashTankDp` volgen de gangbare dimensionering (exact).
 - **`BlowdownVessel`** (atmosferisch):
   - heet spuiwater flasht al aan de inlaat naar de ontluchting;
   - koelwaterinspuiting en overloop over een stuw naar de goot (naar de askoeling);
@@ -90,12 +90,12 @@ Trommel, ontgasser en flash tank zijn alle drie vaten met water en stoom in even
 ## Getoetst (tests/auxiliaries.test.ts)
 
 - Vat: geometrie, behoud van massa en energie, flashing.
-- Trommel: ontwerpcontrole tegen TROM1, zoutevenwicht, meesleur.
+- Trommel: ontwerpcontrole tegen een handberekening, zoutevenwicht, meesleur.
 - Spui:
-  - CBD-klep, flash tank en spuivat tegen de sheets;
+  - CBD-klep, flash tank en spuivat tegen handberekeningen;
   - spuivat met en zonder koelwater.
 - Ontgasser:
-  - balans gelijk aan Bilan_Deaerator;
+  - balans gelijk aan een handberekening;
   - dynamisch op setpunt met pegging- en suppletieregeling (O2 < 10 ppb);
   - zonder pegging: onderkoeling en O2-alarm.
 - **Gekoppelde kringloop** (15 min): ketel + CBD-flash naar de ontgasser + spuivat.

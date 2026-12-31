@@ -1,5 +1,5 @@
 /**
- * Natte rookgasreiniging (referentie §4.5): verzadigingsquench + polishing scrubber (gepakte kolom) met één gemeenschappelijke
+ * Natte rookgasreiniging: verzadigingsquench + polishing scrubber (gepakte kolom) met één gemeenschappelijke
  * wasvloeistof in de sump van de scrubber, en de bufferspui naar de gaskoeltoren.
  *
  * Verzadigingsquench (DTS-0051): de recirculatievloeistof koelt het gas tot (bijna) verzadiging. Model:
@@ -19,7 +19,7 @@
  * Oxidatie van sulfiet door O2 uit het rookgas, begrensd door de O2-overdracht naar de vloeistof (verzadigingsvorm):
  *   r_ox = r_max · S(IV) / (K_s + S(IV))     [mol/s]
  *   Bij weinig sulfiet (polishing scrubber) gedraagt dat zich als eerste orde; bij een hoog belaste SO2-wasser bouwt het
- *   sulfiet zich op (kalibratie: Adisseo/BETE 2013, pH-curve van de SO2-emissie → S(IV) ≈ 1,3 mol/kg, oxidatie < 30 %).
+ *   sulfiet zich op (kalibratie op de pH-curve van de SO2-emissie van een SO2-wasser → S(IV) ≈ 1,3 mol/kg, oxidatie < 30 %).
  * Stofeigenschappen van de wasvloeistof (thermo/brine.ts): dichtheid uit schijnbare molaire volumes (niveau = volume/
  *   oppervlak, debietmeting in m³/h), wateractiviteit als NaCl-equivalent (verzadigingsvocht boven de vloeistof).
  * Verdunningswarmte van de 25 %-natronloog (thermo/naoh.ts) gaat naar de vloeistof.

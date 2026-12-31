@@ -1,13 +1,11 @@
 # HMI's – tagkeuze en open punten
 
-Bron: de P&ID's (solid waste feeding, rotary kiln, lances, SCC + deashing, RK burners, SCC burners), de
-Process Description (PD), FD 02.3 (SCC), FD 02.09
-(SCC support burner) en de FGT-specificatie.
-Legende (blad 3): cirkel = veldinstrument (lokaal, **niet** op de HMI); cirkel in vierkant = DCS; cirkel in vierkant met ruit = SPLC.
+Procesdelen: voeding, rotary kiln, lansen, SCC + ontslakking, branders, rookgasreiniging.
+Instrumentlegende: cirkel = veldinstrument (lokaal, **niet** op de HMI); cirkel in vierkant = DCS; cirkel in vierkant met ruit = SPLC.
 
-## Op de HMI (DCS/SPLC volgens de P&ID)
+## Op de HMI (DCS/SPLC-signalen)
 
-**P&ID – voeding**
+**Voeding**
 
 | Uitrusting | DCS-signalen |
 |---|---|
@@ -20,7 +18,7 @@ Legende (blad 3): cirkel = veldinstrument (lokaal, **niet** op de HMI); cirkel i
 
 Weggelaten (lokaal): TI-01001, PI-01001/02/03, PSV-01001/02, CCTV.
 
-**P&ID – kiln**
+**Kiln**
 
 | Functie | DCS-signalen |
 |---|---|
@@ -30,9 +28,9 @@ Weggelaten (lokaal): TI-01001, PI-01001/02/03, PSV-01001/02, CCTV.
 | Noodstoppen | S1/S2/S3-02001 (links, rechts, controlekamer) |
 | Primaire lucht F-02001 | M-02001, SIC-02002/ST-02002, VIA-02002 (H), TIAS-02003 (AH, SHH), TCV-02001 (FO), PIA-02005 (AL), FICAS-02001 (AL, SLL), PICAS-02004 (AL, SLL), PIAS-02003 (SPLC, AL, SLL) |
 | Afdichtingslucht F-02002 | M-02002, SIC-02001/ST-02001, PIA-02002 (AL), VIA-02001 (H), TIAS-02002 (AH, SHH) |
-| Referenties | TICS-04002 (kiln-uitlaat, P&ID), AIAS-08004 (O2 ketel-uitlaat, P&ID) |
+| Referenties | TICS-04002 (kiln-uitlaat), AIAS-08004 (O2 ketel-uitlaat) |
 
-**P&ID – lansen (scherm LANCES, L3)**
+**Lansen (scherm LANCES, L3)**
 
 | Lans | DCS-signalen |
 |---|---|
@@ -42,7 +40,7 @@ Weggelaten (lokaal): TI-01001, PI-01001/02/03, PSV-01001/02, CCTV.
 
 Weggelaten (lokaal): FT-03001/03004/03007 koellucht, PCV's, PI's.
 
-**P&ID – SCC + ontslakking (scherm SCC, L3)**
+**SCC + ontslakking (scherm SCC, L3)**
 
 | Functie | DCS-signalen |
 |---|---|
@@ -52,7 +50,7 @@ Weggelaten (lokaal): FT-03001/03004/03007 koellucht, PCV's, PI's.
 | Noodschoorsteen | XV-04001 (ZSO/ZSC), UC-04001 vergrendeling, HS-04001 testknop |
 | C-04001 natte ontslakker | M-04002, SIC-04002, SIAS-04001, LIAS-04001, LSH-04002, LSL-04001, XV-04002 waterbijvulling |
 
-**P&ID – branders (schermen RK burner / SCC burner, L3; BMS kiln / BMS SCC, L2)**
+**Branders (schermen RK burner / SCC burner, L3; BMS kiln / BMS SCC, L2)**
 
 | Functie | DCS-signalen (n = 05 RK, 06 SCC) |
 |---|---|
@@ -66,8 +64,8 @@ Weggelaten (lokaal): IC-02001 (CCTV mantel), handafsluiters.
 
 ## Voorlopige tags (OTS-toewijzing – te bevestigen)
 
-De P&ID's tonen voor de cilinders alleen eindschakelaars en voor enkele uitrustingen geen tag. Voor de DCS-modules zijn daarom
-tags toegekend die de nummering van de P&ID volgen:
+Voor cilinders met alleen eindschakelaars en voor uitrustingen zonder eigen tag zijn voor de DCS-modules tags toegekend
+die de nummering van de installatie volgen:
 
 | Voorlopige tag | Betekenis |
 |---|---|
@@ -76,19 +74,19 @@ tags toegekend die de nummering van de P&ID volgen:
 | XV-01013, XY-01015, C-01001 | schuifdeur, vatenram, lift vatenlader |
 | XV-01023 / XY-01025 / C-01003, XV-01032 / XY-01034 / C-01004 | trechterklep, klem en lift van de bakkenliften |
 | SIC-01001 | toerental apron feeder (VSD M-01001) |
-| M-02003 / M-02004, SIC-02003 | kilnaandrijving (2 motoren zonder tag op de P&ID), kilntoerental |
+| M-02003 / M-02004, SIC-02003 | kilnaandrijving (2 motoren), kilntoerental |
 | EM-01005 / EM-01001 / EM-01003 / EM-01004 | voedingscyclus, vatenlader, bakkenkippers |
 | SEQ-02001 / SEQ-04001 | BMS-sequenties van B-02001 en B-04001 |
 | EM-03001…03003, EM-0n001/0n002 | equipment modules van de lansen (START/STOP) |
 | UC-04001 | vergrendeling noodschoorsteen |
-| M-04002, XV-04002 | **dubbele tags op P&ID**: de P&ID gebruikt M-04001 voor zowel ventilator F-04001 als ontslakker C-04001, en XV-04001 voor zowel de noodschoorsteen als de waterbijvulling. De OTS nummert de tweede telkens 04002. |
-| FIAS-0n005 | **dubbele tag op P&ID**: FT-0n005 staat zowel bij de reinigingslucht (FICAS-0n005) als bij de vernevelingslucht van de HCV-lans. De OTS gebruikt FICAS-0n005 voor de reinigingslucht en FIAS-0n005 voor de verneveling. |
+| M-04002, XV-04002 | ontslakker C-04001 en waterbijvulling (M-04001 = ventilator F-04001, XV-04001 = noodschoorsteen) |
+| FIAS-0n005 | vernevelingslucht van de HCV-lans (FICAS-0n005 = reinigingslucht) |
 | AIC-08004 | O2-trim van de primaire lucht op AIAS-08004 |
 
 ## Regelfilosofie zoals geïmplementeerd
 
-- **TICS-04002** (kiln-uitlaat, SP 1000 °C) werkt in split range zoals TIC-120 van TO-101: uitgang 50–100 % → TCV-05001 van
-  B-02001 (olie), 0–50 % → extra primaire lucht. Zo volgt het "kiln-temperatuur via verbrandingslucht; brander bij te koud" uit de PD.
+- **TICS-04002** (kiln-uitlaat, SP 1000 °C) werkt in split range: uitgang 50–100 % → TCV-05001 van
+  B-02001 (olie), 0–50 % → extra primaire lucht. Dat is de regelfilosofie "kiln-temperatuur via verbrandingslucht; brander bij te koud".
 - **TICAS-04001** (SCC-uitlaat, SP 1100 °C) stuurt TCV-06001 van B-04001; de SCC-lucht F-04001 regelt op toerental (SIC-04001, SP 30 %),
   TIC-04001 (SP = TICAS-SP + 50 °C) opent TCV-04001 om te koelen.
 - **Branderlucht** FICAS-05004 / FICAS-06008 = olie × stoichiometrische lucht × λ 1,15 (min. 600 Nm³/h koellucht); PICAS-0n009 houdt de
@@ -100,28 +98,25 @@ tags toegekend die de nummering van de P&ID volgen:
 - **Noodschoorsteen XV-04001** opent bij een noodstop, bij O2 laag-laag (AIAS-08004) langer dan 30 s of met HS-04001; beide branders
   trippen en de voeding blokkeert tot RESET op het SCC-scherm.
 - **FICAS-02001** stuurt in split: 0–30 % → TCV-02001 knijpt bij minimumtoerental, 30–100 % → SIC-02002 (VSD M-02001).
-  Op de P&ID gaan TICS-04002 en AIAS-08004 naar SIC-02002 en TCV-02001; PICAS-02004 is hier enkel alarm/SLL.
+  PICAS-02004 is enkel alarm/SLL.
 - **WY-01001** (OTS-logica): de apron feeder vult de chute tot het batchgewicht (WIAS-01001, standaard 150 kg), EM-01005 duwt ± 20×/h.
-- Vergrendelingen (PD §2.1): kleppen nooit samen open; luik enkel open met dichte schuifdeur, dichte onderste kleppen en vrijgave van
+- Vergrendelingen: kleppen nooit samen open; luik enkel open met dichte schuifdeur, dichte onderste kleppen en vrijgave van
   de BMS; pusher enkel vooruit met open luik; schuifdeur enkel open met dicht luik en teruggetrokken pusher.
 
-## Open punten / nodig voor de volgende stap
+## Open punten
 
-1. **Dubbele tags** op P&ID (zie hierboven): bevestigen of corrigeren.
-2. **P&ID** (LFO-distributie, HCV-tanks): de skids krijgen nu 10 barg aanvoer en 8 barg na PCV-0n003; pomp en retour zijn niet gemodelleerd.
-3. **Valve proving olie**: zonder ventiel ontlast de middenleiding via XV-0n008 en een open TCV-0n001 naar de brander (fase A).
-   Grenzen en tijden zijn ingeschat; de C&E van bevestigen.
-4. **Noodschoorsteen**: openingsvoorwaarden (noodstop, O2 laag-laag 30 s, testknop) volgen het SCC-FD; de exacte C&E nakijken.
-4. Signaallijnen rond SIC-02002 / TCV-02001 / PICAS-02004: de interpretatie hierboven graag bevestigen (cause & effect of control narrative).
-5. Kilnaandrijving: tags van de twee motoren en van de koppelbewaking (noot 1).
+1. LFO-distributie en HCV-tanks: de skids krijgen nu 10 barg aanvoer en 8 barg na PCV-0n003; pomp en retour zijn niet gemodelleerd.
+2. **Valve proving olie**: zonder ventiel ontlast de middenleiding via XV-0n008 en een open TCV-0n001 naar de brander (fase A).
+   Grenzen en tijden zijn ingeschat.
+3. Kilnaandrijving: koppelbewaking niet gemodelleerd.
 
-## GEM-symboliek en kaders (DeltaV Live)
+## GEM-symboliek en kaders
 
 - **Kader rond een GEM** (pomp, ventilator, aan/uit-klep, regelklep, regelkring, AI, EM):
   - **rood** = hoogste actieve alarm CRITICAL, **geel** = WARNING, **paars** = ADVISORY; het kader knippert zolang het alarm niet bevestigd is (een niet-actief maar onbevestigd alarm: gestreept kader);
   - **blauw** = abnormale toestand zonder alarm: regelkring niet in zijn normale mode (MODE.TARGET ≠ MODE.NORMAL), toestel buiten dienst (OOS), interlock actief, bypass, of een actief maar gesuppresseerd alarm. De modetekst (AU/MA/CA/OS) staat dan in het kader;
   - geen kader = normaal.
-  Bron: Emerson white paper *DeltaV Alarm Operations* (kaderkleur volgt het hoogste alarm, blauw voor een abnormale toestand) en de standaard alarmkleuren rood/geel/paars.
+  Dit volgt de gangbare alarmpraktijk (ISA-18.2/EEMUA 191) met de standaard alarmkleuren rood/geel/paars.
 - **Pomp** = cirkel met een driehoek in de stroomrichting; **ventilator** = cirkel met schoepen. Beide staan ín hun leiding (aanvoer en afvoer lopen erdoor): F-02001, F-02002, F-04001, F-05001, F-06001, P-01001-A/B.
 - **Motor** (kilnaandrijving M-02003/M-02004, apron feeder, vatenlift, ontslakker) = cirkel met de letter **M**.
 - Lopend/open = groen, stil/dicht = donker.

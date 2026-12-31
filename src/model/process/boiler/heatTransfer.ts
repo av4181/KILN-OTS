@@ -5,13 +5,8 @@
  * Keuze van de correlaties: FDBR heeft voorrang (ervaring: geeft de beste resultaten); VDI-Wärmeatlas staat er
  * telkens naast als controle of alternatief.
  *
- * Bronnen (de spreadsheets die bij de opdracht zaten):
- *  - Heat_Transfer_Calculation.xlsm, VBA-module FDBR: FDBRALFAc (convectie bundel), FDBRALFAi (binnenzijde),
- *    FDBRALFAs (gasstraling, zelfde coëfficiënten als thermo/radiation.ts)
- *  - 507.MAST.01_01 Heat_transfer_coeff STEAM-WATER-SPHSTEAM: bladen arook / awater / a oververh stoom met
- *    Schack, Hell, FDBR (Brandt en Handbuch) en VDI naast elkaar
- *  - 507.MAST.01_01 ECObare_tubes (WORKING_COPY en BIOKALA): bladen "FDBR1972", "VDI Heat Atlas", "Shack"
- *  - HeatTransfer-Superheater.xlsx, AH-RDB-Project-rev1.xls (VDI bundel, Hausen binnen, kruisstroomcorrectie)
+ * Literatuur: FDBR-Handbuch (Brandt), VDI-Wärmeatlas, Schack, Hell; de convectie-, binnenzijde- en stralingsvormen
+ * staan hieronder.
  *
  * Correlaties:
  *  FDBR-Handbuch 7.2.2, dwarsstroming van gladde buizenbundels (vgl. 7.2.2-8/1, -9/1, -9/2):
@@ -31,13 +26,12 @@
  *  Gasstraling FDBR 7.1.3: α_s = σ·(ε_w + 1)/2 · (ε_g·Tg⁴ − α_g·Tw⁴)/(Tg − Tw).
  *
  * Verschillen met de bronnen (bewust):
- *  - De VBA legde de ondergrens fe* ≥ 1,58 ook op fluchtende bundels; de ECO-sheets alleen op versetzt met
- *    f1 < 3,04. Dat laatste is overgenomen.
- *  - De straallengte van een bundel met eindige buislengte had in de VBA een dimensiefout (t²/(2L) i.p.v. X/(2L));
- *    hier S = 0,85·X/(1 + X/(2L)) met X = 4·sl·sq/(π·d) − d (4V/A inclusief de eindwanden).
- *  - De ECO-sheet "FDBR1972" gebruikte de snelheid in de vrije sectie tussen de buizen i.p.v. w0/ψ; de VBA en de
- *    VDI-vorm waaruit de FDBR-formule is afgeleid gebruiken w0/ψ. Dat is hier gevolgd.
- *  - In de spreadsheets met de α van de binnenzijde werd soms De/L i.p.v. di/L in de inloopterm gebruikt; hier di/L.
+ *  - De ondergrens fe* ≥ 1,58 geldt alleen voor versetzt met f1 < 3,04 (niet voor fluchtende bundels).
+ *  - Straallengte van een bundel met eindige buislengte (let op de dimensie: X/(2L), niet t²/(2L)):
+ *    S = 0,85·X/(1 + X/(2L)) met X = 4·sl·sq/(π·d) − d (4V/A inclusief de eindwanden).
+ *  - Snelheid w0/ψ (niet de snelheid in de vrije sectie tussen de buizen), zoals de VDI-vorm waaruit de
+ *    FDBR-formule is afgeleid.
+ *  - In de inloopterm van de binnenzijde di/L (niet De/L).
  *
  * Eenheden: lengtes in m, massastromen in kg/s, temperaturen in °C, drukken in bar, α en k in W/(m²·K),
  * vervuilingsweerstanden in m²·K/W.

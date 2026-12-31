@@ -1,10 +1,10 @@
 /**
- * L2-displays van de natte rookgasreiniging en de trek, naar de P&ID's:
+ * L2-displays van de natte rookgasreiniging en de trek:
  *   SCRUBBER – "GGH, quench and polishing scrubber": GGH1 E-12001 (ruw gas van het
  *              doekenfilter bovenaan in, naar de quench; schoon gas van de scrubber onderaan in, naar GGH2), scrubber quench
  *              T-12002 met de noodwatertank T-12001 (XV-12001/12002), caustic scrubber R-12001 met demister, sproeikrans en
  *              sump, P-12002-A/B (quench) en P-12001-A/B (caustic) met pH-, geleidbaarheids- en spuiregeling.
- *   IDF      – P&ID "Chimney": ID-fan F-14001 met de HS-motor M-14001 (elektrische gegevens, lagers, trillingen,
+ *   IDF      – "Chimney": ID-fan F-14001 met de HS-motor M-14001 (elektrische gegevens, lagers, trillingen,
  *              wikkeling, startregel) en de schouw T-14001 met de emissiemetingen.
  */
 import type { App } from './app';
@@ -222,7 +222,7 @@ export const idfDisplay: DisplayDef = {
     svg.append(sig([190, 101, 220, 101]), sig([295, 132, 295, 200, 395, 200, 395, FY - 20, FX - 26, FY - 20]), text(300, 192, 'SP → VSD', 'glabel dim'));
     svg.append(connector(app, 40, 145, 150, '◄ ROTARY KILN', 'KILN'), connector(app, 40, 175, 150, '◄ SCRUBBER', 'SCRUBBER'));
 
-    // ── elektrische gegevens (zoals de reactorpompen van de HDPE-OTS) ──
+    // ── elektrische gegevens ──
     add(aiGem(app, 'II-14001', 420, 70)); add(aiGem(app, 'JI-14001', 560, 70)); add(aiGem(app, 'EI-14001', 700, 70));
     const lampRow = (lbl: string) => { const v = h('span', { class: 'vb-v' }); return { el: h('div', { class: 'el-row' }, h('span', { class: 'el-k' }, lbl), v), v }; };
     const rows = {

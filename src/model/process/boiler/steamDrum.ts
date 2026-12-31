@@ -1,17 +1,16 @@
 /**
  * Stoomtrommel (liggend, korfboogbodems) + verdampersysteem als één verzadigd volume (vessel.ts), met:
  *  - niveau t.o.v. NWL met krimp en zwelling: dampbellen in de stijgpijpen (α·V_stijg) duwen water de trommel in
- *  - niveauhiërarchie HHL / HL / NWL / LL / LLL (Drum-Sizing.xlsm)
+ *  - niveauhiërarchie HHL / HL / NWL / LL / LLL
  *  - zoutgehalte van het trommelwater (TDS) uit voedingswater, spui en meegesleept water; geleidbaarheid
- *    (1 mg/kg ≈ 1,5 µS/cm; 1 °Be = 10 000 mg NaCl/kg – sheet Steam_Drum_dimensions)
+ *    (1 mg/kg ≈ 1,5 µS/cm; 1 °Be = 10 000 mg NaCl/kg)
  *  - stoombelasting en meesleur (carry-over): toelaatbare volumetrische stoombelasting 2950/(p^0,81·°Be^0,7)
  *    [m³/(m³·h)], oppervlaktebelasting (norm 150–200 m³/(m²·h)), demister (Souders-Brown K = 0,085 boven 20 bar,
  *    anders 0,107). Boven de toelaatbare belasting of boven HHL neemt het meegesleepte water toe (OTS-aanname).
  *  - ontwerpcontroles (drumDesignCheck): wachttijden NWL→LL en NWL→leeg, belastingen, demister, stoomafname
  *
- * Bronnen: 101.MAST.01.01 Steam_Drum_dimensions.xls (blad TROM1), Drum-Sizing.xlsm (niveaus, ROT, zwelling).
- * Verschil met TROM1: de sheet telde het bodemvolume dubbel (cilinder verlengd met de bodemhoogte + bodemvolume) en
- * rekende wateroppervlakken als rechthoek; hier exacte geometrie (≈ 5–9 % kleinere volumes).
+ * Geometrie exact (bodemvolume één keer, gebogen wateroppervlak); een vereenvoudigde rekening met verlengde cilinder en
+ * rechthoekige wateroppervlakken geeft ≈ 5–9 % grotere volumes.
  */
 import { SaturatedVessel, VesselShape, sat, type VesselState } from './vessel';
 import type { BoilerCfg, DrumCfg } from './config';
@@ -24,7 +23,7 @@ const segSteel = (s: PipeSegment): number => (s.n * Math.PI * (s.dOut ** 2 - (s.
 /** standaard niveaus t.o.v. NWL [mm] */
 export const DEFAULT_LEVELS = { hh: 200, h: 100, l: -100, ll: -250 };
 
-/** toelaatbare volumetrische stoombelasting [m³ stoom/h per m³ stoomruimte] (TROM1: 2950/(p^0,81·°Be^0,7)) */
+/** toelaatbare volumetrische stoombelasting [m³ stoom/h per m³ stoomruimte] (2950/(p^0,81·°Be^0,7)) */
 export const allowableSteamLoading = (pBar: number, saltBe: number): number => 2950 / (pBar ** 0.81 * Math.max(0.005, saltBe) ** 0.7);
 /** toelaatbare demistersnelheid [m/s] (Souders-Brown) */
 export const demisterVelocity = (pBar: number, vf: number, vg: number): number => (pBar > 20 ? 0.085 : 0.107) * Math.sqrt((1 / vf - 1 / vg) / (1 / vg));
@@ -158,7 +157,7 @@ export class SteamDrum extends SaturatedVessel {
   }
 }
 
-// ── ontwerpcontrole (TROM1 / Drum-Sizing) ───────────────────────────────────────────────────────────────────────────
+// ── ontwerpcontrole ────────────────────────────────────────────────────────────────────────────────────────────────
 
 export interface DrumDesignInput {
   /** binnendiameter, cilinderlengte, wanddikte [m] */
@@ -180,7 +179,7 @@ export interface DrumDesignInput {
 export interface DrumDesignCheck {
   volume: number;
   steamVolume: number;
-  /** wachttijd NWL→LL en NWL→leeg [min] (zelfde definitie als TROM1: watervolume / voedingsdebiet) */
+  /** wachttijd NWL→LL en NWL→leeg [min] (watervolume / voedingsdebiet) */
   holdUpLL: number;
   holdUpEmpty: number;
   loading: number;
@@ -191,7 +190,7 @@ export interface DrumDesignCheck {
   demisterVmax: number;
   demisterAreaNeeded: number;
   demisterV?: number;
-  /** snelheid in de stoomafname [m/s] (TROM1: < 10 m/s) */
+  /** snelheid in de stoomafname [m/s] (< 10 m/s) */
   outletVelocity?: number;
 }
 

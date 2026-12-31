@@ -1,6 +1,6 @@
 /**
  * Regelunits: één contract voor alle units van de controllerlaag en een register dat ze als blokken in de geordende
- * lijst van het model opneemt (D-SPICE: model = geordende lijst van blokken, met een status per blok).
+ * lijst van het model opneemt (model = geordende lijst van blokken, met een status per blok).
  *
  * Bouwvorm van elke unit:
  *

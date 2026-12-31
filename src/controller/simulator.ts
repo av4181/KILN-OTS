@@ -8,7 +8,7 @@
  * vaste stap van 0,25 s (tot 20×, geconvergeerd) of 1 s (50×, snel vooruit). Zo is een sessie herhaalbaar en hangt het
  * procesverloop niet af van de browser of de gekozen snelheid.
  *
- * Pauze = het model bevriezen (D-SPICE Freeze): alleen dan kan een snapshot of startconditie geladen worden.
+ * Pauze = het model bevriezen (freeze): alleen dan kan een snapshot of startconditie geladen worden.
  */
 import { buildKilnWorld, type KilnWorld } from './kilnWorld';
 import type { Plant } from '../model/control/plant';
@@ -77,7 +77,7 @@ export class Simulator {
   snapshot(name?: string): ReturnType<Plant['snapshots']['take']> {
     return this.world.plant.snapshots.take(name);
   }
-  /** snapshot of startconditie laden: bevriest het model eerst (zoals D-SPICE) */
+  /** snapshot of startconditie laden: bevriest het model eerst */
   loadSnapshot(id: number): ReturnType<Plant['snapshots']['load']> {
     this.paused = true;
     return this.world.plant.snapshots.load(id);

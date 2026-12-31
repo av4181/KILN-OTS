@@ -86,9 +86,9 @@ boiler.ts verandert daarbij niet.
 
 ## Projecten
 
-### REFERENCE_WHB (procesbeschrijving CL-0006 rev. 3)
+### REFERENCE_WHB
 
-**Uit het document:**
+**Ontwerpgegevens:**
 - 41 bara, stoom 255–260 °C;
 - drie verdampersecties en een oververhitter, geen economiser;
 - rookgas 1100–1250 °C in, ~360–370 °C uit;
@@ -139,7 +139,7 @@ De gebruikelijke schikking: EV (bescherming) → SH2 (eindoververhitter, gelijks
   - vervang de opening `BOILER.FGT` door het drukverlies van de ketel;
   - zet de ketel in de volgorde van `step()`.
 - **DCS-tags en regelingen:** niveau (driecomponenten), druk/hoofdstoom, inspuiting, roetblazen.
-- **Schermen:** proces- en P&ID-display.
+- **Schermen:** proces- en detaildisplay.
 - **As:** asafscheiding in de bunkers (vervuiling is wel gemodelleerd).
 - **Straling tussen bundels:** de straling van de gasruimtes tussen de bundels naar de voorste buisrijen.
 
@@ -160,4 +160,4 @@ De stoomtrommel, de ontgasser en het spuisysteem zijn aparte fysicabestanden.
 SH1, `sprayMax`), afnemers en spuivat; de DCS-configuratie staat in `controller/boilerUnit.ts` en
 `controller/bfwUnit.ts`. Correctie in boiler.ts: bij een inspuitkoeler levert de trommel export − inspuiting
 (voorheen werd de inspuiting dubbel geteld). Nieuw: `BoilerInputs.fwPump` (zonder pomp geen voeding en geen inspuiting).
-ref.: circulatie om de 5 s (rekentijd), gasweg-tags TT-08002…08007 / TT-08011 volgens P&ID.
+ref.: circulatie om de 5 s (rekentijd), gasweg-tags TT-08002…08007 / TT-08011.

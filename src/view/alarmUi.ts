@@ -154,7 +154,7 @@ const PRIO_ICON: Record<string, string> = {
   LOG: '<svg viewBox="0 0 16 16" width="14" height="14"><circle cx="8" cy="8" r="6" fill="#2d6cdf"/></svg>',
 };
 
-/** Onderste deel van DeltaV Live: één alarmbanner (hoogste alarmen links, knoppen rechts) met hover-details. */
+/** Onderste deel van het operatorscherm: één alarmbanner (hoogste alarmen links, knoppen rechts) met hover-details. */
 export class AlarmBanner implements View {
   readonly el: HTMLElement;
   private pills: { box: HTMLElement; ico: HTMLElement; text: HTMLElement }[] = [];
@@ -204,7 +204,7 @@ export class AlarmBanner implements View {
     this.moreEl = h('button', { class: 'lv-more hidden', title: 'More alarms – open the Alarm List', onclick: () => app.openAlarmList() });
     const mkc = () => h('span', { class: 'ns-cell' });
     this.cells = [mkc(), mkc(), mkc(), mkc()];
-    this.nodeBtn = h('button', { class: 'lv-node', title: 'Node status (click: DeltaV Diagnostics)', onclick: () => app.openDiagnostics() }, ...this.cells);
+    this.nodeBtn = h('button', { class: 'lv-node', title: 'Node status (click: System Diagnostics)', onclick: () => app.openDiagnostics() }, ...this.cells);
     const help = h('button', { class: 'lv-btn bb', title: 'Alarm Banner Help', onclick: () => toast('Pills: highest-ranked alarms left to right (critical red, warning yellow, advisory purple). Click = faceplate and primary display.') });
     help.innerHTML = ICONS.help;
     this.el = h('div', { class: 'lv-banner' },
@@ -453,7 +453,7 @@ export function buildUnitFaceplate(app: App, unit: string): View {
 export function buildDiagnostics(app: App): View {
   const tbody = h('tbody');
   const el = h('div', { class: 'diag' },
-    h('div', { class: 'diag-title' }, 'DeltaV Diagnostics – Hardware Node Status'),
+    h('div', { class: 'diag-title' }, 'System Diagnostics – Hardware Node Status'),
     h('table', { class: 'areas' }, h('thead', null, h('tr', null, ...['Node', 'Type', 'Primary', 'Secondary', 'Overall connection', 'Link integrity'].map((t) => h('th', null, t)))), tbody),
     h('div', { class: 'toolbar' }, h('button', { class: 'tbtn primary', onclick: () => app.alarms.ackMany(app.alarms.visible((a) => a.def.type === 'HARDWARE').map((a) => a.id)) }, '✓ Ack hardware alarms')),
     h('div', { class: 'hint' }, 'Overall connection is bad when any connection is bad. Link integrity is bad when all connections are bad.'));

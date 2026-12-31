@@ -29,7 +29,7 @@ export class Transmitter implements Malfunctional {
   private drift = 0;
   fail: FailMode = 0;
   noiseMult = 1;
-  /** K-Spice FieldTransmitter / SignalManipulator: spanfout in % (versterkingsfout t.o.v. het bereikbegin) */
+  /** spanfout in % (versterkingsfout t.o.v. het bereikbegin) */
   span = 0;
   /** dode band in % van het bereik: de meting volgt pas als de verandering groter is (vastzittende membraan) */
   deadband = 0;

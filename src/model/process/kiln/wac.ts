@@ -1,5 +1,5 @@
 /**
- * Natte asontslakker (Wet Ash Conveyor / submerged ash conveyor) onder de ontslakkingskamer – PD §4.5, FD part 3 §4.
+ * Natte asontslakker (Wet Ash Conveyor / submerged ash conveyor) onder de ontslakkingskamer.
  *
  *  - waterbad = waterslot tegen valse lucht: daalt het niveau onder de dompelplaat, dan zuigt de onderdruk lucht aan
  *  - verdamping door hete assen (koelen tot 100 °C) en straling van de ontslakkingskamer op het wateroppervlak

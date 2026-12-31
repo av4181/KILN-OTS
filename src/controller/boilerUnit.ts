@@ -1,14 +1,14 @@
 /**
- * DCS/SIS-configuratie van de afgassenketel B-08001 met stoomtrommel G-08001 en spuivat T-08001 volgens de P&ID
- * "Boiler flue gas side". Geen sequentie: de ketelbeveiliging zit in de SIS (trips naar
+ * DCS/SIS-configuratie van de afgassenketel B-08001 met stoomtrommel G-08001 en spuivat T-08001.
+ * Geen sequentie: de ketelbeveiliging zit in de SIS (trips naar
  * de noodschoorsteen van de SCC en de shutdown), de rest zijn regelkringen. Dat de ketel klaar moet zijn vóór de kiln en de
  * SCC starten is operatorkennis (scenario), afgezien van één DCS-startvoorwaarde voor de branders (trommelniveau).
  *
  * Regelingen (interpretatie van de signaallijnen):
- *   LICAS-08002 (LT-08002)  trommelniveau, driepuntsregeling: niveau (primair) → FIC-07001 (OTS-tag, FT-07001 P&ID)
+ *   LICAS-08002 (LT-08002)  trommelniveau, driepuntsregeling: niveau (primair) → FIC-07001 (OTS-tag, meting FT-07001)
  *                           in CAS met SP = FY-08001 (stoomdebiet) + niveaucorrectie → FCV-08001 (FO). Onder 25 % last
  *                           éénpuntsregeling (SP = niveau-uitgang × 20 t/h), stootvrij omgeschakeld met hysterese.
- *                           P&ID: LICAS-08002 + FY-08001 gaan naar "waste heat recovery system control valve" → hier FCV-08001.
+ *                           LICAS-08002 + FY-08001 sturen de voedingswaterklep FCV-08001.
  *                           Afstemming als integrerend proces: ±50 % uitgang = ±10 t/h (0,2 t/h per %, in beide strategieën gelijk).
  *                           FT-08001 zit ná PCV-08001: afblazen via PCV-08002 ziet de voorwaartskoppeling niet, de
  *                           niveaucorrectie (±10 t/h) moet dat opvangen.
@@ -16,17 +16,17 @@
  *   PICAS-08001B (PT-08001B) trommeldruk → split range PCV-08001 (FC, export, 0–50 %) en PCV-08002 (afblaas, 50–100 %)
  *   TIC-08012               temperatuur na de "temperature and pressure reducer" → TCV-08012 (FO, BFW-inspuiting)
  *   LICA-08007              niveau spuivat T-08001 → TCV-08003 (FO) op de afvoer naar de put (P-08001)
- *   HC-08224                CBD-handklep V-08224/V-08225 (P&ID noot 8: "manual controlled valve"; OTS: veldbediening)
+ *   HC-08224                CBD-handklep V-08224/V-08225 (handklep; OTS: veldbediening)
  *   XV-08004 (FC)           intermitterende spui (IBD) uit de onderste collectoren
- *   XV-08005 (FC)           stoom naar de roetblazers (noot 6: sequentie volgt later; hier: 60 s open = één roetblaasbeurt)
+ *   XV-08005 (FC)           stoom naar de roetblazers (sequentie volgt later; hier: 60 s open = één roetblaasbeurt)
  *   XV-08001 / XV-08002 (FC) stoom naar de rendering plant / naar de stoomvoorverwarmer
  *
- * SIS (P&ID rev.02 → "TO SCC EMERGENCY STACK" + "SHUT DOWN"):
+ * SIS (→ "TO SCC EMERGENCY STACK" + "SHUT DOWN"):
  *   PIAS-08001  1oo2 PT-08001A / PT-08001B   trommeldruk SHH
  *   LIAS-08012  2oo3 LT-08001 / LT-08002 / LSL-08006   trommelniveau SLL ("geen water, geen circulatie")
  *   LIAS-08013  1oo2 LT-08001 / LT-08002     trommelniveau SHH
  *   (AIAS-08004 2oo3 O2 SLL zit al in sccUnit.ts)
- * TIAS-08011 (S) ketelui­tlaat: geen bestemming op de P&ID → alarm.
+ * TIAS-08011 (S) ketelui­tlaat: alleen alarm.
  */
 import type { Plant } from '../model/control/plant';
 import type { Pid } from '../model/control/pid';
@@ -209,7 +209,7 @@ export function buildBoilerUnit(ctx: UnitContext, proc: { k: RotaryKilnPlant; ws
       if (xvSoot.sp === 0) S.sootT = 0;
     },
     post(): void {
-      /* klepstanden volgen hun commando (geen eindschakelaars op de P&ID) */
+      /* klepstanden volgen hun commando (geen eindschakelaars) */
     },
   };
 }

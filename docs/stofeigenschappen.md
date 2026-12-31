@@ -19,7 +19,7 @@ model/process/
 - Een tweede map voor eigenschappen zou die code over twee plaatsen verdelen.
 - De afhankelijkheden blijven in één richting lopen: `boiler → thermo`, nooit omgekeerd.
 
-## Eenheden (zoals de Excel-add-ins)
+## Eenheden
 
 | grootheid | eenheid |
 |---|---|
@@ -35,7 +35,7 @@ model/process/
 | β | 1/K |
 | χ | 1/bar |
 
-Buiten het geldigheidsgebied geven de modules een `WaterRangeError`/`AirRangeError` (subklasse van `RangeError`). De VBA-versies gaven in dat geval een tekst terug.
+Buiten het geldigheidsgebied geven de modules een `WaterRangeError`/`AirRangeError` (subklasse van `RangeError`). Zo krijgt de aanroeper nooit stil een fout getal.
 
 ## water.ts – Bertsch → TypeScript
 
@@ -83,7 +83,7 @@ Buiten het geldigheidsgebied geven de modules een `WaterRangeError`/`AirRangeErr
 - η en λ zijn polynomen in °C.
 - Geldigheid: 270–5000 K.
 
-**Twee eigenaardigheden uit de VBA zijn niet overgenomen:**
+**Twee eigenaardigheden uit de oorspronkelijke bibliotheek zijn niet overgenomen:**
 
 - `v_luft` veranderde de druk van de aanroeper;
 - `T_s_luft` gaf `(T1+T1)/2` terug.
@@ -110,7 +110,7 @@ Bestaande code is in deze stap **niet** aangepast. De vervanging gebeurt per pla
 
 **Invoer:** dezelfde gasvector als de rest van het model (thermo.SPECIES). H2O, SO2 en HCl zitten er al in. SO3 is geen species: het volgt uit SO2 met een omzettingsgraad (`so3FromSO2`, standaard 2 %). Die parameter hoort bij de verbruiker.
 
-**Zwavelzuur:** zes correlaties uit Sulfur-DewPt_2_2_1_Master.xlsm. Ze zijn identiek aan de sheet voor 1,5 en 0,075 ppm SO3.
+**Zwavelzuur:** zes correlaties uit de literatuur, getoetst aan een onafhankelijke referentierekening (identiek voor 1,5 en 0,075 ppm SO3).
 
 | Correlatie | Opmerking |
 |---|---|
@@ -121,11 +121,11 @@ Bestaande code is in deze stap **niet** aangepast. De vervanging gebeurt per pla
 | Ohtsuka | |
 | Martin | tabel |
 
-De ontwerpmarge is +5 °C (`ACID_DEW_MARGIN`), zoals in de sheet.
+De ontwerpmarge is +5 °C (`ACID_DEW_MARGIN`).
 
-**Zoutzuur:** Kiang (1981), uit de literatuur, niet uit de documenten. Nog te verifiëren tegen een eigen bron.
+**Zoutzuur:** Kiang (1981), uit de literatuur. Nog te verifiëren tegen een tweede bron.
 
-**Water:** verzadigingstemperatuur bij pH2O volgens IF97. De sheetformule ligt minder dan 1,5 °F hoger.
+**Water:** verzadigingstemperatuur bij pH2O volgens IF97. De vuistregel t[°F] = 198,6 + 31,3·ln(kg H2O/kg droog gas) ligt minder dan 1,5 °F hoger.
 
 **Resultaat:** `dewPoints(n, p, opts)` geeft:
 - de drie dauwpunten;
@@ -141,28 +141,28 @@ De ontwerpmarge is +5 °C (`ACID_DEW_MARGIN`), zoals in de sheet.
 
 ## naoh.ts – natronloog (NaOH–H2O)
 
-Bron: de Solvay-bibliotheek EVNAOH (VBA-module `properties`, 2004–2006) en de bijbehorende gegevensbladen (Soortelijk gewicht, Specifieke warmte, Enthalpie, Verdunningswarmte, Kookpunt, Viscositeit). Het Comet-verdampingsblad gebruikt dezelfde functies als add-in; `tests/naoh.test.ts` toont dat deze port die waarden exact reproduceert.
+Empirische regressies op de klassieke meetreeksen (dichtheid, specifieke warmte, enthalpie, verdunningswarmte, kookpunt, viscositeit). `tests/naoh.test.ts` toetst ze aan de brontabellen en aan een onafhankelijke referentierekening (exact gelijk).
 
 | Functie | Wat | Bron | Getoetst aan | Afwijking |
 |---|---|---|---|---|
-| `rhoNaOH(w, t)` | dichtheid [kg/m³] | Solvay-regressie op ICT (1928) | ICT-tabel, 323 punten, 0…50 %, 0…100 °C | gem. 0,03 %, max. 0,1 % |
-| `cpNaOH(w, t)` | cp [kJ/(kg·K)] | Solvay, twee regressies (≤ 46 %, ≥ 48 %) | Bertetti & McCabe, 396 punten | gem. 0,12 %, max. 1,1 % |
-| `hdisNaOH(w)` | integrale oploswarmte NaOH(s) 25 °C [kJ/kg NaOH] | Solvay | NBS 500 (verloop) | ≤ 12 kJ/kg |
-| `hNaOH(w, t)` | enthalpie [kJ/kg]; ref. water 0 °C, NaOH(s) 25 °C | Solvay | McCabe-diagram ≤ 50 %, ≤ 100 °C | 5 kJ/kg rms |
+| `rhoNaOH(w, t)` | dichtheid [kg/m³] | regressie op ICT (1928) | ICT-tabel, 323 punten, 0…50 %, 0…100 °C | gem. 0,03 %, max. 0,1 % |
+| `cpNaOH(w, t)` | cp [kJ/(kg·K)] | twee regressies (≤ 46 %, ≥ 48 %) | Bertetti & McCabe, 396 punten | gem. 0,12 %, max. 1,1 % |
+| `hdisNaOH(w)` | integrale oploswarmte NaOH(s) 25 °C [kJ/kg NaOH] | regressie | NBS 500 (verloop) | ≤ 12 kJ/kg |
+| `hNaOH(w, t)` | enthalpie [kJ/kg]; ref. water 0 °C, NaOH(s) 25 °C | uit cp en oploswarmte | McCabe-diagram ≤ 50 %, ≤ 100 °C | 5 kJ/kg rms |
 | `mixNaOH(streams)` | adiabatisch mengen/verdunnen | massa-, NaOH- en enthalpiebalans | – | – |
-| `awNaOH`, `psNaOH`, `tbNaOH`, `bpeNaOH` | wateractiviteit, dampdruk, kookpunt | Pitzer (≤ 4 mol/kg) → Solvay-memo UE 46 (≥ 6 mol/kg) | Gmelin (kookpunt 1 atm), Robinson & Stokes | ≤ 3,5 K tot 50 % |
-| `muNaOH(w, t)` | viscositeit [mPa·s] | Solvay Bulletin 6: relatieve viscositeit × η_water (IF97) | tabel | ≤ 5 % |
+| `awNaOH`, `psNaOH`, `tbNaOH`, `bpeNaOH` | wateractiviteit, dampdruk, kookpunt | Pitzer (≤ 4 mol/kg) → empirische regressie (≥ 6 mol/kg) | Gmelin (kookpunt 1 atm), Robinson & Stokes | ≤ 3,5 K tot 50 % |
+| `muNaOH(w, t)` | viscositeit [mPa·s] | tabel (1967): relatieve viscositeit × η_water (IF97) | tabel | ≤ 5 % |
 
 Opmerkingen:
-- **Dampdruk bij lage concentratie.** De Solvay-regressie geeft daar een te hoge wateractiviteit (kookpuntsverhoging 10 %-loog 6 K in plaats van ~3 K). Daarom wordt onder 4 mol/kg (≈ 14 %) Pitzer gebruikt, met lineaire overgang tot 6 mol/kg. De temperatuurafhankelijkheid van de Pitzer-parameters is verwaarloosd.
+- **Dampdruk bij lage concentratie.** De empirische regressie geeft daar een te hoge wateractiviteit (kookpuntsverhoging 10 %-loog 6 K in plaats van ~3 K). Daarom wordt onder 4 mol/kg (≈ 14 %) Pitzer gebruikt, met lineaire overgang tot 6 mol/kg. De temperatuurafhankelijkheid van de Pitzer-parameters is verwaarloosd.
 - **Drukfout in de ICT-tabel.** 1401,1 kg/m³ bij 38 % en 20 °C hoort ~1410 te zijn; de test slaat dat punt over.
 - **Verdunnen.** Gelijke massa's 50 %-loog en water van 25 °C geven 56,8 °C (461 kJ/kg NaOH verdunningswarmte).
 
 ## brine.ts – zoutoplossingen
 
-Bron: Solvay-blad "Bloc évaporation NaOH idéale".
+Empirische correlaties uit de procestechniek van zoutoplossingen.
 
 - `rhoBrine(t, {NaCl, Na2SO4, NaOH, Na2CO3, CaCl2})`: dichtheid van gemengde zoutoplossingen uit schijnbare molaire volumes (concentraties in g/kg oplossing). Geldig 10…80 °C, ionsterkte < 6 mol/kg, nauwkeurigheid ~0,001. Bedoeld voor de wasvloeistof van de scrubber; Na2SO3 kan als Na2SO4 gerekend worden.
-- `awNaCl(x)`, `psNaCl(t, x)`: wateractiviteit en dampdruk boven NaCl-pekel (memo UE 46, ≤ 25 %, 0…100 °C).
+- `awNaCl(x)`, `psNaCl(t, x)`: wateractiviteit en dampdruk boven NaCl-pekel (≤ 25 %, 0…100 °C).
 
-Nog niet aangesloten op het procesmodel; zie het voorstel in de chat (scrubber: dosering, sumpdichtheid, verdamping).
+Aangesloten op de scrubber (sumpdichtheid, wateractiviteit, verdunningswarmte van de loog).

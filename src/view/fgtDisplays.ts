@@ -1,11 +1,11 @@
 /**
- * L2-displays van de rookgasreiniging, getekend naar de P&ID's:
+ * L2-displays van de rookgasreiniging:
  *   QUENCH – "Quench column": EV cooler T-09001 (rookgas van de ketel bovenaan via de
  *            kegel, vier spray guns die door de kegelwand steken en naar beneden sproeien, uitlaat zijdelings naar de
  *            droge reactor), lanswater per lans (TCV/FICA/PIA) en verstuivingslucht (FIA/PI) achter PCV-09002,
  *            bodemkegel met draaischuif M-09001, blowdown water holding tank T-09002 met P-09001-A/B, SIS TIAS-09008.
- *   REACTOR – P&ID "Reactor and residue": venturireactor R-10001 (rookgas van de EV cooler onderaan, reagentia
- *            uit het doseersysteem P&ID via V-10101, recirculatie via V-10102, uitlaat naar het doekenfilter),
+ *   REACTOR – "Reactor and residue": venturireactor R-10001 (rookgas van de EV cooler onderaan, reagentia
+ *            uit het doseersysteem via V-10101, recirculatie via V-10102, uitlaat naar het doekenfilter),
  *            baghouse bottom ash hopper T-10001, recirculatie F-10002/V-10002, transport F-10001/V-10001 naar de
  *            vliegassilo T-10002 met uitlaad naar de vrachtwagen; lijnpanelen START/STOP/FORCE STOP/RESET.
  * Nog niet in het homescherm (de blokjes van de rookgasreiniging komen er pas als alle units er zijn).
@@ -342,7 +342,7 @@ export const bagFilterDisplay: DisplayDef = {
     const OUT = ['XV-11001', 'XV-11002', 'XV-11003', 'XV-11053', 'XV-11054', 'XV-11055'];
     const IN = ['XV-11004', 'XV-11005', 'XV-11006', 'XV-11056', 'XV-11057', 'XV-11058'];
     svg.append(area(20, 40, 310, 850, 'SEQUENCES'), area(335, 40, 1245, 850, 'S-11001 COMPARTMENTS 1…6 – RAW / CLEAN GAS'));
-    // centrale kanalen: schuine scheiding rauw (onder) / schoon (boven) zoals in de referentie-DCS
+    // centrale kanalen: schuine scheiding rauw (onder) / schoon (boven)
     const yb = (x: number): number => 430 + ((x - 340) * 70) / 1140;
     svg.append(
       s('polygon', { points: `340,380 1480,380 1480,${yb(1480)} 340,${yb(340)}`, class: 'k-cell', style: 'fill:#cfe3f3' }),
@@ -392,7 +392,7 @@ export const bagFilterDisplay: DisplayDef = {
     add(aiGem(app, 'PDIS-11007', 30, 530)); svg.append(sig([148, 548, 340, 548]));
     add(aiGem(app, 'PIAS-11009', 1462, 440));
     add(aiGem(app, 'VI-11001', 30, 575)); add(aiGem(app, 'AIA-46043', 30, 615)); add(aiGem(app, 'TI-46042', 30, 655));
-    // HGF-hoofdsequentie (FD 02.6 operator interface)
+    // HGF-hoofdsequentie (operator interface)
     svg.append(text(30, 66, 'HOT GAS FILTER SEQUENCE (HGF)', 'glabel b'));
     box(30, 72, 290, 'Step', () => `${fu.hgf.step} ${fu.hgf.stepName}`, () => fu.hgf.message !== '');
     cmdButtons(stage, 30, 106, 290, [
@@ -424,7 +424,7 @@ export const bagFilterDisplay: DisplayDef = {
       update: () => {
         clear.set(fu.hgf.clear ? '#3cb043' : '#e04040');
         for (let k = 0; k < 6; k++) {
-          // FD 02.6: CLEANING (in reiniging), OUT OF SERVICE (HGF.COMPX.OOSERVICE), ISOLATED (kleppen, schuif, schroef)
+          // CLEANING (in reiniging), OUT OF SERVICE (HGF.COMPX.OOSERVICE), ISOLATED (kleppen, schuif, schroef)
           lamps[k].c.set(fu.cleaning.isCleaning(k) ? '#3cb043' : null);
           lamps[k].o.set(fu.oos(k) ? '#ffd23f' : null);
           lamps[k].i.set(fu.isolated(k) ? '#ff8c3a' : null);
@@ -556,7 +556,7 @@ export const bagCleaningDisplay: DisplayDef = {
   },
 };
 
-// ======================================================================================= LIME (FD 02.9 LSD/LSF)
+// ======================================================================================= LIME (LSD/LSF) ─────────
 export const limeDisplay: DisplayDef = {
   id: 'LIME', nav: 'Lime', title: 'LIME STORAGE & DOSING (LSD) – LIME SILO FILLING (LSF)', level: 2, parent: 'HOME',
   units: ['T-16001', 'LSF-16'],

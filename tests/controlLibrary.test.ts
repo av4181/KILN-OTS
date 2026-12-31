@@ -1,5 +1,5 @@
 /**
- * Fase 1 naar K-Spice: functieblokbibliotheek, regeldiagrammen als configuratie, cause & effect, alarmen
+ * Fase 1: functieblokbibliotheek, regeldiagrammen als configuratie, cause & effect, alarmen
  * (onderdrukken, blokkeren, vergrendelen, vertraging) en PID-uitbreidingen (gain scheduling, error-squared, override).
  */
 import { describe, expect, it } from 'vitest';
@@ -258,7 +258,7 @@ describe('regeldiagram als configuratie', () => {
   });
 });
 
-describe('cause & effect naar K-Spice', () => {
+describe('cause & effect', () => {
   it('zonder update() werkt de matrix zoals voorheen', () => {
     let hot = false;
     const ce = new CauseEffect('C').addEffect('E1', 'stop').addCause('C1', 'te heet', ['E1'], () => hot);
@@ -315,7 +315,7 @@ describe('cause & effect naar K-Spice', () => {
   });
 });
 
-describe('alarmen naar K-Spice AlarmAnalog', () => {
+describe('analoge alarmen (onderdrukken, blokkeren, vergrendelen, vertraging)', () => {
   const def = (extra: Partial<AlarmDef> = {}): AlarmDef => ({ module: 'TI-1', param: 'HI_ALM', description: 'test', unit: 'U', area: 'A', node: 'N', type: 'PROCESS', priority: 'WARNING', ...extra });
   const run = (plant: Plant, seconds: number, cond: boolean, d: AlarmDef) => {
     for (let t = 0; t < seconds; t += 0.25) { plant.clock.advance(0.25); plant.alarms.set(d, cond, 'msg', 1); }

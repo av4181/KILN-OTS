@@ -4,10 +4,9 @@
  *   w [kg/h] = N6 · Cv · Y · √(x · P1 · ρ1),   N6 = 27,3 (P1 in bar, ρ1 in kg/m³)
  *   x = ΔP/P1,  Y = 1 − x / (3·Fγ·xT),  x ≤ Fγ·xT (gesmoord),  Fγ = γ/1,4
  *
- * De actuator (ramp / eerste orde, fail-positie, vastzitten, lek) is dezelfde als `Valve` in deltav-ots, zodat
+ * De actuator (ramp / eerste orde, fail-positie, vastzitten, lek) is dezelfde als bij de andere kleppen, zodat
  * DCS-blokken (AO/DO) beide klepsoorten op dezelfde manier aansturen.
- *
- * Oorsprong: thermal-oxidizer-ots (TO-101), ongewijzigd overgenomen bij het samenvoegen van de modellen.
+
  */
 import type { Malfunctional, MalfunctionDef } from '../gas/network';
 import { clamp } from '../core/units';

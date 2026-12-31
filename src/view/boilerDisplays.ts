@@ -1,11 +1,11 @@
 /**
- * L2/L3-displays voor de water-/stoomkringloop, getekend naar de P&ID's:
+ * L2/L3-displays voor de water-/stoomkringloop:
  *   BOILER – "Boiler flue gas side": stoomtrommel G-08001 boven de ketel, 1e trek
  *            (rookgas van de SCC linksboven), 2e trek, horizontaal deel met EV1–EV3 en SH1, uitlaatkegel en rookgaskanaal
  *            naar beneden (→ quench / rookgasreiniging), trechters met draaischuiven op transporteur C-08001; stoom van de
  *            trommel naar SH1 en via de "temperature and pressure reducer" naar de afnemers; spuivat T-08001; SIS
  *   BFW    – "Boiler feed water system": buffertank T-07001, P-07001A/B, ontgasser DA-07001, P-07005A/B
- * Niveaus als smal rechthoekje met donkerblauwe vulling en percentage (levelGem, zoals in de HDPE OTS). Pompen en kleppen
+ * Niveaus als smal rechthoekje met donkerblauwe vulling en percentage (levelGem). Pompen en kleppen
  * staan ín hun leiding (lineMachineGem / lineValveGem / lineControlValveGem).
  */
 import type { App } from './app';
@@ -65,7 +65,7 @@ export const boilerDisplay: DisplayDef = {
       area(730, 690, 850, 200, 'SIS – TO SCC EMERGENCY STACK / SHUT DOWN'),
     );
 
-    // ── ketellichaam (zoals P&ID): 1e trek, 2e trek, horizontaal deel, uitlaatkegel ──
+    // ── ketellichaam: 1e trek, 2e trek, horizontaal deel, uitlaatkegel ──
     const P1 = { x: 330, w: 170 }, P2 = { x: 500, w: 120 }, HX = { x0: 620, x1: 1050, y0: 300, y1: 500 };
     const yRoof = 260, yBot = 560;
     const cOut = s('polygon', { points: `${HX.x1},${HX.y0} 1090,370 1090,430 ${HX.x1},${HX.y1}`, class: 'k-cell' });

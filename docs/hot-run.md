@@ -167,7 +167,7 @@ Gevolg: O2 rond 10 %, de SCC-brander op 100 % en een te hete keteluitlaat.
 - De SCC-brander staat in evenwicht op ~100 %, met TICAS-04001 op 1090–1100 °C en O2 ~10 %.
 - F-04001 staat op zijn minimum (30 %). De kiln wordt met extra primaire lucht gekoeld, en de SCC moet die lucht weer
   opwarmen.
-- Dat is een gevolg van de regelfilosofie (split range TICS-04002). Om dat te verbeteren moet de FD bekeken worden:
+- Dat is een gevolg van de regelfilosofie (split range TICS-04002). Om dat te verbeteren moet de regelfilosofie bekeken worden:
   lagere minimumsnelheid van F-04001, of de SCC-lansen inzetten.
 
 ## Alarmanalyse van de koude opstart (K1): flikkerend alarmoverzicht

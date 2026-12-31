@@ -1,10 +1,10 @@
 /**
- * Snapshots en startcondities (handleiding 5.3.1, 6.4.5; Aramco 23-SAMSS-007 7.3.12–14, KGOC 8.4–8.6).
+ * Snapshots en startcondities (gangbare OTS-eisen).
  *
  *  - Automatische snapshots met een instelbaar interval in een ringbuffer: als de buffer vol is, verdwijnt de oudste.
  *  - Handmatige snapshots op elk moment.
  *  - Startcondities (IC's): benoemde snapshots buiten de ringbuffer, optioneel beschermd tegen overschrijven.
- *  - Laden kan alleen als het model bevroren is (zoals in D-SPICE); de beller bevriest eerst.
+ *  - Laden kan alleen als het model bevroren is; de beller bevriest eerst.
  *  - Export/import als JSON, met een schemaversie zodat een oud bestand niet stil verkeerd geladen wordt.
  */
 import { STATE_SCHEMA_VERSION, type StateImage, type StateRoots } from './state';

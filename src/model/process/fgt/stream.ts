@@ -10,7 +10,7 @@
  *
  * De voelbare warmte van stof en sporen wordt verwaarloosd (stof ~3 g/Nm³ → < 0,3 % van de gaswarmte).
  *
- * Emissies worden zoals in de FGT-specificatie uitgedrukt in mg/Nm³ droog bij een referentie-O2 (referentie 7 %, EU-richtlijn
+ * Emissies worden uitgedrukt in mg/Nm³ droog bij een referentie-O2 (referentie 7 %, EU-richtlijn
  * 2010/75 voor afvalverbranding 11 %), 0 °C / 1,01325 bar. SO3 telt bij SOx mee als SO2.
  */
 import { I, MW_VEC, MW, NS, V_MOL_N, hFlow, type Vec } from '../thermo/thermo';

@@ -1,5 +1,5 @@
 /**
- * Voedingssysteem vast afval (P&ID, PD §2.1):
+ * Voedingssysteem vast afval:
  *
  *   bunkerkraan (klant) ─► C-01002 apron feeder (trechter + transporteur, M-01001 VSD + M-01002, sproeiwater XV-01041)
  *   bakkenliften C-01003 / C-01004 (medisch afval) ─┘        │
@@ -13,7 +13,7 @@
  * Alleen fysica + mechanische/hydraulische vergrendelingen; de sequenties (voedingscyclus, vatenlader, bakkenkippers)
  * zitten in het regelsysteem (equipment modules, gekoppeld in controller/kilnWorld.ts).
  *
- * Conventie eindschakelaars (zoals op de P&ID): ZSO = open / teruggetrokken, ZC = dicht / vooruit.
+ * Conventie eindschakelaars: ZSO = open / teruggetrokken, ZC = dicht / vooruit.
  */
 import type { MalfunctionDef, Malfunctional } from '../gas/network';
 

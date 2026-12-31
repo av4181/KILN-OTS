@@ -1,6 +1,6 @@
 /**
  * Modelmonitor – tijdelijke ingenieursweergave om het procesmodel in de browser te zien draaien
- * (geen DCS-HMI; die volgt met de DCS-laag uit HDPE-OTS).
+ * (geen DCS-HMI).
  */
 import { RotaryKilnPlant } from '../model/process/plant/plant';
 import { BasicControl } from '../model/process/plant/basicControl';

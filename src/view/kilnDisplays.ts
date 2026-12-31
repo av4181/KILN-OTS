@@ -1,8 +1,8 @@
 /**
- * Procesdisplays rotary kiln (DeltaV Live-stijl), opgebouwd volgens de P&ID's:
- *   FEED – P&ID "Solid waste feeding": bakkenliften, vatenlader, apron feeder, voedingschute,
+ * Procesdisplays rotary kiln:
+ *   FEED – "Solid waste feeding": bakkenliften, vatenlader, apron feeder, voedingschute,
  *          pusher, kiln-luik en hydraulische groep.
- *   KILN – P&ID "Rotary kiln": kiln H-02001, steunbrander B-02001, F-02001 primaire lucht,
+ *   KILN – "Rotary kiln": kiln H-02001, steunbrander B-02001, F-02001 primaire lucht,
  *          F-02002 afdichtingslucht, kilnaandrijving; links naar de SCC, lansen (0003) en branders (0005/0006).
  * Alleen DCS/SPLC-signalen (vierkante bubbels) staan op het scherm; lokale meters (PI/TI in een cirkel) niet.
  * Eindschakelaars staan als terugmeldlampje (groen = actief) bij hun apparaat.
@@ -391,7 +391,7 @@ export const kilnDisplay: DisplayDef = {
     add(aiGem(app, 'SAL-02001', 335, 588)); add(aiGem(app, 'GA-02001', 335, 628));
     add(motorGem(app, 'M-02003', 670, 588, 'motor')); add(motorGem(app, 'M-02004', 765, 588, 'motor'));
     add(pidGem(app, 'SIC-02003', 860, 600));
-    // kilnsequentie EM-02001 (FD 02.2 §2.1): afdichtingslucht → waarschuwingslamp 15 s → aandrijving → toerentalprogramma
+    // kilnsequentie EM-02001: afdichtingslucht → waarschuwingslamp 15 s → aandrijving → toerentalprogramma
     add(emGem(app, 'EM-02001', 465, 588));
     add(zs('XA-02001', 337, 666, () => app.plant.dc('XA-02001').sp === 1, 'Warning light "kiln starts rotating"', true));
     // ── SIS-markering: aandrijving en rotatiebewaking zijn deel van SIF-02001 (kiln draait niet terwijl heet → brandertrip) ──
@@ -427,7 +427,7 @@ export const kilnDisplay: DisplayDef = {
       stage.append(h('div', { style: `position:absolute;left:${1015 + i * 55}px;top:600px;transform:scale(.8);transform-origin:left top` }, b));
       return b;
     });
-    // ── primaire lucht F-02001 (van rechts naar links, zoals op de P&ID) ──
+    // ── primaire lucht F-02001 (van rechts naar links) ──
     const yA = 830;
     svg.append(line([1160, yA, 330, yA, 330, 420], 'air', true), text(1165, yA - 6, 'atmosphere (silencer)', 'glabel dim'),
       line([1580, 870, 1580, 672, 1100, 672, 1100, 365], 'air', true), text(1575, 884, 'atmosphere', 'glabel dim', 'end'));

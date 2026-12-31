@@ -1,11 +1,9 @@
 /**
- * Projectconfiguratie rookgasreiniging. Referentie: de technische specificatie van een FGT-pakket (quench,
- *   polishing scrubber), Dry_Reactor_Sizing (venturireactor) en Baghouse_Filter_Sizing.
+ * Projectconfiguratie rookgasreiniging (quench, droge reactor, doekenfilter, polishing scrubber).
  * De quench is de EV-cooler T-09001 met 4 spray guns; het lanswater komt
  * uit T-09002 (scrubberspui + industriewater van OSBL) via P-09001-A/B. Er is geen aparte noodwatertank.
- * Ons rookgasdebiet (~34 000 Nm³/h warme plant) ligt binnen het werkgebied van de referentie (27 000 … 50 000 Nm³/h), dus de
- * referentie-afmetingen worden ongewijzigd gebruikt. Waar een datasheet ontbreekt (GCT, reactor, filter),
- * zijn de afmetingen afgeleid uit de eisen van de specificatie (zie per apparaat).
+ * Ons rookgasdebiet (~34 000 Nm³/h warme plant) ligt binnen het ontwerpbereik (27 000 … 50 000 Nm³/h). Waar geen
+ * apparaatgegevens zijn (GCT, reactor, filter), zijn de afmetingen afgeleid uit de procesvereisten (zie per apparaat).
  * De gas/gas-warmtewisselaar en de SCR zijn bewust weggelaten: het doekenfilter voedt rechtstreeks de quench.
  */
 import type { BaghouseCfg } from './baghouse';
@@ -48,7 +46,7 @@ export interface FgtCfg {
   ggh: GghCfg;
   /** noodwatertank T-12001 */
   emergencyTank: EmergencyTankCfg;
-  /** emissiegrenzen aan de schouw [mg/Nm³ droog bij o2Ref] (referentie tabel 10/11, nominaal/maximaal) */
+  /** emissiegrenzen aan de schouw [mg/Nm³ droog bij o2Ref] (nominaal/maximaal) */
   limits: { HCl: number; SOx: number; HF: number; HBr: number; dust: number };
   /** DeNOx (optioneel, per klant): SNCR in de naverbrander en/of SCR achteraan na de wasser */
   denox?: { sncr?: SncrCfg; scr?: ScrCfg };
@@ -66,7 +64,7 @@ export const PLANT_FGT: FgtCfg = {
     hInside: 8, uInsulation: 0.5, wallCap: 35, tracingCells: 2, tracingPower: 300, tracingSet: 165,
     dpNom: 300, qNom: 25, rhoNom: 0.68, emergencyMax: 0, emergencyD32: 300,
   },
-  // Dry_Reactor_Sizing: binnenkolom Ø1,6 × 17,5 m, buitenkolom Ø2,6 × 15,55 m, venturihals Ø1,1 m (≥ 2 s)
+  // ontwerp: binnenkolom Ø1,6 × 17,5 m, buitenkolom Ø2,6 × 15,55 m, venturihals Ø1,1 m (≥ 2 s)
   reactor: {
     name: 'R-10001 droge reactor', dInner: 1.6, hInner: 17.5, dOuter: 2.6, hOuter: 15.55, dNeck: 1.1,
     dpNom: 800, qNom: 24, rhoNom: 0.74, shellArea: 210, uShell: 0.5, purityLime: 0.93, purityBicarb: 0.98, tTransport: 90,
@@ -94,24 +92,24 @@ export const PLANT_FGT: FgtCfg = {
     dosing: { naohMax: 0.1, naohWt: 0.25, bisulfiteMax: 0.01, bisulfiteWt: 0.38, makeupMax: 3, makeupT: 20, blowdownMax: 1.5, demisterWash: 1 },
     ox: { max: 0.09, ks: 0.02 }, co2Exchange: 200, uaLoss: 0.5,
   },
-  // Afmetingen niet op de P&ID: OTS-aannames. Persdruk ~7 barg (PICAS-09014), lucht 4 barg (PCV-09002).
+  // OTS-aannames. Persdruk ~7 barg (PICAS-09014), lucht 4 barg (PCV-09002).
   quenchWater: {
     tankArea: 4, tankHeight: 2.5, overflow: 2.3, pumpDp0: 10, pumpQmax: 4, kvLance: 0.25, kvSpill: 2.5,
     makeupFlow: 2, makeupT: 15, airSupply: 7, airNom: 4, airPerLance: 0.075, lances: 4,
   },
-  // Afmetingen niet op de P&ID: OTS-aannames. Recirculatie ~1,3 t/h, transport naar de silo ~3 t/h.
+  // OTS-aannames. Recirculatie ~1,3 t/h, transport naar de silo ~3 t/h.
   residue: {
     hopperVolume: 12, bulkDensity: 600, lsHigh: 85, lsLow: 30, recircRate: 0.35, transferRate: 0.8, airRecirc: 0.1, airTransfer: 0.12,
     pRecirc0: 250, pTransfer0: 350, kLoad: 300, siloVolume: 120, siloBulk: 650, siloHigh: 90, loadRate: 6, truck: 25000,
     heaterSet: 120, uaHopper: 60, heaterPower: 6000,
   },
-  // FD 02.9 (LSD/LSF) op het doseersysteem (P&ID ontbreekt: OTS-aannames). Silo 60 m³ kalkhydraat
+  // kalkopslag en -dosering (LSD/LSF), OTS-aannames. Silo 60 m³ kalkhydraat
   // (~500 kg/m³), doseertrechter 0,8 m³, schroef 0–300 kg/h, vrachtwagen 25 t lossen met ~20 t/h.
   lime: {
     siloCap: 30000, hopperCap: 400, vibRate: 0.4, vibRateDry: 0.1, screwMax: 300 / 3600, p0: 220, kLoad: 2000, pBlock: 600,
     truck: 25000, truckRate: 5.5, lsl: 0.25,
   },
-  // Afmetingen niet op de P&ID: OTS-aannames. GGH1: ruw 180 → ~135 °C, schoon 60 → ~105 °C, Δp ~4,5 mbar per zijde.
+  // OTS-aannames. GGH1: ruw 180 → ~135 °C, schoon 60 → ~105 °C, Δp ~4,5 mbar per zijde.
   ggh: { ntuHot: 1.4, ntuCold: 1.4, mHot: 17, mCold: 18, cWall: 9000, dpHot: 450, qHot: 23, rhoHot: 0.75, dpCold: 450, qCold: 17, rhoCold: 1.05 },
   // T-12001: 15 m³ onder 4 barg perslucht; beide kleppen open ≈ 5 kg/s (= quench.emergencyMax) → ~50 min autonomie.
   emergencyTank: { volume: 15, height: 3.5, pAir: 4, psv: 6, qMax: 5, pRef: 4.3, refill: 3, levelInit: 0.9 },

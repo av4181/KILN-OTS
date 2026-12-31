@@ -3,11 +3,11 @@ import type { Journal } from './journal';
 import { PRIORITY_LEVEL, PRIORITY_RANK, type AlarmDef, type AlarmState, type Priority } from './types';
 
 /**
- * Alarmbeheer volgens de DeltaV-concepten uit module 7 en 8:
+ * Alarmbeheer volgens de gangbare DCS-concepten (ISA-18.2):
  *  - toestanden: active/unack, active/ack, inactive/unack (grijs), daarna verdwijnt het alarm
  *  - rangschikking: unack > active > prioriteit > nieuwste
  *  - horn (aan/uit, silence), shelving, area-filtering, unit-alarmen (consolidatie)
- *  - naar K-Spice AlarmAnalog: onderdrukken (alarm werkt en wordt gelogd, maar is verborgen tot het weer vrijgegeven
+ *  - onderdrukken (alarm werkt en wordt gelogd, maar is verborgen tot het weer vrijgegeven
  *    wordt), blokkeren/disable (de conditie wordt genegeerd), vergrendelde alarmen (blijven tot reset) en
  *    in- en uitschakelvertraging per alarm (onDelay/offDelay in de alarmdefinitie)
  */
@@ -247,7 +247,7 @@ export class AlarmManager {
     return n;
   }
 
-  /** Alarmbanner-items (max 16), eventueel geconsolideerd per unit (module 13). */
+  /** Alarmbanner-items (max 16), eventueel geconsolideerd per unit. */
   bannerItems(): BannerItem[] {
     const vis = this.visible((a) => a.def.type !== 'HARDWARE');
     if (!this.consolidateByUnit) {
@@ -269,7 +269,7 @@ export class AlarmManager {
     return this.visible((a) => a.def.type === 'HARDWARE')[0] ?? null;
   }
 
-  /** Aantal actieve (zichtbare) alarmen voor een set modules – voor alarm roll-up (module 3). */
+  /** Aantal actieve (zichtbare) alarmen voor een set modules – voor alarm roll-up. */
   rollup(modules: Set<string>): { count: number; top: Priority | null; unacked: boolean } {
     let count = 0;
     let top: Priority | null = null;

@@ -1,5 +1,5 @@
 /**
- * Venster "Afvalsamenstelling" (overgenomen uit de modelmonitor van v0.1, nu in de DeltaV Live-shell):
+ * Venster "Afvalsamenstelling" (overgenomen uit de modelmonitor van v0.1, nu in de operator-shell):
  *  - welke afvalsoort gaat waar naartoe: bunkermengsel (apron feeder), vaten (C-01001), bakken medisch afval (C-01003/4)
  *  - per brandstof de berekende eigenschappen (LHV/HHV, stoichiometrische lucht, vocht, as, Cl, …)
  *  - samenstelling wijzigen: elementaire analyse (vast) of componenten (vloeibaar/gas), of "copy composition" uit een LHV

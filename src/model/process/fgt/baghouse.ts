@@ -1,5 +1,5 @@
 /**
- * Doekenfilter (referentie §4.3): N compartimenten in parallel, elk met kleppen aan in- en uitlaat, rijen zakken met een
+ * Doekenfilter: N compartimenten in parallel, elk met kleppen aan in- en uitlaat, rijen zakken met een
  * pulse-jet-reiniging (één magneetventiel per rij, ≤ 14 zakken). PTFE-zakken met PTFE-membraan.
  *
  * Fysica

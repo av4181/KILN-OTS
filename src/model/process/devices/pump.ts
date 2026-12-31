@@ -1,5 +1,5 @@
 /**
- * Centrifugaalpomp, naar K-Spice CentrifugalPump: pompcurve, NPSH en cavitatie, vermogen en stroom, trilling en
+ * Centrifugaalpomp: pompcurve, NPSH en cavitatie, vermogen en stroom, trilling en
  * lagertemperatuur, met de standaardstoringen slijtage, verstopping, vuile aanzuigzeef en lagerschade.
  *
  * De pomp rekent niet zelf het debiet uit: het hydraulische systeem waarin ze staat (ketelvoeding, wasser, sproeiwater)

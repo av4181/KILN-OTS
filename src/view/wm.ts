@@ -26,7 +26,7 @@ interface Win {
 }
 
 /**
- * Zwevende vensters (faceplates, Process History View, trendgroepen, ...). De laag ligt over het hele browservenster,
+ * Zwevende vensters (faceplates, Trend History, trendgroepen, ...). De laag ligt over het hele browservenster,
  * dus ook over alle schermen van een dual- of quad-opstelling: vensters versleep je vrij van het ene scherm naar het
  * andere. Maximaliseren (☐ of dubbelklik op de titel) vult het scherm waarop het midden van het venster staat.
  */

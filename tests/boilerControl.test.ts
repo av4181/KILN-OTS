@@ -1,5 +1,5 @@
 /**
- * Ketel in de wereld: water-/stoomkringloop (waterSteam.ts) gekoppeld aan de SCC, DCS-units P&ID
+ * Ketel in de wereld: water-/stoomkringloop (waterSteam.ts) gekoppeld aan de SCC, DCS-units
  * (bfwUnit.ts, boilerUnit.ts), SIS-trips naar de noodschoorsteen en de DCS-startvoorwaarde van de branders.
  */
 import { describe, expect, it } from 'vitest';
@@ -73,7 +73,7 @@ describe('fysica: inspuitkoeler, ontgasserverwarming, spuivat met niveaugeregeld
   });
 });
 
-describe('warm: ketel in bedrijf met de DCS-regelingen (P&ID)', () => {
+describe('warm: ketel in bedrijf met de DCS-regelingen', () => {
   const w = buildKilnWorld('hot');
   const p = w.plant;
   it('stabiel: trommelniveau en -druk op SP, driepuntsregeling, ontgasser op druk, export naar de rendering', () => {

@@ -1,6 +1,6 @@
 /**
- * Elektrische verdeling en motoren, naar K-Spice ElectricSwitchboard, ElectricLoadCentre, ElectricCircuitBreaker,
- * ElectricMotor en TrueStartsAsynchronousMachine.
+ * Elektrische verdeling en motoren: schakelborden, verdeelkasten, vermogensschakelaars, motoren en de
+ * asynchrone machine met echte startstroom.
  *
  * Opbouw: een voeding (net), borden en MCC's in een boom (elk met een inkomende schakelaar en een impedantie), en
  * asynchrone motoren op een bord. Per rekenstap: spanningen van boven naar onder (met de stroom van de vorige stap),

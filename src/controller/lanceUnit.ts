@@ -1,22 +1,22 @@
 /**
- * DCS-configuratie van de vloeistoflansen volgens de P&ID's (RK & SCC lances feeding, HCV-lans L-02003 in de
+ * DCS-configuratie van de vloeistoflansen (kiln en SCC, HCV-lans L-02003 in de
  * kilnbrander en HCV-lans L-04002 in de SCC-brander).
  *
- * Elke vloeistoflijn (aanvoer vanaf de klantgrens TIALOC/CLIENT):
+ * Elke vloeistoflijn (aanvoer vanaf de batterijgrens TIALOC/CLIENT):
  *   PIA (aanvoerdruk, AL) ─ XV-a ─ XV-b (ZSO/ZSC, FC) ─ FT/FICA (AH) → FCV (FC) ─ PIA (lansdruk, AH) ─ lans
  * Vernevelingslucht (atomizing air, behalve pasteus afval L-02002):
- *   P&ID: PCV (3 barg) ─ XV (ZSO/ZSC) ─ FT/FICAS (AL SLL) → FCV ─ PIAS (AL SLL) ─ lans
- *   P&ID: PCV ─ FT/FIAS (AL SLL) ─ XV-0x009 (ZSO/ZSC) ─ lans (gedeeld door HCV en HCV-halogeen)
- * De SLL van de vernevelingslucht sluit de blokkleppen van de vloeistof (gestippelde lijnen op de P&ID).
+ *   vloeistof: PCV (3 barg) ─ XV (ZSO/ZSC) ─ FT/FICAS (AL SLL) → FCV ─ PIAS (AL SLL) ─ lans
+ *   lucht:     PCV ─ FT/FIAS (AL SLL) ─ XV-0x009 (ZSO/ZSC) ─ lans (gedeeld door HCV en HCV-halogeen)
+ * De SLL van de vernevelingslucht sluit de blokkleppen van de vloeistof.
  *
- * Setpoint: FICA in AUTO (operator) of CAS vanuit de temperatuurregeling (gestippelde softwarelijn op de P&ID):
+ * Setpoint: FICA in AUTO (operator) of CAS vanuit de temperatuurregeling:
  *   LCV / pasteus ("koelend" afval): SP = max · (50 − TICS-04002.OUT)/50 in de kiln, max · (20 − TICAS-04001.OUT)/20 in de SCC
  *   HCV ("verwarmend" afval):       SP = max · (OUT − 50)/50  (OTS-interpretatie)
- * Sequentie per lijn (OTS-tag EM-xxxxx, LanceSequence – afgeleid van de SCR/SNCR-sequentie FD 02.7):
+ * Sequentie per lijn (OTS-tag EM-xxxxx, LanceSequence – afgeleid van de standaard SCR/SNCR-sequentie):
  *   START = verneveling open → blokkleppen open → debietregeling vrij; STOP = debiet naar nul → blokkleppen dicht →
  *   lans 30 s doorblazen → verneveling dicht. Stopvoorwaarden: aanvoerdruk laag-laag (10 s), debiet laag-laag bij open
  *   kleppen (lans verstopt, 60 s). Geforceerde stop: noodstop, vrijgave kamer/brander weg, verneveling laag-laag,
- *   terugmeldfout blokklep. Alarmen op druk/debiet enkel actief met open kleppen (FD 02.7 §4).
+ *   terugmeldfout blokklep. Alarmen op druk/debiet enkel actief met open kleppen.
  */
 import type { Plant } from '../model/control/plant';
 import type { Pid } from '../model/control/pid';
@@ -137,7 +137,7 @@ export function buildLanceUnit(ctx: UnitContext, proc: { line: LanceLine }, port
   };
   const em = plant.addModule(new LanceSequence(plant.ctx, L.em, `${L.name} lance sequence (${L.lance})`, U, io));
   const service = (): boolean => io.out.service;
-  // alarmen op druk en debiet enkel met open blokkleppen (FD 02.7 §4)
+  // alarmen op druk en debiet enkel met open blokkleppen
   piaSup.limits.gate = () => xvA.position > 0.98;
   piaLance.limits.gate = () => xvA.position > 0.98 && xvB.position > 0.98;
   fica.limits.gate = () => xvA.position > 0.98 && xvB.position > 0.98;
@@ -156,7 +156,7 @@ export function buildLanceUnit(ctx: UnitContext, proc: { line: LanceLine }, port
       xvB.casCommand(io.out.block ? 1 : 0);
       // vernevelingslucht: de draaglijn opent de klep als één van beide lijnen ze vraagt
       if (a && !a.shared) atomXv!.casCommand(io.out.atom || (unit.partner?.atomReq() ?? false) ? 1 : 0);
-      l.pumpRun = true; // aanvoer vanaf de klantgrens (geen pomp in dit pakket)
+      l.pumpRun = true; // aanvoer vanaf de batterijgrens (geen pomp in dit pakket)
       l.hvCmd = xvA.sp === 1 && !xvA.blockOn;
       l.hv2Cmd = xvB.sp === 1 && !xvB.blockOn;
       l.fvCmd = fica.out / 100;

@@ -1,13 +1,13 @@
 /**
  * Voedingssysteem vast afval: bandtransporteur → vultrechter (chute) met 2 hydraulische valdeuren → RAM-feeder (pusher)
- * → kiln-deur → kiln. Process Description 01 §2 en FD part 1 (RAM).
+ * → kiln-deur → kiln.
  *
  * Fysica, geen sequentie (die zit later in de DCS-laag):
  *  - band: inventaris op de band, leegloop bij stilstaande redlers (RAM TIMER1 "belt empty"), weging WT-2111, snelheid ST-2112
  *  - chute: inhoud per brandstof, niveauschakelaars LL/H/HH (LS-2108/2109/2110), brug-/propvorming (malfunctie)
  *  - valdeuren M001, pusher M002 (retracted/intermediate/inserted), kiln-deur M003 met eindschakelaars
  *  - hydraulische vergrendeling AA/BB: pusher niet voorbij intermediate als de kiln-deur niet open is; kiln-deur niet
- *    bewegen zolang de pusher voorbij intermediate staat (Fig. 1, §2.5)
+ *    bewegen zolang de pusher voorbij intermediate staat
  *  - hydraulische groep met 2 pompen (beweging alleen met druk)
  *  - luchtinlaat naar de kiln bij open kiln-deur (en "kortsluiting" als ook de valdeuren open staan – lokaal bedrijf)
  *  - brand in de chute (detectie AS-2116), bluswaterklep HV-2115, bluswaterdruk PT-2117

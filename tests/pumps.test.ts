@@ -1,5 +1,5 @@
 /**
- * Centrifugaalpomp (K-Spice CentrifugalPump) en de ontbrekende ketelstoringen (HeatExchangerStream): pompcurve,
+ * Centrifugaalpomp en de ontbrekende ketelstoringen (warmtewisselaarlekken): pompcurve,
  * NPSH/cavitatie, storingen, koppeling met voedingswater-, wasser- en sproeiwaterpompen; lekken in oververhitter en
  * economiser.
  */

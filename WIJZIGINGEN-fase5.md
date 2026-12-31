@@ -9,7 +9,7 @@ De rookgasreiniging van KILN-OTS was al gedetailleerd:
 - verzadigingsquench en gepakte kolom met NTU per component en een pH-afhankelijk SO2-evenwicht;
 - speciatie van de wasvloeistof.
 
-Een aparte trapsgewijze kolom (K-Spice ColumnPackedStage) voegt daar weinig aan toe en is niet gebouwd. Wat ontbrak:
+Een aparte trapsgewijze kolom voegt daar weinig aan toe en is niet gebouwd. Wat ontbrak:
 NOx bestond alleen als analyse aan de naverbrander en ging niet mee door de rookgasreiniging, er was geen DeNOx voor
 klanten die er een hebben, en er was geen herkomst per afvalstroom.
 
@@ -21,7 +21,7 @@ klanten die er een hebben, en er was geen herkomst per afvalstroom.
      aan de schouw.
    - De wasser neemt NH3 op zolang de pH onder ± 8,5 blijft; NO2 neemt ze matig op, NO niet.
    - Schouwemissies `NOx` (als NO2) en `NH3` zijn beschikbaar via `fgt.emissions()`.
-2. **DeNOx als optie per klant** (`FgtCfg.denox`). Struga heeft er geen; zonder configuratie verandert er niets.
+2. **DeNOx als optie per klant** (`FgtCfg.denox`). Deze installatie heeft er geen; zonder configuratie verandert er niets.
    - *SNCR* (ammoniakwater of ureum): temperatuurvenster rond 950 °C, rendement afhankelijk van NSR, ammoniakslip
      onder het venster, NO-vorming boven ± 1050 °C. Storingen: verstopte lansen, reagens weg.
    - *SCR* achteraan na de wasser, met opwarming: kinetiek afhankelijk van de temperatuur, begrensd door NSR,
@@ -32,7 +32,7 @@ klanten die er een hebben, en er was geen herkomst per afvalstroom.
      - AIC-DNX01 NOx-regelaar met voorwaartskoppeling op de NOx vóór de DeNOx;
      - vergrendeling naar 0 % dosering bij een naverbrander buiten het venster (SNCR) of een te koude katalysator
        (SCR).
-3. **Tracer: herkomst per afvalstroom** (K-Spice Tracer).
+3. **Tracer: herkomst per afvalstroom.**
    - Per bron (afvalsoort, vloeibaar afval van een lans, olie van de steunbranders) wordt bijgehouden hoeveel chloor,
      zwavel, fluor, stikstof (inclusief thermische NOx van de olie), vliegas en warmte ze aanbrengt.
    - Elke bron heeft een verblijftijd: vast afval minuten, vloeistof en olie seconden. Daarna volgt de gemeenschappelijke
@@ -43,7 +43,7 @@ klanten die er een hebben, en er was geen herkomst per afvalstroom.
      - `TRACER:top.<emissie>` en `TRACER:topShare.<emissie>`.
    - Bruikbaar in scenarioscripts, bv. `TRACER:top.HCl == "LW2"` voor "welk afval veroorzaakt de HCl-piek".
 
-## Op de warme Struga-installatie (na 10 min)
+## Op de warme installatie (na 10 min)
 
 | | Aandeel |
 |---|---|
@@ -53,8 +53,8 @@ klanten die er een hebben, en er was geen herkomst per afvalstroom.
 | Warmte | LFO 52 %, SW1 48 % |
 
 **Aandachtspunt:** zonder DeNOx voorspelt het model ± 570 mg/Nm³ NOx aan de schouw (droog, 7 % O2). Dat is ruim
-boven de IED-grens voor afvalverbranding (200 mg/Nm³ bij 11 % O2, ± 270 bij 7 %). Ofwel heeft Struga in werkelijkheid
-een SNCR (na te kijken op de P&ID's), ofwel ligt de omzettingsgraad van brandstofstikstof in het NOx-model
+boven de IED-grens voor afvalverbranding (200 mg/Nm³ bij 11 % O2, ± 270 bij 7 %). Ofwel heeft de installatie in werkelijkheid
+een SNCR, ofwel ligt de omzettingsgraad van brandstofstikstof in het NOx-model
 (`Emissions.CR_MAX = 0,25`) te hoog voor deze installatie. Met een SNCR in de configuratie en `buildDenoxUnit` is dat
 meteen op te lossen; de regeling wordt in de wereld al opgeroepen en wordt actief zodra de configuratie een DeNOx bevat.
 

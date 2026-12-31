@@ -1,7 +1,6 @@
 /**
  * Nevencomponenten van de ketel: vessel.ts, steamDrum.ts, blowdown.ts, deaerator.ts.
- * Toetsing aan 101.MAST Steam_Drum_dimensions (TROM1), Orifice_continuous_BlowDown (HP Valves), Flash_Tank_design en
- * Bilan_Deaerator; daarna een gekoppelde water/stoomkringloop.
+ * Toetsing aan handberekeningen (trommel, continue spui, flash tank, ontgasserbalans); daarna een gekoppelde water/stoomkringloop.
  */
 import { describe, expect, it } from 'vitest';
 import { SaturatedVessel, VesselShape, headHeight, headVolume } from '../src/model/process/boiler/vessel';
@@ -17,7 +16,7 @@ import * as W from '../src/model/process/thermo/water';
 const rel = (a: number, b: number): number => Math.abs(a / b - 1);
 
 describe('vat: geometrie en thermodynamica', () => {
-  it('korfboogbodem zoals TROM1: hoogte 0,26·De + 3,5·s, volume 0,1298·Di³', () => {
+  it('korfboogbodem: hoogte 0,26·De + 3,5·s, volume 0,1298·Di³', () => {
     expect(headHeight(1.5, 0.025)).toBeCloseTo(0.4775, 12);
     expect(headVolume(1.45)).toBeCloseTo(0.1298 * 1.45 ** 3, 12);
   });
@@ -44,16 +43,16 @@ describe('vat: geometrie en thermodynamica', () => {
   });
 });
 
-describe('stoomtrommel: ontwerpcontrole (TROM1, kolom E)', () => {
+describe('stoomtrommel: ontwerpcontrole', () => {
   const c = drumDesignCheck({ diameter: 1.45, length: 10, wall: 0.025, nwl: 0, llBelowNwl: 0.3, p: 30, mSteam: 43000 / 3600, saltBe: 0.08, demisterArea: 4, outlets: { n: 14, dIn: 0.0661 } });
-  it('toelaatbare stoombelasting 2950/(p^0,81·°Be^0,7) exact; demister zoals de sheet', () => {
+  it('toelaatbare stoombelasting 2950/(p^0,81·°Be^0,7) exact; demister zoals de handberekening', () => {
     expect(allowableSteamLoading(30, 0.08)).toBeCloseTo(1099.5, 1);
     expect(rel(c.demisterVmax, 0.623)).toBeLessThan(0.01);
     expect(rel(c.demisterAreaNeeded, 1.277)).toBeLessThan(0.01);
     expect(rel(c.demisterV!, 0.199)).toBeLessThan(0.01);
     expect(rel(c.outletVelocity!, 16.58)).toBeLessThan(0.01);
   });
-  it('volumes en wachttijden binnen 10 % (sheet telde de bodems dubbel en rekende rechthoekig)', () => {
+  it('volumes en wachttijden binnen 10 % (de handberekening telde de bodems dubbel en rekende rechthoekig)', () => {
     expect(rel(c.holdUpLL, 5.09)).toBeLessThan(0.1);
     expect(rel(c.holdUpEmpty, 10.83)).toBeLessThan(0.1);
     expect(rel(c.loading, 303.5)).toBeLessThan(0.12);
@@ -98,9 +97,9 @@ describe('stoomtrommel: zout en meesleur', () => {
   });
 });
 
-describe('spui: CBD-klep (HP Valves), flash tank, spuivat', () => {
-  it('orificediameter en opening zoals de sheet (Calculs HP H15 en H25)', () => {
-    // sheet: π = 3,14159
+describe('spui: CBD-klep, flash tank, spuivat', () => {
+  it('orificediameter en opening zoals de handberekening', () => {
+    // handberekening: π = 3,14159
     const corr = Math.sqrt(Math.PI / 3.14159);
     expect(B.cbdOrificeDiameter((0.5 * 400) / 3.6, 150, 100) * corr).toBeCloseTo(0.033714687780058036, 7);
     const m = (0.005 * 400) / 3.6;
@@ -113,9 +112,9 @@ describe('spui: CBD-klep (HP Valves), flash tank, spuivat', () => {
     expect(B.cbdFlow(0.005, 0.5, 40)).toBeGreaterThan(B.cbdFlow(0.005, 0.5, 10));
     expect(B.cbdFlow(0.005, 0, 40)).toBe(0);
   });
-  it('flash tank: diameter en drukverlies zoals Flash_Tank_design', () => {
+  it('flash tank: diameter en drukverlies zoals de handberekening', () => {
     expect(B.flashTankDiameter(1.552, 136, 408)).toBeCloseTo(0.07069248566750133, 12);
-    // leidinglengte l = 6 m (cel C17, volgt uit het sheetresultaat)
+    // leidinglengte l = 6 m (volgt uit de handberekening)
     expect(B.flashTankDp(7.597338613721539, 54.24709785884393, 6, 0.255)).toBeCloseTo(42.3101175827318, 9);
     expect(B.flashTankDp(7.597338613721539, 54.24709785884393, 0, 0.255, true)).toBeCloseTo(38.304425977266064, 9);
   });
@@ -144,7 +143,7 @@ describe('spui: CBD-klep (HP Valves), flash tank, spuivat', () => {
 });
 
 describe('ontgasser', () => {
-  it('stationaire balans gelijk aan Bilan_Deaerator (goal seek)', () => {
+  it('stationaire balans gelijk aan de handberekening', () => {
     const r = deaeratorBalance({
       bfw: 261014 / 3600, hBfw: 456.5635014576924, deminFraction: 0.3, hDemin: 105.29846115979996, hCond: 377.3010167206184,
       ventFraction: 0.00232, hVent: 2689.6239194670597, hPeg: 2754.1635138371703,

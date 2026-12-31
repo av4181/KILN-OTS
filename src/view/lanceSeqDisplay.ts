@@ -1,6 +1,6 @@
 /**
- * L4-sequentiedisplay per vloeistoflans (één per lijn: EM-03001 … EM-06002), in de stijl van de sequentiediagrammen
- * (FD 02.7 SCR/SNCR): stappenketen met transitievoorwaarden C1 … C9 / C99, commando's, startvoorwaarden,
+ * L4-sequentiedisplay per vloeistoflans (één per lijn: EM-03001 … EM-06002), in de stijl van een
+ * sequentiediagram: stappenketen met transitievoorwaarden C1 … C9 / C99, commando's, startvoorwaarden,
  * stopvoorwaarden en vergrendelingen (geforceerde stop), plus de lijn zelf onderaan.
  */
 import type { App } from './app';

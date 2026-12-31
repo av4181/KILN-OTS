@@ -4,7 +4,7 @@
  * Bed (per cel): water, vluchtige pool per brandstof, char (vaste C), as; bedtemperatuur Tb.
  *   - drogen bij 100 °C (energiebeperkt), devolatilisatie k = A·exp(−E/RT) per brandstof (Lombardi et al. 2013, tabel 2),
  *     charverbranding C + ½O2 → CO (Arrhenius × O2-fractie, begrensd door het O2-aanbod), warmte C→CO naar het bed.
- *   - Axiaal transport als propstroom met snelheid u = L/τ, τ volgens Brunner (OPLEIDING Rotary kiln, p. 38):
+ *   - Axiaal transport als propstroom met snelheid u = L/τ, τ volgens Brunner:
  *         τ [min] = 1,77·√β·Z·L / (S·N·D)     (β hoek van inwendige wrijving °, Z = 1 glad / 0,5 lifters, S helling °, N rpm)
  *   - Vullingsgraad (holding rate) R = V_bed / V_kiln (ashing 7,5–15 %, slagging 4–6 %, slib 3–12 %).
  * Gas (per cel, quasi-stationair, meestroom met het bed): primaire lucht + lekken + brander + lansen aan de voorkant,
@@ -65,7 +65,7 @@ export interface KilnCfg {
   devolHeatFrac: number;
   /** endotherme pyrolysewarmte [kJ/kg] (alleen voor de snelheidsbegrenzing; de energiebalans sluit via qPyro) */
   hPyro: number;
-  /** interne gasrecirculatie (wervel door de luchtinjectie, braindump: "internal baffles to assure vortex") tussen cel i en
+  /** interne gasrecirculatie (wervel door de luchtinjectie) tussen cel i en
    *  i+1, als veelvoud van het netto gasdebiet aan de voorkant */
   recirc: number[];
 }
@@ -602,7 +602,7 @@ export class RotaryKiln {
     }
     return q;
   }
-  /** gemiddelde O2 (nat, vol-%) aan de uitgang en CO (ppm nat) – intern, niet gemeten in de referentie-installatie */
+  /** gemiddelde O2 (nat, vol-%) aan de uitgang en CO (ppm nat) – intern, niet gemeten */
   get o2Out(): number {
     const t = total(this.gasOut);
     return t > 0 ? (100 * this.gasOut[I.O2]) / t : 0;

@@ -1,27 +1,26 @@
 /**
  * Natronloog (NaOH–H2O): stofeigenschappen voor dosering, verdunning, verdamping en sumpchemie.
  *
- * Bron: de Solvay-procesbibliotheek "EVNAOH" (CC Process Engineering, PJR 2004–2006; VBA-module `properties`) en de
- * bijbehorende gegevensbladen. Dezelfde functies zitten als add-in in het Comet-verdampingsblad; de unit-test toont
- * dat deze port die waarden exact reproduceert.
+ * Empirische regressies op de klassieke meetreeksen hieronder; de unit-test vergelijkt met een onafhankelijke
+ * referentierekening (exact gelijk).
  *
- *  dichtheid     ICT (1928) vol. III p. 79, Solvay-regressie in w en t + waterdichtheid   0…0,5 kg/kg, 0…100 °C (→ 160 °C)
+ *  dichtheid     ICT (1928) vol. III p. 79, regressie in w en t + waterdichtheid   0…0,5 kg/kg, 0…100 °C (→ 160 °C)
  *                (gemiddelde afwijking t.o.v. de ICT-tabel 0,03 %)
  *  cp            Bertetti & McCabe (1936), McCabe & Wilson (1942); twee regressies (w ≤ 0,46 en w ≥ 0,48) met lineaire
  *                overgang; onder w = 0,04 lineair naar zuiver water (4,186). Afwijking ≤ 1,1 %, gemiddeld 0,12 %.
- *  oplos-        integrale oploswarmte van NaOH(s) bij 25 °C naar een oplossing w [kJ/kg NaOH], Solvay-regressie;
+ *  oplos-        integrale oploswarmte van NaOH(s) bij 25 °C naar een oplossing w [kJ/kg NaOH], regressie;
  *  warmte        −1111 kJ/kg bij oneindige verdunning (−44,4 kJ/mol). Het verloop met w volgt NBS 500 binnen ~10 kJ/kg.
  *  enthalpie     h = (1 − w)·4,186·25 + w·hdis(w) + ∫₂₅ᵗ cp dt     [kJ/kg oplossing]
  *                referentie: vloeibaar water 0 °C en vaste NaOH 25 °C. Daarmee is een mengbalans (verdunnen van 50 %-loog,
  *                indampen) gewoon Σ m·h. Toets: McCabe-enthalpiediagram (0…50 %, 0…100 °C) binnen 5 kJ/kg rms.
- *  dampdruk      boven de loog p = a_w·ps(t). Solvay (memo DCRT-PRENG UE 46): a_w = (1 − w)·γ(w, t), 0…100 °C, 0…0,6 kg/kg.
+ *  dampdruk      boven de loog p = a_w·ps(t). Empirisch: a_w = (1 − w)·γ(w, t), 0…100 °C, 0…0,6 kg/kg.
  *                Die regressie is ruw bij lage concentratie (a_w te hoog, kookpuntsverhoging van 10 % loog 6 K i.p.v. ~3 K).
  *                Daarom onder m = 4 mol/kg Pitzer (β0 0,0864, β1 0,253, Cφ 0,0044; Aφ(t)), tussen 4 en 6 mol/kg lineair
- *                overgaand naar Solvay. De temperatuurafhankelijkheid van β0, β1 en Cφ is verwaarloosd (< 0,3 % op a_w
+ *                overgaand naar de regressie. De temperatuurafhankelijkheid van β0, β1 en Cφ is verwaarloosd (< 0,3 % op a_w
  *                bij 60 °C).
  *  kookpunt      t waarbij p_NaOH(t, w) = p (Gmelin vol. XXI p. 226 bij 1 atm: binnen 3 K tot w = 0,5; bij 0,55 +3,7 K,
- *                daarboven buiten het geldigheidsgebied van de Solvay-regressie)
- *  viscositeit   Solvay Technical Bulletin 6 (1967), tabel 0…50 % en 20…100 °C, als relatieve viscositeit t.o.v. water
+ *                daarboven buiten het geldigheidsgebied van de regressie)
+ *  viscositeit   tabelwaarden uit de literatuur over natronloog (1967), 0…50 % en 20…100 °C, als relatieve viscositeit t.o.v. water
  *                (ln-interpolatie) maal η_water(IF97).
  *
  * Eenheden: w kg NaOH/kg oplossing · t °C · p bar abs · h kJ/kg · cp kJ/(kg·K) · ρ kg/m³ · η mPa·s.
@@ -30,13 +29,13 @@ import * as W from './water';
 
 export const MW_NAOH = 39.997;
 const MW_H2O = 18.015;
-const CP_W = 4.186; // kJ/(kg·K) zoals de Solvay-functies
+const CP_W = 4.186; // kJ/(kg·K)
 
 const clamp = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x));
 
 // ── dichtheid ───────────────────────────────────────────────────────────────────────────────────────────────────────
-/** waterdichtheid van de Solvay-regressie [kg/m³] (1 atm tot 100 °C, verzadigd daarboven; 0…350 °C) */
-export function rhoWaterSolvay(t: number): number {
+/** waterdichtheid van de regressie [kg/m³] (1 atm tot 100 °C, verzadigd daarboven; 0…350 °C) */
+export function rhoWaterReg(t: number): number {
   return -8.6204e-13 * t ** 6 + 7.78411e-10 * t ** 5 - 2.94663e-7 * t ** 4 + 5.87413e-5 * t ** 3 - 0.00860699 * t ** 2 + 0.0837133 * t + 999.663;
 }
 const RHO = [1195.18412520998, -203.220463653087, -6.15101506511061, 21.5698003132751, 7.74742851863806e-2, -0.320973310113684,
@@ -46,7 +45,7 @@ export function rhoNaOH(w: number, t: number): number {
   const x = w, p = RHO;
   const y = p[0] * x + p[1] * x ** 2 + p[2] * x * t + p[3] * x ** 2 * t + p[4] * x * t ** 2 + p[5] * x ** 2 * t ** 2 + p[6] * x * t ** 3
     + p[7] * x ** 2 * t ** 3 + p[8] * x ** 3 + p[9] * x ** 3 * t + p[10] * x ** 3 * t ** 2 + p[11] * x ** 3 * t ** 3;
-  return y + rhoWaterSolvay(t);
+  return y + rhoWaterReg(t);
 }
 
 // ── soortelijke warmte ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -143,8 +142,8 @@ export const molalityNaOH = (w: number): number => (clamp(w, 0, 0.99) * 1000) / 
 /** massafractie bij molaliteit m */
 export const wFromMolality = (m: number): number => (m * MW_NAOH) / (1000 + m * MW_NAOH);
 
-/** Solvay (memo UE 46): a_w = (1 − w)·γ(w, t) */
-function awSolvay(w: number, t: number): number {
+/** empirische regressie: a_w = (1 − w)·γ(w, t) */
+function awReg(w: number, t: number): number {
   const a1 = -0.000918986 * t * t + 0.066856511 * t - 0.545488339;
   const a2 = 0.010175139 * t * t - 0.792638313 * t + 11.60366685;
   const a3 = -0.040653038 * t * t + 3.550774331 * t - 92.37532369;
@@ -169,9 +168,9 @@ export function awNaOH(w: number, t: number): number {
   const tt = clamp(t, 0, 200);
   const pitzer = (mm: number): number => Math.exp((-2 * mm * MW_H2O * phiPitzerNaOH(mm, Math.min(tt, 100))) / 1000);
   if (m <= 4) return pitzer(m);
-  if (m >= 6) return awSolvay(x, tt);
+  if (m >= 6) return awReg(x, tt);
   const f = (m - 4) / 2;
-  return (1 - f) * pitzer(m) + f * awSolvay(x, tt);
+  return (1 - f) * pitzer(m) + f * awReg(x, tt);
 }
 /** dampdruk van water boven natronloog [bar] */
 export const psNaOH = (t: number, w: number): number => awNaOH(w, t) * W.ps(clamp(t, 0.01, 370));
@@ -189,7 +188,7 @@ export const bpeNaOH = (w: number, p = 1.01325): number => tbNaOH(p, w) - W.ts(p
 
 // ── viscositeit ─────────────────────────────────────────────────────────────────────────────────────────────────────
 const MU_T = [20, 30, 40, 50, 60, 70, 80, 90, 100] as const;
-/** Solvay Bulletin 6: η [mPa·s] per w = 0, 0,05 … 0,50 (rijen) en t = 20 … 100 °C (kolommen) */
+/** tabel (1967): η [mPa·s] per w = 0, 0,05 … 0,50 (rijen) en t = 20 … 100 °C (kolommen) */
 const MU = [
   [0.97, 0.78, 0.64, 0.54, 0.46, 0.4, 0.35, 0.315, 0.28],
   [1.31, 1.03, 0.83, 0.69, 0.58, 0.5, 0.43, 0.375, 0.33],

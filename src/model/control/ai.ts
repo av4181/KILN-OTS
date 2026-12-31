@@ -5,7 +5,7 @@ import type { AlarmDef, SimModule, Status } from './types';
 export type AiFault = 'NONE' | 'BAD' | 'FROZEN' | 'DRIFT';
 
 /**
- * Analoge ingang (module 7: LI-101). Operator kan niets bedienen; de module toont enkel PV + alarmen.
+ * Analoge ingang. Operator kan niets bedienen; de module toont enkel PV + alarmen.
  * Instructeur kan fouten injecteren: BAD (slechte status), FROZEN (vastgelopen, status blijft GOOD!), DRIFT.
  */
 export class AnalogInput implements SimModule {

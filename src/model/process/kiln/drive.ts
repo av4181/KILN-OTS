@@ -1,7 +1,7 @@
 /**
  * Kiln-aandrijving: 2 motoren met VSD (master/slave, 145M004.1/.2), rotatiedetectie (SS-2210/2211),
  * scheefloopdetectie (GS-2208/2209, axiale beweging tegen de drukrollen) en afdichtingskoelventilator 145M008
- * (die zit in het gasnetwerk). Process Description §3.1:
+ * (die zit in het gasnetwerk):
  *  - met één motor kan de kiln verder draaien op lage snelheid, maar niet opnieuw starten vanuit stilstand
  *  - snelheidsprofielen (SP1 hoog, SP2 laag, SP3 minimum) en ramps (SP4/SP5) zitten in de DCS; hier: VSD-ramp
  */

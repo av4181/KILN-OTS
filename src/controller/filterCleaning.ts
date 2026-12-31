@@ -1,6 +1,5 @@
 /**
- * Doekenfilter S-11001 volgens FD 02.6 "Hot Gas Filter (HGF)" (de referentie-installatie, rev. 4 na eFAT, met de
- * verduidelijkingen CL-02.20 en de sequentieschema's "Sequence_BP_BC"), vertaald naar de tags van P&ID.
+ * Doekenfilter S-11001 ("Hot Gas Filter", HGF): hoofdsequentie, asafvoer en reiniging.
  *
  *  HgfSequence – hoofdsequentie HGF (START / STOP / FORCED STOP)
  *    0 init → 1 startvoorwaarden ok → [START] 2 asafvoer starten (HGF.AE) → [AE.RUN] 3 uitlaatkleppen open (behalve
@@ -12,7 +11,7 @@
  *  FilterCleaning – HGF.FC: 1 wachten (TIME: FC.TIMER1 / DP: ΔP > SP1) of "CLEAN" → 2 volgend compartiment →
  *    3 uitlaatklep dicht (ZSC) → 4 reinigingscontroller compartiment n (YS-1100n + YS-11011; 12 pulsen) tot "klaar"
  *    (YS-11012) → 5 uitlaatklep open (ZSO) → 6 ΔP-controle (FC.TIMER2, 120 s) → DP-modus en ΔP < SP2: terug naar 1,
- *    anders naar 2.  TIME-modus en handmatige ronde: na het laatste compartiment terug naar 1 (CL-02.20: ook als dat
+ *    anders naar 2.  TIME-modus en handmatige ronde: na het laatste compartiment terug naar 1 (ook als dat
  *    compartiment buiten dienst is).  FC.TIMER3: maximale reinigingstijd van één compartiment → alarm.
  */
 import type { DiscreteDevice } from '../model/control/discrete';
@@ -21,7 +20,7 @@ import type { DiscreteDevice } from '../model/control/discrete';
 export interface FilterCleaningCfg {
   compartments: number;
   rows: number;
-  /** ΔP start (SP1) / stop (SP2) [mbar] – CL-02.20: reinigen vanaf > 20 tot < 10 mbar */
+  /** ΔP start (SP1) / stop (SP2) [mbar] – reinigen vanaf > 20 tot < 10 mbar */
   sp1: number;
   sp2: number;
   /** FC.TIMER1 interval tijdsmodus [s], FC.TIMER2 stabilisatie [s], FC.TIMER3 max. tijd per compartiment [s] */

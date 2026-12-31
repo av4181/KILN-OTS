@@ -1,5 +1,5 @@
 /**
- * DeNOx, naar K-Spice FixedCatalystBedReactor en ReactionConfiguration, voor installaties die het hebben. Deze installatie heeft
+ * DeNOx (vast katalysatorbed met een configureerbare reactieset), voor installaties die het hebben. Deze installatie heeft
  * geen DeNOx; met een configuratie zonder `denox` rekent de rookgasreiniging zoals voorheen.
  *
  * SNCR (selectieve niet-katalytische reductie): ammoniakwater of ureum in de naverbrander.

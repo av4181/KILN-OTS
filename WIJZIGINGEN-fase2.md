@@ -5,7 +5,7 @@ installatie exact zoals voorheen; alle bestaande tests slagen ongewijzigd.
 
 ## Wat de instructeur merkt
 
-- **Meer storingen per toestel**, voor elk toestel van hetzelfde type gelijk (zoals in K-Spice):
+- **Meer storingen per toestel**, voor elk toestel van hetzelfde type gelijk:
   - *Kleppen en dempers* (regelkleppen, gaskleppen, rookgasdempers): naast instrumentenlucht weg, vast en inwendig lek
     nu ook *vast op een stand*, *trage aandrijving*, *stiction/dode band* (veroorzaakt limit cycling in de regelkring)
     en *positionerafwijking*.
@@ -26,8 +26,8 @@ installatie exact zoals voorheen; alle bestaande tests slagen ongewijzigd.
 | `src/model/process/core/actuator.ts` | Standaardstoringen van een klepaandrijving (vast op stand, traag, stiction, positionerafwijking), gedeeld door alle klepsoorten. |
 | `src/model/core/malfunctions.ts` | Storingsbeheer: één register van 172 toestellen in groepen (transmitters, kleppen en dempers, ventilatoren, motoren, branders, afvalvoeding, proces); storing meteen zetten of **plannen met vertraging en ramp** ("lek van 0 naar 1 kg/s over 10 min, beginnend over 2 min"); overzicht actieve storingen; alles terug normaal; journaal; de planning gaat mee in snapshots. `plant.malfunctions`. |
 | `src/model/process/devices/fieldResponse.ts`, `src/controller/fieldResponses.ts` | Terugkoppelblokken voor hulpsystemen zonder fysisch model (smeeroliepomp, koelwater, instrumentenlucht, hydrauliek): commando → terugmelding na looptijd + analoge waarde. Storingen: start niet, trip (vergrendeld), terugmelding weg, afwijking, traag. Configuratie als JSON, uitgangen als tags. `addFieldResponse(plant, cfg)`. |
-| `src/model/core/steady.ts` | Stationariteitsbewaking (K-Spice SteadyStateIdentifier) op tags met tolerantie en venster. `plant.addSteadyState(...)`. Voor startcondities, validatie en scenario's. |
-| `src/controller/malfunctionRegistry.ts` | Registreert alle toestellen van Struga per groep in het storingsbeheer. |
+| `src/model/core/steady.ts` | Stationariteitsbewaking op tags met tolerantie en venster. `plant.addSteadyState(...)`. Voor startcondities, validatie en scenario's. |
+| `src/controller/malfunctionRegistry.ts` | Registreert alle toestellen van de installatie per groep in het storingsbeheer. |
 | `tests/devices.test.ts` | 12 tests: kleppen, dempers, gaskleppen, transmitters, storingsbeheer (vertraging, ramp, journaal, snapshot), terugkoppelblokken, stationariteit, ketel- en filterstoringen op de warme installatie. |
 
 ## Gewijzigd

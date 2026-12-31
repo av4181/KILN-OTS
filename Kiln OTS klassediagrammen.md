@@ -75,7 +75,7 @@ Slepen om te verschuiven, scrollen om te zoomen
 
 ## Model · Process – kiln, lansen & voeding
 
-De draaitrommeloven zelf (RotaryKiln, KilnDrive), lansen (LiquidLance), de natte ontslakker (WetAshConveyor) en de vaste voeding (StrugaFeed met Cylinder/BinLift, RamFeeder).
+De draaitrommeloven zelf (RotaryKiln, KilnDrive), lansen (LiquidLance), de natte ontslakker (WetAshConveyor) en de vaste voeding (SolidWasteFeed met Cylinder/BinLift, RamFeeder).
 
 8 klassen · 6 interfaces · 4 modules · 30 relaties · 9 externe verwijzingen
 

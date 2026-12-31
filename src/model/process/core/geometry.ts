@@ -1,6 +1,6 @@
 import { Spline } from './spline';
 
-/** Vatgeometrie volgens TwoPhaseVessel.pdf: cilinder met ellipsoïdale koppen (semi-as = α·D/2), horizontaal of verticaal. */
+/** Vatgeometrie: cilinder met ellipsoïdale koppen (semi-as = α·D/2), horizontaal of verticaal. */
 export interface VesselGeom {
   diam: number;
   length: number; // tangent-to-tangent

@@ -1,10 +1,10 @@
 /**
- * Druk-debietnetwerken (handleiding 4.13, 5.5; K-Spice PressureFlowNetwork): elk netwerk lost de druk in zijn knopen
+ * Druk-debietnetwerken: elk netwerk lost de druk in zijn knopen
  * simultaan op (Newton-Raphson met line search). Hier worden de netwerken van het model geregistreerd zodat hun
  * convergentie zichtbaar is (Overview | P/F Networks) en niet-convergentie gemeld wordt (Runtime error message options).
  */
 
-/** instellingen van de niet-lineaire solver (K-Spice PressureFlowNetwork, categorie NonLinearSolver en LineSearch) */
+/** instellingen van de niet-lineaire solver (niet-lineaire solver en line search) */
 export interface SolverSettings {
   /** maximaal aantal Newton-iteraties per tijdstap */
   maxIterations: number;

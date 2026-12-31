@@ -3,7 +3,7 @@
  * (deaerator.ts), buffertank, voedingswaterpompen, inspuitkoeler, stoomafnemers en spuivat (blowdown.ts).
  * Uitsluitend fysica: alle kleppen en pompen zijn ingangen (komen van de DCS: controller/boilerUnit.ts en bfwUnit.ts).
  *
- * Water-/stoomkringloop van de ketel (P&ID's voedingswater en ketel):
+ * Water-/stoomkringloop van de ketel (voedingswater en ketel):
  *   demin ─LCV-07001─► T-07001 buffertank ◄─ condensaatretour rendering
  *                         └─ P-07001A/B ─LCV-07002─► DA-07001 ontgasser ◄─ LP-stoom: PCV-07002 (pegging), TCV-07003 (verwarming)
  *                                                      └─ P-07005A/B ─┬─ FCV-08001 ─► trommel G-08001 ◄─► verdampers
@@ -265,8 +265,8 @@ export function gasInlet(n: Vec, t: number, p = P_ATM): GasInlet {
 
 // ── ketel van deze OTS ────────────────────────────────────────────────────────────────────────────────────────────────────────
 /*
- * Ontgasser DA-07001, buffertank T-07001 en spuivat T-08001: afmetingen niet in de aangeleverde documenten (OTS-aannames,
- * gedimensioneerd op ≈ 4,2 kg/s stoom). LP-stoomnet 5 bara (PCV-07002 / TCV-07003). Condensaatretour 70 % bij 90 °C.
+ * Ontgasser DA-07001, buffertank T-07001 en spuivat T-08001: afmetingen zijn OTS-aannames
+ * (gedimensioneerd op ≈ 4,2 kg/s stoom). LP-stoomnet 5 bara (PCV-07002 / TCV-07003). Condensaatretour 70 % bij 90 °C.
  */
 export const PLANT_WATER_STEAM: WaterSteamCfg = {
   name: 'Water/steam cycle',

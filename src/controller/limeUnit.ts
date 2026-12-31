@@ -1,8 +1,7 @@
 /**
- * DCS-configuratie kalkopslag en -dosering (LSD) en silovulling (LSF) volgens FD 02.9 (referentie,
- * rev. 4 na eFAT, en CL-02.20), met OTS-tags in sectie 16 (P&ID "dosing system PAC & lime" ontbreekt nog).
+ * DCS-configuratie kalkopslag en -dosering (LSD) en silovulling (LSF), met OTS-tags in sectie 16.
  *
- * LSD – START / STOP / FORCED STOP, keuzeschakelaar LINE A / LINE B. Per lijn (FD-stappen, zonder luchtverwarmer):
+ * LSD – START / STOP / FORCED STOP, keuzeschakelaar LINE A / LINE B. Per lijn (zonder luchtverwarmer):
  *   0 init → 1 startvoorwaarden ok → [START] 2 blower + LSD.TIMER1 → [blower loopt, druk ok] 4 ejectorlucht open +
  *   draaischuif → [draait, klep open] 5 doseerschroef (vast toerental) → [loopt] 6 trechtervulling → [product in de
  *   trechter] 7 doseerregeling (FIC-16021 in CAS) → [STOP] 8 schroef uit + LSD.TIMER2 → 1.
@@ -13,9 +12,9 @@
  *   HV-16006 met pulsen; 180 s zonder product → alarm "LSD lime blockage". Eenmaal gestart draait de vibrator minstens
  *   VIB_MIN_RUN (180 s, ± 50 kg): zonder die looptijd schakelt hij op het laagniveau aan en uit (bij volle dosering
  *   ± 4 starts per minuut) en spreekt de thermische motorbeveiliging (49) binnen 20 min aan.
- * Doseerregeling: theoretische kalk FY-16021 = SR × stoichiometrisch voor HCl en SO2 (20-min gemiddelde; in de FD uit de
- *   afvalsamenstelling en de voeding, in de OTS uit de zuurlast aan de FGT-inlaat) + correctie van de emissieregelaar
- *   AIC-16030 (HCl na het doekenfilter; FD: CEMS) × bereik. FIC-16021 zet dat om in het schroeftoerental.
+ * Doseerregeling: theoretische kalk FY-16021 = SR × stoichiometrisch voor HCl en SO2 (20-min gemiddelde, uit de zuurlast
+ *   aan de FGT-inlaat; in een echte installatie uit de afvalsamenstelling en de voeding) + correctie van de emissieregelaar
+ *   AIC-16030 (HCl na het doekenfilter; in een echte installatie de CEMS) × bereik. FIC-16021 zet dat om in het schroeftoerental.
  * LSF – START / STOP: reinigingscontroller silofilter vrij + knijpklep HV-16001 open (groene lamp) → stop bij STOP,
  *   silo vol (LT-16003 > SP / WT-16005 > SP) of LSF.TIMER1 → oranje lamp, klep dicht, LSF.TIMER2 → rood.
  *   Interlock: LSHH-16004 sluit de knijpklep.
@@ -75,7 +74,7 @@ export interface LimeUnit extends ControlUnit {
   /** ruwe sync van de apparaten in de inloop zonder plant-tick */
   devices: DiscreteDevice[];
   units: { lsd: string[]; lsf: string[] };
-  /** parameters (FD "adjustable parameters") */
+  /** instelbare parameters */
   par: { sr: number; range: number; hclSp: number };
 }
 
@@ -116,7 +115,7 @@ export function buildLimeUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: 
     const rotary = kit.dc(`M-16023${id}`, `Rotary valve line ${id} lime`, U.LSD, 'MOTOR', MOTOR_CFG, 0);
     const screw = kit.dc(`M-16022${id}`, `Dosing screw line ${id} lime (VSD)`, U.LSD, 'MOTOR', MOTOR_CFG, 0);
     const k = id === 'A' ? 0 : 1;
-    // FD 2.5: stroomopwaartse apparaten vergrendeld als een stroomafwaarts apparaat stilstaat
+    // stroomopwaartse apparaten vergrendeld als een stroomafwaarts apparaat stilstaat
     kit.cond(rotary, 'BLOWER', `Blower M-16025${id} not running`, () => !run(blower));
     kit.cond(screw, 'ROTARY', `Rotary valve M-16023${id} not running`, () => !run(rotary));
     const pt = kit.ai(`PIAS-16029${id}`, `Transport air pressure line ${id} (PT-16029${id})`, U.LSD, 'mbarg', 0, 1500,
@@ -127,7 +126,7 @@ export function buildLimeUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: 
       id, step: 0 as LineStep, failed: false, failText: '', obstruction: 0 as 0 | 1 | 2 | 3, blower, ejector, rotary, screw, pt, tSal: 0, tP: 0, tObs: 0, t: 0, tBlow: 0,
       stepName: () => `${line.step} ${LINE_STEP[line.step]}`,
     };
-    // FD: drukalarmen pas 30 s na de start van de blower
+    // drukalarmen pas 30 s na de start van de blower
     pt.limits.gate = () => run(blower) && line.tBlow >= 30;
     return line;
   };
@@ -204,7 +203,7 @@ export function buildLimeUnit(ctx: UnitContext, proc: { fgt: FgtTrain }, ports: 
         if (l.t > 60 && !run(l.screw)) { cas([l.rotary, l.ejector], 0); if (l.t > 90) { cas([l.blower], 0); go(1); } }
         break;
     }
-    // gedeeltelijke verstopping (FD "Alarms"): draaischuif 60 s stil, herstart na 20 s of alarm
+    // gedeeltelijke verstopping: draaischuif 60 s stil, herstart na 20 s of alarm
     if (l.step >= 4 && l.step <= 7) {
       l.tObs += dt;
       if (l.obstruction === 0 && p > P.H) { l.obstruction = 1; l.tObs = 0; }

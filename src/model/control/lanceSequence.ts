@@ -1,11 +1,10 @@
 /**
  * Sequentie van één vloeistoflans (liquid waste injection), afgeleid van de standaardsequenties voor ureuminjectie
- * (FD 02.7 SCR/SNCR: init → start conditions → verneveling open → doseren → debietregeling vrij →
+ * (SCR/SNCR: init → start conditions → verneveling open → doseren → debietregeling vrij →
  * stop debiet → verneveling dicht) en aangevuld voor afvalvloeistoffen:
- *   - blokkleppen (dubbele afsluiting) in plaats van de doseerpomp: de vloeistof komt van de klantgrens (TIALOC/CLIENT);
- *   - na een normale stop wordt de lans met vernevelingslucht doorgeblazen (zoals het "T/N lance purging" in de
- *     BMS-beschrijving BMS-beschrijving §6.2.2); na een geforceerde stop blijft de lans "niet doorgeblazen" tot PURGE;
- *   - vergrendelingen (FD 02.7 §2.4): vrijgave van de kamer/brander, vernevelingslucht laag-laag, noodstop.
+ *   - blokkleppen (dubbele afsluiting) in plaats van de doseerpomp: de vloeistof komt van de batterijgrens (TIALOC/CLIENT);
+ *   - na een normale stop wordt de lans met vernevelingslucht doorgeblazen ("lance purging"); na een geforceerde stop blijft de lans "niet doorgeblazen" tot PURGE;
+ *   - vergrendelingen: vrijgave van de kamer/brander, vernevelingslucht laag-laag, noodstop.
  *
  * Stappen
  *   0 INITIALISATIE           blokkleppen dicht, FICA volgt 0, STOP = 0
@@ -78,7 +77,7 @@ export class LanceSequence extends EquipmentModule {
   get stepName(): string { return LANCE_STEP_NAMES[this.step] ?? String(this.step); }
   get startOk(): boolean { return this.io.startConds().every((x) => x.ok); }
 
-  /** transitievoorwaarden zoals in de FD (C1 … C9, C99) met hun actuele toestand */
+  /** transitievoorwaarden (C1 … C9, C99) met hun actuele toestand */
   get transitions(): { id: string; from: number; to: number; text: string; ok: boolean }[] {
     const io = this.io, t = io.tags;
     const stop = io.stopConds.find((x) => x.active());

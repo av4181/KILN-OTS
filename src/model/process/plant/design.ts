@@ -1,13 +1,13 @@
 /**
- * Ontwerpgegevens van de referentie-installatie (OTS). Bronnen:
- *  - Braindump Rotary Kiln: L/D 4–5, helling 1–2°, 0,2–1 rpm (typ. 0,4), vulling 7,5–15 %,
+ * Ontwerpgegevens van de installatie (OTS). Basis:
+ *  - vuistregels rotary kiln: L/D 4–5, helling 1–2°, 0,2–1 rpm (typ. 0,4), vulling 7,5–15 %,
  *    verblijftijd vaste stof ≥ 45 min (liefst 60), gassnelheid 3–5 m/s, 170–220 kW/m³, 1600–2000 kW/m²;
  *    SCC: 3–6 m/s, ≥ 2 s boven 850 °C (1100 °C bij > 2 % Cl); RAM 1 slag per 1–2 min
- *  - referentie-installatie: 22 MWth, kiln −1 mbar, meetbereiken FT-2214 0–25 000 Nm³/h, FT-2334 0–20 000, FT-2336 0–30 000,
- *    steunbranders λ = 1,2 en 9,6 Nm³ lucht/Nm³ aardgas, FD part 10
- *  - Leiddraad ontwerpsheets: lekluchtdebiet 1000 Nm³/h door de kilnafdichtingen
+ *  - installatie: 22 MWth, kiln −1 mbar, meetbereiken FT-2214 0–25 000 Nm³/h, FT-2334 0–20 000, FT-2336 0–30 000,
+ *    steunbranders λ = 1,2 en 9,6 Nm³ lucht/Nm³ aardgas
+ *  - ontwerpregel: lekluchtdebiet 1000 Nm³/h door de kilnafdichtingen
  *  - Vloeistofsysteem: vaste stof (RAM), HiCal/LoCal vloeistoflansen kiln + SCC, slib naar de kiln, steunbranders
- * Alles wat niet uit een document komt is een OTS-aanname (gemarkeerd met "aanname").
+ * Wat geen ontwerpwaarde is, is een OTS-aanname (gemarkeerd met "aanname").
  */
 import { DENSE_REFRACTORY, INSULATING, STEEL } from '../kiln/wall';
 import type { KilnCfg } from '../kiln/kiln';
@@ -17,7 +17,7 @@ import type { BurnerCfg } from '../burner/supportBurner';
 
 export const DESIGN = {
   ambientT: 20,
-  /** kiln (aanname, getoetst aan de braindump-criteria in tests/design.test.ts) */
+  /** kiln (aanname, getoetst aan de ontwerpvuistregels in tests/kiln.test.ts) */
   kiln: {
     D: 3.0,
     L: 12.5,
@@ -37,7 +37,7 @@ export const DESIGN = {
   },
   /** volumes drukknopen [m³] */
   volumes: { kiln: 88.4, dc: 112, scc: 128, idf: 400, kcaHdr: 6, scaHdr: 6, fgrHdr: 8, fgrSuc: 3, kbuHdr: 1, sbuHdr: 1 },
-  /** ventilatoren: ontwerppunt bij 100 % toerental (aanname, binnen de meetbereiken van de referentie-installatie) */
+  /** ventilatoren: ontwerppunt bij 100 % toerental (aanname, binnen de meetbereiken) */
   fans: {
     kca: { qDesign: 7.2, dpDesign: 3500, dpShutoff: 4600, rhoRef: 1.2, minSpeed: 0.2 }, // ≈ 24 000 Nm³/h
     sca: { qDesign: 4.5, dpDesign: 5000, dpShutoff: 7000, rhoRef: 1.2, minSpeed: 0.2 }, // ≈ 15 000 Nm³/h
@@ -51,7 +51,7 @@ export const DESIGN = {
   av: {
     kcaDamper: 0.3,
     kcaSlot: 0.14, // halfronde spleet in het frontpaneel
-    sealIn: 0.0164, // ≈ 500 Nm³/h bij −1 mbar (leiddraad: 1000 Nm³/h totaal)
+    sealIn: 0.0164, // ≈ 500 Nm³/h bij −1 mbar (ontwerpregel: 1000 Nm³/h totaal)
     sealOut: 0.0164,
     kilnOutlet: 2.5,
     scaNozzles: 0.062, // 30–60 m/s injectie
@@ -69,7 +69,7 @@ export const DESIGN = {
   },
   /** randvoorwaarde stroomafwaarts: rookgastemperatuur na ketel/eco (aanzuig ID-fan en FGR) */
   boilerOutT: 200,
-  /** verwarming van de primaire lucht door het frontpaneel (PD §3.1) – aanname */
+  /** verwarming van de primaire lucht door het frontpaneel – aanname */
   kcaPreheat: 30,
   burners: {
     kbu: { name: 'KBU', maxNm3h: 450, pilotNm3h: 5, pRegBarg: 0.35, vSegment: 0.02, lambdaMin: 0.55, lambdaMax: 15, autoIgnitionT: 750 } satisfies BurnerCfg,
@@ -86,11 +86,11 @@ export const DESIGN = {
   ] satisfies LanceCfg[],
   /** afvalgas naar de SCC (aanname) */
   wasteGas: { fuelId: 'WG', maxNm3h: 1500 },
-  /** RAM-voeding: debiet van de klant en samenstelling */
+  /** RAM-voeding: aangevoerd debiet en samenstelling */
   ram: { feedKgh: 3000, blend: { SW1: 1 } as Record<string, number> },
   /** typische bedrijfswaarden (stand-in regeling) */
   op: {
-    kilnPressure: -1.0, // mbar (training referentie-installatie)
+    kilnPressure: -1.0, // mbar
     kilnOutletT: 950, // °C TIC-2304 (OXI)
     sccO2: 6, // vol-% nat
     sccT: 1100, // °C

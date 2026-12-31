@@ -9,7 +9,7 @@ const run = (b: SupportBurner, s: number, T = 20): void => {
   for (let i = 0; i < s * 10; i++) b.step(0.1, T, 101325);
 };
 
-describe('steunbrander – fysica voor het BMS (FD part 10)', () => {
+describe('steunbrander – fysica voor het BMS', () => {
   it('lektest 1: alleen HV-x006 open → geen drukopbouw tussen de kleppen; lekkende HV-x004 → > 50 mbar', () => {
     const b = mk();
     b.hv2.cmd = 1;

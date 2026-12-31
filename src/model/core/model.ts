@@ -1,16 +1,16 @@
 /**
- * Modelkern naar het voorbeeld van D-SPICE / K-Spice (handleiding 2.4, 2.5, 4.13, 5.4):
+ * Modelkern van de simulator:
  *
  *  - een model is een **geordende lijst van blokken**; elk blok is een instantie van een module (algoritme);
  *  - elk blok heeft een **status**: initialiseren, steady state, dynamisch, bevroren of uit;
  *  - elk blok heeft een eigen **uitvoeringsinterval** (0 = elke tijdstap); blokken kunnen samen een **thread** vormen
  *    met één interval, bepaald door de thread (bv. de ketel en de rookgasreiniging die met 1 s rekenen);
  *  - elk blok stelt **tags** ter beschikking met een vast tagtype (parameter, toestand, ingang, uitgang …), aan te
- *    spreken als `BLOK:tag` (handleiding 2.5.6).
+ *    spreken als `BLOK:tag`.
  */
 import { tagsOf, type Tag } from './tags';
 
-/** Blokstatus (handleiding 5.4.2: initialise, run steady, run dynamic; daarnaast bevroren en uit). */
+/** Blokstatus (initialise, run steady, run dynamic; daarnaast bevroren en uit). */
 export type BlockStatus = 'INITIALISE' | 'STEADY' | 'DYNAMIC' | 'FROZEN' | 'OFF';
 
 /** Uitvoeringsfase binnen één tijdstap: eerst de proces-/IO-blokken, dan het regelsysteem, dan de terugmeldingen. */
@@ -103,7 +103,7 @@ export class Model {
   /** rekentijd per blok meten (kleine overhead) */
   profile = false;
 
-  /** blok toevoegen; de volgorde binnen een fase is de volgorde van toevoegen (handleiding 2.5.1) */
+  /** blok toevoegen; de volgorde binnen een fase is de volgorde van toevoegen */
   add(def: BlockDef, opts: BlockOpts = {}): Block {
     if (this.byTag.has(def.tag)) throw new Error(`blok ${def.tag} bestaat al`);
     if (opts.thread && !this.threads.has(opts.thread)) throw new Error(`thread ${opts.thread} bestaat niet`);

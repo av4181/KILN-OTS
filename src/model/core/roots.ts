@@ -1,5 +1,5 @@
 /**
- * Nulpunten zoeken: één interface voor alle solvers in het model (K-Spice: NonLinearSolver / LineSearch).
+ * Nulpunten zoeken: één interface voor alle solvers in het model (niet-lineaire solver / line search).
  *
  *   findBracket   interval zoeken waarin f van teken wisselt (uitbreiden vanuit een startwaarde)
  *   brent         Brent (inverse kwadratische interpolatie + secant + bisectie): snel en altijd binnen het interval

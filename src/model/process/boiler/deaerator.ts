@@ -12,7 +12,7 @@
  * voldoende ontluchting verwijdert de ontgasser > 99,9 % (≤ 7 ppb uit); bij onderkoeling of zonder ontluchting
  * daalt het rendement sterk.
  *
- * Stationaire balans (deaeratorBalance) zoals Bilan_Deaerator.xlsx:
+ * Stationaire balans (deaeratorBalance):
  *   in:  W·(f_demin·h_demin + (1 − f_demin)·h_cond) + S·h_peg (+ flash)
  *   uit: V·h_vent + B·h_bfw,  met V = r_vent·W
  * → onbekend: waterinlaat W en peggingstoom S bij een gegeven voedingswaterdebiet B.
@@ -176,7 +176,7 @@ export class Deaerator {
   }
 }
 
-// ── stationaire balans (Bilan_Deaerator.xlsx) ───────────────────────────────────────────────────────────────────────
+// ── stationaire balans ───────────────────────────────────────────────────────────────────────────────────────────
 
 export interface DeaeratorBalanceInput {
   /** voedingswaterdebiet [kg/s] en enthalpie (verzadigd bij de ontgasserdruk) [kJ/kg] */
@@ -202,7 +202,7 @@ export interface DeaeratorBalance {
   vent: number;
   peg: number;
 }
-/** stationaire massa- en energiebalans van de ontgasser (gelijk aan de goal seek van de sheet, hier rechtstreeks) */
+/** stationaire massa- en energiebalans van de ontgasser (rechtstreeks opgelost) */
 export function deaeratorBalance(b: DeaeratorBalanceInput): DeaeratorBalance {
   const hW = b.deminFraction * b.hDemin + (1 - b.deminFraction) * b.hCond;
   const fm = b.flash?.m ?? 0;

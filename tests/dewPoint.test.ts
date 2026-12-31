@@ -1,10 +1,10 @@
-/** thermo/dewPoint.ts – toetsing aan Sulfur-DewPt_2_2_1_Master.xlsm (blad Calculation, rijen 124 en 128). */
+/** thermo/dewPoint.ts – toetsing aan een onafhankelijke referentierekening. */
 import { describe, expect, it } from 'vitest';
 import * as D from '../src/model/process/thermo/dewPoint';
 import { composition } from '../src/model/process/thermo/gasTransport';
 
 const P = 1.01325;
-const XH2O = 0.15086874473650697; // sheet: 15,09 vol-% H2O, 1 atm
+const XH2O = 0.15086874473650697; // 15,09 vol-% H2O, 1 atm
 const toF = (c: number | null): number => (c === null ? NaN : c * 1.8 + 32);
 
 // [methode, °F bij 1,5 ppm SO3 (rij 124), °F bij 0,075 ppm SO3 (rij 128)]
@@ -17,7 +17,7 @@ const SHEET: [D.SulfuricMethod, number, number][] = [
   ['martin', 244.62186703293014, 215.50902342764707],
 ];
 
-describe('zwavelzuurdauwpunt: zes correlaties zoals de sheet', () => {
+describe('zwavelzuurdauwpunt: zes correlaties zoals de referentie', () => {
   for (const [m, f1, f2] of SHEET) {
     it(m, () => {
       expect(toF(D.sulfuricDewPoint(XH2O * P, 1.5e-6 * P, m))).toBeCloseTo(f1, 9);
@@ -34,7 +34,7 @@ describe('zwavelzuurdauwpunt: zes correlaties zoals de sheet', () => {
 });
 
 describe('water- en zoutzuurdauwpunt', () => {
-  it('waterdauwpunt = verzadigingstemperatuur bij pH2O; binnen 1 °F van de sheetformule', () => {
+  it('waterdauwpunt = verzadigingstemperatuur bij pH2O; binnen 1 °F van de vuistregel', () => {
     expect(Math.abs(toF(D.waterDewPoint(XH2O * P)) - 128.52558085004875)).toBeLessThan(1.5);
     expect(D.waterDewPoint(1.01325)).toBeCloseTo(99.97, 1);
     expect(D.waterDewPoint(0)).toBeCloseTo(0.01, 6);

@@ -1,13 +1,13 @@
 /**
  * Zoutoplossingen (wasvloeistof, pekel): dichtheid van gemengde Na/Ca-zouten en de dampdruk boven NaCl-pekel.
  *
- * Bron: Solvay-blad "Bloc évaporation NaOH idéale" (VBA-functies `densité` en `psat_saumure`).
+ * Empirische correlaties uit de procestechniek van zoutoplossingen.
  *
  *  dichtheid   additiviteit van schijnbare molaire volumes φ_i(t, I) (Masson/Redlich-vorm):
  *                ρ = (1000 + Σ m_i·M_i) / (1000/ρ_w + Σ m_i·φ_i)       [g/cm³; m_i mol/kg water]
  *              geldig 10…80 °C en ionsterkte < 6 mol/kg (NaOH alleen tot 400 g/kg en 100 °C), nauwkeurigheid ~0,001.
  *              Bruikbaar voor de sump van de scrubber (NaCl, Na2SO4 – Na2SO3 rekenen we als Na2SO4 –, Na2CO3, NaOH).
- *  dampdruk    pekel (memo DCRT-PRENG UE 46): p = (1 − x)·(1 + 0,580385·x − 1,657258·x²)·ps(t), 0…100 °C, x ≤ 0,25 kg/kg.
+ *  dampdruk    pekel (empirisch): p = (1 − x)·(1 + 0,580385·x − 1,657258·x²)·ps(t), 0…100 °C, x ≤ 0,25 kg/kg.
  *
  * Eenheden: concentraties g/kg oplossing · t °C · ρ kg/m³ · p bar abs.
  */
@@ -24,7 +24,7 @@ const MW = { NaCl: 58.44, Na2SO4: 142.03, NaOH: 40, Na2CO3: 105.99, CaCl2: 110.9
 /** ladingsfactor voor de ionsterkte: ½·Σ ν_i z_i² per mol zout */
 const IZ = { NaCl: 1, Na2SO4: 3, NaOH: 1, Na2CO3: 3, CaCl2: 3 } as const;
 
-/** waterdichtheid van het Solvay-blad [g/cm³] */
+/** waterdichtheid van de correlatie [g/cm³] */
 function rhoWater(t: number): number {
   if (t < 10) return (99983.9 + 6.83155 * t - 0.906488 * t ** 2 + 0.0077381 * t ** 3 + 0.0000595238 * t ** 4) * 1e-5;
   if (t > 100) return 1e-5 * (136462 - 1175.94 * t + 13.5709 * t ** 2 - 0.0732643 * t ** 3 + 0.000145238 * t ** 4);

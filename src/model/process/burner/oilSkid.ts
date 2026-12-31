@@ -9,14 +9,14 @@
  *   vlamdetectie: BT/BI-0x001 hoofdvlam (IR/UV), BS/BA-0x001 waakvlam (ionisatie)
  *
  * Geen ontluchtingskleppen (olie): de valve proving gebeurt met de drukopbouw/-afbouw tussen XV-0x007 en XV-0x008
- * (PT-0x006), zoals de lektest in de FD 02.09 (stappen 50–53).
+ * (PT-0x006), zoals een gangbare lektest.
  *
  * Oliestroming: m = ρ·Q, Q [m³/h] = 0,865·Cv·√(Δp[bar]/SG) over de serieweerstand XV-a, XV-b, TCV en de oliekop.
  * Drukken tussen de kleppen volgen uit dezelfde serieschakeling; het ingesloten volume tussen de blokkleppen heeft een
  * kleine capaciteit (slang + gasbel), zodat een lekkende klep zichtbaar is als drukopbouw of -verlies.
  *
- * Afmetingen (aanname): PD noemt 6 MW voor de kilnbrander; de SCC-brander is niet gespecificeerd en krijgt dezelfde
- * skid (6 MW) – met 4,5 MW (SBU van de referentie-installatie) haalt de SCC geen 1100 °C wanneer de kiln met extra lucht gekoeld wordt.
+ * Afmetingen (aanname): 6 MW voor de kilnbrander; de SCC-brander krijgt dezelfde
+ * skid (6 MW) – met 4,5 MW haalt de SCC geen 1100 °C wanneer de kiln met extra lucht gekoeld wordt.
  */
 import { GasValve, cvSeries } from './gasValve';
 import { Flame } from './flame';
@@ -31,7 +31,7 @@ import { brent } from '../../core/roots';
 export interface OilSkidCfg {
   /** uitrusting, bv. 'B-02001' */
   tag: string;
-  /** nummerreeks van de P&ID: '05' (kiln) of '06' (SCC) */
+  /** nummerreeks van de tags: '05' (kiln) of '06' (SCC) */
   n: '05' | '06';
   designKW: number;
   /** olie: druk vóór PCV-0x003 en na de PCV [barg] */

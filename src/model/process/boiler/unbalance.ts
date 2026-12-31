@@ -2,8 +2,7 @@
  * Onbalans over parallelle buizen tussen een verdeel- en een verzamelcollector (transversale onbalans), en de
  * gevolgen voor de warmteopname: de buis met het kleinste debiet krijgt de hoogste uittredetemperatuur.
  *
- * Bron: Trans_Unbalance_Vert_Boiler.xlsm ("Transversal unbalance calculation for vertical boilers"), één blad per
- * collectorschikking. Codering van de bladen (E = aansluiting op het einde, S = zijaansluiting aan dezelfde kant als de
+ * Gesloten vormen per collectorschikking. Codering (E = aansluiting op het einde, S = zijaansluiting aan dezelfde kant als de
  * inlaat, SO = aan de overkant, NT = geen collectoreffect, het cijfer = aantal aansluitingen):
  *   1E+1S   inlaat op één einde, uitlaat aan dezelfde kant   (U-schikking: de effecten compenseren elkaar deels)
  *   1E+1SO  inlaat op één einde, uitlaat aan de overkant     (Z-schikking: de effecten tellen op, het ongunstigst)
@@ -13,7 +12,7 @@
  *   NT+1S   alleen de verzamelcollector telt
  *   2E+3S   inlaat op beide einden, drie uitlaten
  *
- * Grootheden (de sheet rekent in Amerikaanse eenheden en zet om naar bar; hier rechtstreeks SI):
+ * Grootheden (SI):
  *   VH  = ρ·w²/2               snelheidsdruk in de collector bij de aansluiting [bar]
  *   I   = (vo/vi + 3)/(vo/vi + 1)   exponent in ΔP ~ ṁ^I van een verwarmde buis (2 bij constant volume, → 1 bij sterke expansie)
  *   S   = 1,85·(vo/vi + 1)/(vo/vi + 3) = 1,85/I   stabiliteitsfactor
@@ -24,14 +23,13 @@
  *   p_i(n) = VH_i·[(Nb/N)² − (1 − n)²]                       drukherwinning in de verdeelcollector
  *   p_o(n) = 2,3·F·VH_o·[(Nd/N)² − (1 − n)²]  (S)  of  [(Nc/N)² − n²]  (SO)
  *   ΔP(n)  = ΔP + (p_i − p̄_i) − (p_o − p̄_o),   ṁ(n) = ṁ̄·(ΔP(n)/ΔP)^(1/I)
- * Warmte per buis (blad "EXCHANGE UNBALANCE"): q = q̄·ΔT_log(t_uit)/ΔT_log,gem met vaste gastemperaturen;
+ * Warmte per buis: q = q̄·ΔT_log(t_uit)/ΔT_log,gem met vaste gastemperaturen;
  * t_uit volgt uit ṁ·(h(t_uit) − h_in) = q.
  *
- * Verschillen met de sheet:
- *  - de snelheidsdruk wordt exact als ρw²/2 berekend; de sheet gebruikte w²/9274 in psi (0,08 % verschil)
- *  - het profiel kan genormaliseerd worden zodat Σṁ gelijk blijft aan het totale debiet (standaard aan); de sheet
- *    deed dat niet (gemiddelde 0,4 % te laag)
- *  - bij U·I/100 ≥ 1 gaf de sheet een fout; hier wordt U op 100 % begrensd
+ * Keuzes:
+ *  - de snelheidsdruk wordt exact als ρw²/2 berekend (de vuistregel w²/9274 in psi wijkt 0,08 % af)
+ *  - het profiel kan genormaliseerd worden zodat Σṁ gelijk blijft aan het totale debiet (standaard aan)
+ *  - bij U·I/100 ≥ 1 wordt U op 100 % begrensd
  *  - aan de gasafgifte kan een factor voor schuine beheizing (Gericke) per positie meegegeven worden
  */
 
@@ -74,8 +72,7 @@ export interface UnbalanceInput {
 }
 
 /**
- * Debietsonbalans U [%]: hoeveel het kleinste buisdebiet onder het gemiddelde ligt (gesloten vormen per schikking,
- * zoals de bladen van de sheet). Geeft ook de ongecorrigeerde waarde terug.
+ * Debietsonbalans U [%]: hoeveel het kleinste buisdebiet onder het gemiddelde ligt (gesloten vormen per schikking). Geeft ook de ongecorrigeerde waarde terug.
  */
 export function flowUnbalance(i: UnbalanceInput): { u: number; raw: number } {
   const vi = i.vhIn ?? 0;

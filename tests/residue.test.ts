@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildKilnWorld } from '../src/controller/kilnWorld';
 import { PLANT_FGT } from '../src/model/process/fgt/projects';
 
-describe('P&ID reststoffen: T-10001, recirculatie F-10002, transport F-10001, silo T-10002', () => {
-  it('warme plant: recirculatie volgt de kalkdosering (FD 02.5 ARE), geen lijnfout, filterstof < 10 mg/Nm³', () => {
+describe('reststoffen: T-10001, recirculatie F-10002, transport F-10001, silo T-10002', () => {
+  it('warme plant: recirculatie volgt de kalkdosering, geen lijnfout, filterstof < 10 mg/Nm³', () => {
     const w = buildKilnWorld('hot'); const p = w.plant, u = w.fgtu, r = w.fgt.residue;
     let rec = 0;
     for (let t = 0; t < 1800; t++) { p.tick(1); rec += r.out.recirc; }
@@ -26,13 +26,13 @@ describe('P&ID reststoffen: T-10001, recirculatie F-10002, transport F-10001, si
     for (let t = 0; t < 30; t++) p.tick(1);
     expect(l.state).toBe('RUNNING');
     expect(p.dc('M-10002').pv).toBe(1);
-    // FD 02.5 ARE: toerental V-10002 = factor × kalkdoseerschroef; zonder kalkdosering staat de draaischuif op 0 %
+    // toerental V-10002 = factor × kalkdoseerschroef; zonder kalkdosering staat de draaischuif op 0 %
     expect(p.ai('SIC-10002').pv).toBe(0);
     expect(w.fgt.residue.out.recirc).toBe(0);
     l.stop();
     for (let t = 0; t < 10; t++) p.tick(1);
     expect(p.dc('M-10002').sp).toBe(0);
-    expect(p.dc('M-10005').sp).toBe(1); // nog aan het leegblazen (FD 02.5 ARE.TIMER3 = 300 s)
+    expect(p.dc('M-10005').sp).toBe(1); // nog aan het leegblazen (TIMER3 = 300 s)
     for (let t = 0; t < 280; t++) p.tick(1);
     expect(p.dc('M-10005').sp).toBe(1);
     for (let t = 0; t < 30; t++) p.tick(1);
@@ -40,7 +40,7 @@ describe('P&ID reststoffen: T-10001, recirculatie F-10002, transport F-10001, si
     expect(p.dc('M-10005').sp).toBe(0);
   }, 300000);
 
-  it('gedeeltelijke verstopping (FD 02.5): druk > H → draaischuif 60 s stil, blijft H → alarm; vrij → herstart na 20 s', () => {
+  it('gedeeltelijke verstopping: druk > H → draaischuif 60 s stil, blijft H → alarm; vrij → herstart na 20 s', () => {
     const w = buildKilnWorld('hot'); const p = w.plant, l = w.fgtu.recircLine, r = w.fgt.residue;
     r.init(0.6, { ash: 1, CaOH2: 0.2 }, 40000, 130);
     w.fgtu.lime.fic.setMode('MAN'); p.tick(1); w.fgtu.lime.fic.setOut(60);

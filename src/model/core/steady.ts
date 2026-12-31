@@ -1,5 +1,5 @@
 /**
- * Herkennen van een stationaire toestand, naar K-Spice SteadyStateIdentifier.
+ * Herkennen van een stationaire toestand.
  *
  * Een set signalen wordt bemonsterd; de toestand is stationair als elk signaal over het venster minder dan zijn
  * tolerantie varieert. Bruikbaar om pas een startconditie op te slaan als de installatie rustig draait, om een

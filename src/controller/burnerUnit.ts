@@ -1,16 +1,16 @@
 /**
- * DCS-configuratie van één steunbrander met LFO-skid en verbrandingsluchtventilator volgens de P&ID's
+ * DCS-configuratie van één steunbrander met LFO-skid en verbrandingsluchtventilator
  *   (B-02001 kiln, nummers 05xxx, en B-04001 SCC, nummers 06xxx).
  * Beide branders zijn identiek opgebouwd; deze functie maakt de modules voor één brander en koppelt ze aan het model.
  *
- * Op de HMI (DCS/SPLC-bubbels van de P&ID):
+ * Op de HMI (DCS/SPLC-signalen):
  *   olie       FIA-0x003 (AL), PIAS-0x005 / -0x006 / -0x007 (SHH AH AL SLL; 06007 = PIA AH AL), XV-0x007 / XV-0x008
  *              (ZSO/ZSC, SPLC), TCV-0x001 (FC) met ZI-0x001, waakvlam XV-0x005 / XV-0x006 (ZSO/ZSC)
  *   perslucht  XV-0x010 (ZSO/ZSC), reinigingslucht XV-0x011 + FICAS-0x005 → FCV-0x004, waakvlamlucht XV-0x012 + FICAS-0x006 → FCV-0x005
  *   vlam       BI-0x001 (hoofdvlam, SLL), BA-0x001 (waakvlam, SLL)
  *   F-0x001    M-0x001 (VSD) met SIC-0x001 ← PICAS-0x009 (AL SLL, kopdruk), PIAS-0x008 (SPLC, AL SLL), TIAS-0x001 (SHH AH,
  *              motorwikkeling), FICAS-05004 / FICAS-06008 (AL SLL) → FCV-0x003 (FO, branderlucht)
- * OTS-tags (geen tag op de P&ID): BZY-0x001 ontsteker, SEQ-02001 / SEQ-04001 brandersequentie (naar de brander).
+ * OTS-tags: BZY-0x001 ontsteker, SEQ-02001 / SEQ-04001 brandersequentie (naar de brander).
  *
  * Regeling (interpretatie van de signaallijnen):
  *   TCV-0x001 ← temperatuurregelaar (TICS-04002 voor de kiln, TICAS-04001 voor de SCC) of ← BMS (laagvuur / dicht)
@@ -58,7 +58,7 @@ export interface BurnerPorts {
   blowerExtra?: () => boolean;
   /** brandstofvraag in bedrijf: TCV-stand 0..100 % (van TICS-04002 / TICAS-04001) */
   demand: () => number;
-  /** extra vergrendelingen (FD 02.10 SIS/DCS-interlocks): trip zolang de brander loopt, startvoorwaarde in rust */
+  /** extra vergrendelingen (SIS/DCS-interlocks): trip zolang de brander loopt, startvoorwaarde in rust */
   trips?: { id: string; text: string; active: () => boolean }[];
 }
 
@@ -171,7 +171,7 @@ export function buildBurnerUnit(ctx: UnitContext, proc: BurnerProc, ports: Burne
   };
   const seq = plant.addModule(new BurnerSequence(plant.ctx, o.seqTag, `${unit} ${n === '05' ? 'kiln' : 'SCC'} burner sequence / BMS`, U, io, o.seqCfg));
   const lfoAir = (): number => k.fuels.get('LFO').airStoichNm3;
-  // ── extra vergrendelingen: lambda-bewaking (BMS-beschrijving "Supervision Lambda"), klepterugmelding (FD 02.10 forced stop), installatie ──
+  // ── extra vergrendelingen: lambda-bewaking, klepterugmelding (forced stop), installatie ──
   const LAMBDA_MIN = 0.9, LAMBDA_T = 10;
   const S = plant.state.add(`burnerUnit.${o.unit}`, { lambdaLowT: 0, tcvCmd: 0 });
   const lambda = (): number => {

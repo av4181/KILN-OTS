@@ -1,6 +1,6 @@
 import type { SimClock } from './clock';
 
-/** Eén record in het Event Journal (module 8: Event Journal Fields). */
+/** Eén record in het Event Journal. */
 export interface JournalRecord {
   seq: number;
   time: number;

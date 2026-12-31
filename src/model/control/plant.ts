@@ -37,7 +37,7 @@ export interface NodeStatus {
 /**
  * Container voor alle simulatie-objecten van één scenario.
  *
- * Opbouw zoals D-SPICE / K-Spice: `model` is de geordende lijst van blokken (proces- en IO-blokken in fase PRE, de
+ * Opbouw van een simulatiemodel: `model` is de geordende lijst van blokken (proces- en IO-blokken in fase PRE, de
  * regelmodules in fase CONTROL, terugmeldingen in fase POST); `state` bevat de wortels van de modeltoestand
  * (snapshots); `networks` de druk-debietnetwerken; `snapshots` de ringbuffer en de startcondities.
  */

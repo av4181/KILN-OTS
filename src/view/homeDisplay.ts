@@ -48,7 +48,7 @@ export const homeDisplay: DisplayDef = {
     svg.append(line([1015, 340, 1015, 362], 'ash', true));
     block(960, 362, 110, 20, '', 'SCC', 'deash');
     svg.append(text(954, 377, 'C-04001', 'glabel dim', 'end'));
-    // ── ketel B-08001 (vorm zoals P&ID, verkleind): trommel boven, 1e/2e trek, horizontaal deel, uitlaatkegel ──
+    // ── ketel B-08001 (vereenvoudigde vorm): trommel boven, 1e/2e trek, horizontaal deel, uitlaatkegel ──
     // daarachter komt later de quench en de rookgasreiniging (plaats vrijgehouden)
     const bx = 1130, by = 70;
     const boilerCells = {

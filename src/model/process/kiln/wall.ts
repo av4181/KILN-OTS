@@ -1,9 +1,9 @@
 /**
  * Bekleding (refractory + isolatie + stalen mantel) als 1D-geleiding met N knopen (impliciet, Thomas-algoritme).
  * De binnenste knoop is dun (hot face), zodat de wandtemperatuur realistisch reageert (minuten), terwijl de diepere lagen
- * de lange opwarmtijden (uren) leveren die de opwarmcurves uit FD part 10 verklaren (8 h ≤ 400 °C, 50 °C/h, 100 °C/h).
+ * de lange opwarmtijden (uren) leveren die de gangbare opwarmcurves verklaren (8 h ≤ 400 °C, 50 °C/h, 100 °C/h).
  *
- * Mantelverlies aan de buitenkant volgens de tabel "Radiation losses" uit de Braindump Rotary Kiln:
+ * Mantelverlies aan de buitenkant volgens een gangbare tabel "Radiation losses":
  * warmteverlies [kJ/m²s = kW/m²] als functie van de oppervlaktetemperatuur, windstil (0 m/s), kolom 'horizontal cylinder'
  * (kiln) of 'vertical flat or cylinder' (naverbrandingskamer). Boven 550 °C: σε(T⁴−Ta⁴) + h·ΔT.
  */

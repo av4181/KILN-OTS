@@ -1,7 +1,7 @@
 # Pompklasse en ontbrekende ketelstoringen
 
 Bouwt verder op fasen 1 t/m 5 en het C&E-scherm. Alleen model en controller; geen wijzigingen aan de view.
-Referentie: K-Spice *CentrifugalPump* en *HeatExchangerStream* (lekken). Zonder storing blijven alle bestaande
+Centrifugaalpomp en warmtewisselaarlekken. Zonder storing blijven alle bestaande
 waarden exact gelijk (alle bestaande tests slagen).
 
 ## Nieuw: `src/model/process/devices/pump.ts` – CentrifugalPump

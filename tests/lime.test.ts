@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildKilnWorld } from '../src/controller/kilnWorld';
 
-describe('Kalkopslag en -dosering LSD/LSF volgens FD 02.9', () => {
+describe('Kalkopslag en -dosering LSD/LSF', () => {
   it('warme plant: lijn A doseert in stap 7, FIC-16021 in CAS van theoretische behoefte + HCl-correctie', () => {
     const w = buildKilnWorld('hot'); const p = w.plant, l = w.fgtu.lime;
     for (let t = 0; t < 600; t++) p.tick(1);
@@ -36,7 +36,7 @@ describe('Kalkopslag en -dosering LSD/LSF volgens FD 02.9', () => {
     for (let t = 0; t < 20; t++) p.tick(1);
     expect(p.dc('M-16020').pv).toBe(1);
     for (let t = 0; t < 300; t++) p.tick(1);
-    expect(L.out.hopperPct).toBeGreaterThan(15); // FD: vibrator tot LS-16010 weer product ziet
+    expect(L.out.hopperPct).toBeGreaterThan(15); // vibrator tot LS-16010 weer product ziet
     L.hopper = 0; L.inputs.bridging = true;
     for (let t = 0; t < 200; t++) p.tick(1);
     expect([...p.alarms.alarms.values()].some((a) => a.def.param === 'BLOCKAGE' && a.active)).toBe(true);

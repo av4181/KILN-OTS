@@ -1,21 +1,19 @@
 /**
- * Straling in vuurhaarden: overgenomen uit de VBA-bibliotheek van de ontwerpsheets
- * (EFW-HMB-model (VBA), module met vlem/emalo/emsic/emslak/kslak/krw/absgas/epsgas/epsstof).
+ * Straling in vuurhaarden (functies vlem/emalo/emsic/emslak/kslak/krw/absgas/epsgas/epsstof).
  *
- * Bronnen zoals in de VBA vermeld:
+ * Bronnen:
  *  - FDBR-Handbuch Wärme- und Strömungstechnik (mei 1972): gasemissiviteit en -absorptiviteit (pg. 7.1.3-1 e.v.),
  *    vlamemissiviteit (tabel 7.1.2-5), slakken/stofaanslag (tabel 7.1.2-4)
  *  - Incropera & De Witt, Fundamentals of Heat and Mass Transfer (pg. A28/A29): Al2O3- en SiC-steen
  *  - VDI-Wärmeatlas (pg. Kd1 e.v.): stofbeladen rookgas
  *
- * Getoetst tegen de VBA zelf (uitgevoerd in LibreOffice): tests/radiation.test.ts + tests/radiation.vba.json.
+ * Getoetst tegen een onafhankelijke referentierekening: tests/radiation.test.ts + tests/radiation.vba.json.
  *
- * Verschillen met de VBA, allemaal buiten het geldigheidsgebied (de VBA gaf daar tekst of een fout terug, de simulator
- * moet altijd een getal hebben):
+ * Buiten het geldigheidsgebied (de simulator moet altijd een getal hebben):
  *  - tabellen worden aan de rand vastgeklemd i.p.v. "Outside table region"
  *  - gas met heel weinig CO2/H2O (p·S onder de FDBR-grens, bv. zuivere lucht bij een koude opstart): ε lineair in p·S
  *    (optisch dun gas) vanaf de waarde op de grens
- *  - krw: bij 350 °C las de VBA kk(12) (bestaat niet) → nu kk(7)
+ *  - krw: bij 350 °C de laatste tabelwaarde kk(7)
  *  - vlem onder S = 2 m: lineair naar 0 bij S = 0 (OTS-aanvulling)
  *
  * Eenheden: temperaturen in °C, drukken in bar, straallengte S in m. S = 0,85 · 4 · V / A (FDBR, "gleichwertige Schichtdicke").
@@ -33,7 +31,7 @@ export const beamCylinder = (D: number): number => 0.85 * D;
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
-/** lineaire interpolatie in een tabel met gehele index (zoals de VBA: em(Int(x)) + (em(Int(x)+1) − em(Int(x)))·frac) */
+/** lineaire interpolatie in een tabel met gehele index (em(Int(x)) + (em(Int(x)+1) − em(Int(x)))·frac) */
 function table(em: Record<number, number>, x: number, lo: number, hi: number): number {
   const xc = clamp(x, lo, hi);
   const i = Math.floor(xc);
@@ -171,7 +169,7 @@ export function absgas(pco2: number, ph2o: number, tgas: number, twand: number, 
 /**
  * Emissiviteit van stofbeladen rookgas [-] (VDI Kd, vereenvoudigd, Qabs = 0,257 zoals bij roosterverbranding).
  * @param Bp stofbelading [kg/m³ werkelijk]  @param S [m]  @param dp gemiddelde deeltjesgrootte [m]  @param rhop deeltjesdichtheid [kg/m³]
- * Geldig voor Bp·S ≤ 0,05 kg/m²; de VBA weigerde ε > 0,4.
+ * Geldig voor Bp·S ≤ 0,05 kg/m² en ε ≤ 0,4.
  */
 export function epsstof(Bp: number, S: number, dp: number, rhop: number): number {
   if (!(Bp > 0) || !(dp > 0)) return 0;

@@ -103,7 +103,7 @@ describe('SCC-brander, lansen en noodschoorsteen', () => {
   });
 });
 
-describe('BMS-uitbreidingen (FD 02.10, BMS-beschrijving, SRS) en vergrendelingen', () => {
+describe('BMS-uitbreidingen en vergrendelingen', () => {
   it('ontsteker defect: 3 ontstekingspogingen met wachttijd, daarna TRIP + lock-out', () => {
     const w = buildKilnWorld('cold');
     w.plant.dc('M-04001').setSp(1);

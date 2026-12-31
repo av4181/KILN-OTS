@@ -5,26 +5,26 @@
  * condenseert zuur op de buiswand → corrosie. De relevante temperatuur is de wandtemperatuur aan de rookgaszijde
  * (bij een economiser ≈ voedingswatertemperatuur), niet de gastemperatuur.
  *
- * Zwavelzuur – bron: Sulfur-DewPt_2_2_1_Master.xlsm (blad Calculation, rijen 120–169); zes correlaties naast elkaar:
- *   Verhoff & Banchero (standaard, ook de waarde die de sheet als resultaat toont)
+ * Zwavelzuur – zes correlaties uit de literatuur naast elkaar:
+ *   Verhoff & Banchero (standaard)
  *       1000/T = 2,276 − 0,02943·ln pH2O − 0,0858·ln pSO3 + 0,0062·ln pH2O·ln pSO3      T in K, p in mmHg
  *   Haase & Borgmann   t = 255 + 27,6·log pH2O + 18,7·log pSO3                            t in °C, p in atm
  *   Müller             t = 203,25 + 27,6·log pH2O + 10,83·log pSO3 + 1,06·(log pSO3 + 8)^2,19   (atm; SO3 > 0,01 ppm)
  *   ZareNezhad         t = 150 + 11,664·ln pSO3 + 8,1328·ln pH2O − 0,383226·ln pSO3·ln pH2O      (mmHg)
  *   Ohtsuka            t = 20·log(SO3 [vol-%]) + 2·H2O [vol-%] + 184
  *   Martin             tabel in °F per pH2O = 20…120 mmHg, lineair geïnterpoleerd
- *   Ontwerpmarge volgens de sheet ("Per 94_NT_027"): +5 °C.
- * Zoutzuur – niet in de sheet; literatuur: Y.H. Kiang, "Predicting dewpoints of acid gases", Chem. Eng. 88 (1981):
+ *   Ontwerpmarge: +5 °C.
+ * Zoutzuur – literatuur: Y.H. Kiang, "Predicting dewpoints of acid gases", Chem. Eng. 88 (1981):
  *       1000/T = 3,7368 − 0,1591·ln pH2O − 0,0326·ln pHCl + 0,00269·ln pH2O·ln pHCl       T in K, p in mmHg
  *   (geldig ongeveer pH2O 2…760 mmHg, pHCl 10⁻⁴…10 mmHg). Te verifiëren tegen een eigen bron als die er is.
- * Water: verzadigingstemperatuur bij de partieeldruk van H2O (IAPWS-IF97, water.ts). De sheet gebruikte
- *   t[°F] = 198,6 + 31,3·ln(kg H2O/kg droog gas) (afwijking < 1 °F bij 15 % H2O).
+ * Water: verzadigingstemperatuur bij de partieeldruk van H2O (IAPWS-IF97, water.ts). Een veelgebruikte
+ *   vuistregel t[°F] = 198,6 + 31,3·ln(kg H2O/kg droog gas) wijkt < 1 °F af bij 15 % H2O.
  *
- * SO3 is geen species in thermo.ts: het volgt uit SO2 met een omzettingsgraad (in de sheet 5 % voor een gasturbine;
+ * SO3 is geen species in thermo.ts: het volgt uit SO2 met een omzettingsgraad (± 5 % voor een gasturbine;
  * in verbrandingsovens typisch 1…5 %, hoger bij katalytische oppervlakken en V2O5-houdende as). De omzetting is een
  * parameter van de verbruiker (ketel, schouw), niet van deze module.
  *
- * Wat in de sheet staat maar hier bewust ontbreekt: de verbrandingsrekening van de gasturbine en de naverbrander, de
+ * Bewust weggelaten: de verbrandingsrekening van de gasturbine en de naverbrander, de
  * SO2→SO3-omzetting in de CO- en SCR-katalysator en de reductie van SO3 door ammoniumbisulfaat (NH4HSO4) bij
  * NH3-slip. Dat zijn procesketens, geen stofeigenschappen; de ammoniumbisulfaatvorming kan later bij de SCR/SNCR komen.
  *
@@ -39,7 +39,7 @@ const fToC = (f: number): number => (f - 32) / 1.8;
 
 export type SulfuricMethod = 'verhoffBanchero' | 'haaseBorgmann' | 'muller' | 'zareNezhad' | 'ohtsuka' | 'martin';
 
-/** ontwerpmarge boven het zuurdauwpunt [K] (sheet: +5 °C / +9 °F) */
+/** ontwerpmarge boven het zuurdauwpunt [K] (+5 °C / +9 °F) */
 export const ACID_DEW_MARGIN = 5;
 
 // ── water ────────────────────────────────────────────────────────────────────────────────────────────────────────────

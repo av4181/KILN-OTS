@@ -28,12 +28,12 @@ export function buildFaceplate(app: App, tag: string): FaceplateDef | null {
   }
 }
 
-// ------------------------------------------------------------ gedeelde bouwstenen (DeltaV Live faceplate)
+// ------------------------------------------------------------ gedeelde bouwstenen (faceplate)
 function head(app: App, tag: string): HTMLElement {
   return h('div', { class: 'fpl-head' }, h('div', { class: 'fpl-tag' }, tag), h('div', { class: 'fpl-desc' }, app.plant.mod(tag)?.description ?? ''));
 }
 
-/** vijf ronde snelkoppelingen onder in het faceplate: detail, primary control, Control Studio, Process History View, alarmen bevestigen */
+/** vijf ronde snelkoppelingen onder in het faceplate: detail, primary control, configuratie, Trend History, alarmen bevestigen */
 function shortcuts(app: App, tag: string, opts: { detail?: boolean } = {}): HTMLElement {
   const btn = (icon: string, title: string, f: (() => void) | null) => {
     const b = h('button', { class: 'fpl-sc', title, disabled: !f, onclick: f ?? undefined });
@@ -43,8 +43,8 @@ function shortcuts(app: App, tag: string, opts: { detail?: boolean } = {}): HTML
   return h('div', { class: 'fpl-shortcuts' },
     btn('detail', opts.detail ? 'Open the module’s detail display' : 'No detail display for this module', opts.detail ? () => app.openDetail(tag) : null),
     btn('primary', 'Open the module’s primary control display', () => app.gotoModule(tag)),
-    btn('studio', 'Open the module in Control Studio (not available for operators)', null),
-    btn('phv', 'Open Process History View (chart + events)', () => app.openPhv({ module: tag })),
+    btn('studio', 'Open the module configuration (engineering only, not available for operators)', null),
+    btn('phv', 'Open Trend History (chart + events)', () => app.openPhv({ module: tag })),
     btn('ack', 'Acknowledge all alarms visible in the faceplate', () => { app.alarms.ackMany(app.alarms.forModule(tag).map((a) => a.id)); app.flag('acked'); }),
   );
 }
@@ -131,7 +131,7 @@ function discreteFaceplate(app: App, d: DiscreteDevice): View {
 }
 
 
-// ------------------------------------------------------------ motor / pomp (DeltaV Live: STOP/START, LOCAL/REMOTE, Modelock Override, states)
+// ------------------------------------------------------------ motor / pomp (STOP/START, LOCAL/REMOTE, Modelock Override, states)
 function motorFaceplate(app: App, d: DiscreteDevice): View {
   const act = (f: () => { ok: boolean; reason?: string }) => { const r = f(); if (!r.ok) toast(r.reason ?? 'Write rejected', 'error'); app.flag(`sp:${d.tag}`); };
   const title = h('div', { class: 'mfp-state' });
@@ -421,7 +421,7 @@ export function buildMotorDetail(app: App, tag: string): View {
   };
 }
 
-// ------------------------------------------------------------ detail van een PID: Tuning (DeltaV Live: Gain, Reset, Rate, filters, limieten, structuur)
+// ------------------------------------------------------------ detail van een PID: Tuning (Gain, Reset, Rate, filters, limieten, structuur)
 export function buildPidDetail(app: App, tag: string): View {
   const p = app.plant.pid(tag);
   const r = (k: string, v: string): HTMLElement => h('tr', null, h('td', { class: 'k' }, k), h('td', { class: 'v' }, v));

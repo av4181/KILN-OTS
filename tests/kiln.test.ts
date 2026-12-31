@@ -4,7 +4,7 @@ import { shellLoss, Wall, DENSE_REFRACTORY, INSULATING, STEEL } from '../src/mod
 import { DESIGN } from '../src/model/process/plant/design';
 import { FuelLibrary } from '../src/model/process/thermo/fuel';
 
-describe('kiln-ontwerp (OPLEIDING Rotary kiln incineration systems, Braindump)', () => {
+describe('kiln-ontwerp (vuistregels rotary kiln)', () => {
   it('Brunner-voorbeeld: 8 ft × 25 ft, 45°, 2,39°, 1,25 rpm → 12,5 min', () => {
     expect(brunnerResidence(45, 1, 25, 2.39, 1.25, 8)).toBeCloseTo(12.5, 0);
   });
@@ -17,7 +17,7 @@ describe('kiln-ontwerp (OPLEIDING Rotary kiln incineration systems, Braindump)',
       expect((th - Math.sin(th)) / (2 * Math.PI)).toBeCloseTo(f, 6);
     }
   });
-  it('referentie-kiln voldoet aan de braindump-criteria', () => {
+  it('referentie-kiln voldoet aan de ontwerpvuistregels', () => {
     const k = DESIGN.kiln;
     expect(k.L / k.D).toBeGreaterThanOrEqual(4);
     expect(k.L / k.D).toBeLessThanOrEqual(5);
@@ -39,7 +39,7 @@ describe('kiln-ontwerp (OPLEIDING Rotary kiln incineration systems, Braindump)',
 });
 
 describe('bekleding en mantelverlies', () => {
-  it('mantelverlies volgens de braindump-tabel (horizontale cilinder)', () => {
+  it('mantelverlies volgens de tabel (horizontale cilinder)', () => {
     expect(shellLoss(200, 'horizontal')).toBeCloseTo(3.061, 2);
     expect(shellLoss(300, 'vertical')).toBeCloseTo(7.369, 2);
     expect(shellLoss(700, 'horizontal')).toBeGreaterThan(27.185);
@@ -53,7 +53,7 @@ describe('bekleding en mantelverlies', () => {
     expect(w.tShell).toBeGreaterThan(100);
     expect(w.tShell).toBeLessThan(300);
   });
-  it('opwarmtijd: lege bekleding heeft uren nodig (opwarmcurves FD part 10)', () => {
+  it('opwarmtijd: lege bekleding heeft uren nodig (gangbare opwarmcurves)', () => {
     const w = new Wall(10, [DENSE_REFRACTORY(0.25, 3), INSULATING(0.05), STEEL(0.03)], 'horizontal', 1.2);
     for (let i = 0; i < 3600; i++) w.step(10 * 15, 1); // 15 kW/m²
     expect(w.T[w.nodes - 2]).toBeLessThan(200); // diepere lagen nog koud na 1 h

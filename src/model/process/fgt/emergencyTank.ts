@@ -1,6 +1,6 @@
 /**
  * Noodwatertank T-12001: staat onder persluchtdruk (via V-12101, PIAS-12011) en hoog genoeg boven de
- * quench (noot 2) zodat het water zonder pomp naar T-12002 loopt via XV-12001 / XV-12002 (beide FC). Vullen met
+ * quench zodat het water zonder pomp naar T-12002 loopt via XV-12001 / XV-12002 (beide FC). Vullen met
  * industriewater (V-12401). PSV-12001 begrenst de druk.
  *
  *   debiet = Q_max·klep·√((p_g + ρ·g·h·1e-5) / p_ref)        p_g = overdruk boven het water [barg]

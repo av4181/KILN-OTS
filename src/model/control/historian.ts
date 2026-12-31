@@ -1,6 +1,6 @@
 /**
  * Eenvoudige historian: elke 2 gesimuleerde seconden wordt van alle geregistreerde
- * parameters één sample bewaard (module 11: Process History View).
+ * parameters één sample bewaard (Trend History).
  */
 export interface HistParam {
   path: string; // bv. FIC-102/PID1/PV.CV

@@ -269,4 +269,4 @@ export function oxidationEta(o2: number, demand: number, tC: number, mix = 0.98,
   return Math.min(1, Math.max(0, mix * s * fT));
 }
 
-// Gas- en wandstraling: zie radiation.ts (FDBR-correlaties uit de ontwerp-VBA).
+// Gas- en wandstraling: zie radiation.ts (FDBR-correlaties).

@@ -1,14 +1,13 @@
 /**
- * Reststoffen achter het doekenfilter (P&ID "Reactor and residue"):
+ * Reststoffen achter het doekenfilter:
  *   T-10001 baghouse bottom ash hopper – ontvangt het filterstof van de BHF-transporteurs via draaischuif
  *           V-10003; LS-10001 (hoog) en LS-10002 (laag); elektrische verwarming E met TS-10001.
  *   F-10002 + V-10002: blaast residu (met onverbruikte kalk/soda) terug in R-10001 (via V-10102).
  *   F-10001 + V-10001: pneumatisch transport naar T-10002 fly ash storage silo.
- *   (De titelstrook noemt F-10001 de recirculatieblower, maar de leidingen en de interlocks – LSH-10003 op M-10004/M-10001,
- *   LSL-10002 op M-10005 – tonen F-10001 → silo en F-10002 → reactor; de OTS volgt de leidingen.)
+ *   (Interlocks: LSH-10003 op M-10004/M-10001, LSL-10002 op M-10005.)
  *   T-10002 – weging WT-10001, radar LT-10004, LS-10003 (hoog), filter met cleaning controller, uitlaad via
  *           de bodemontlader (M-10006/M-10007), V-10501, XV-10001 en de laadbalg (M-10008) naar een vrachtwagen.
- * Afmetingen staan niet op de P&ID (OTS-aannames in projects.ts). Alleen fysica: wat wanneer draait beslist het DCS.
+ * Afmetingen: OTS-aannames in projects.ts. Alleen fysica: wat wanneer draait beslist het DCS.
  */
 import { SOLIDS, solidsTotal, zeroSolids, type Solids } from './stream';
 

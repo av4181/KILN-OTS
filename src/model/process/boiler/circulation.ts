@@ -10,18 +10,15 @@
  *  - Denaeyer, "Berekeningsgegevens voor gedwongen omloop-circulatie" (1968, naar Ledinegg)
  *      circulatiegetal (2), mengenthalpie (3), verdampingslengte (6), drukverliezen (8–16), stuwkracht (17),
  *      smoordiafragma's (19–22), pompvermogen (24)
- *  - 504.MAST.01.01 Natural_Circulation_calculation.xls (blad 4807NAT): zelfde opbouw, λ volgens Hopf voor alle
- *      segmenten, gemiddelde dichtheid als rekenkundig gemiddelde van in- en uitlaat
- *  - 23-04-2015…Natural_Circulation.AL_NOURAN.xls: resultaten van een extern programma (PPSD); gebruikt als
- *      plausibiliteitscontrole (circulatiegetal stijgt bij dalende last: 20 → 23 → 28 → 33 bij 120/100/75/60 %)
+ *  - plausibiliteit: het circulatiegetal stijgt bij dalende last (± 20 → 23 → 28 → 33 bij 120/100/75/60 %)
  *
  * Model:
  *  - homogene tweefasestroming (Gericke: geschikt bij de lage dampgehaltes van natuurlijke circulatie)
  *  - per segment: Δp = g·ρ̄·h + ½·(ṁ/S)²·[λ/d·∫v dx + ζ_in·v_in + ζ_bocht·v̄ + ζ_uit·v_uit] + (ṁ/S)²·(v_uit − v_in)
  *    ρ̄ = gemiddelde van 1/v over het segment (Gericke gl. 16), of het rekenkundig gemiddelde van in- en uitlaat
- *    (zoals de sheet 4807NAT) met density: 'arithmetic'
+ *    met density: 'arithmetic'
  *  - wrijvingsfactor: eenfasig hydraulisch ruw (Colebrook, k = 0,03 mm, Gericke gl. 4), tweefasig Hopf
- *    λ = 0,01·(K̄/d)^0,314 met K̄ = 1,5 (Gericke gl. 5); met friction: 'hopf' overal Hopf (zoals 4807NAT)
+ *    λ = 0,01·(K̄/d)^0,314 met K̄ = 1,5 (Gericke gl. 5); met friction: 'hopf' overal Hopf
  *  - warmte per segment met verdeling over de lengte: uniform, of exponentieel volgens het gasverloop in gelijk- of
  *    tegenstroom (Gericke gl. 20/37, verhouding Θ1/Θ2 van de temperatuurverschillen)
  *  - onderkoeling in de valpijp door het voedingswater (Denaeyer gl. 3): h₁ = h' − (h' − h_vw)·D/G
@@ -38,7 +35,7 @@ export const G_ACC = 9.80665;
 // wrijving en hulpformules
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-/** Hopf, tweefasig, hydraulisch ruw: λ = 0,01·(K̄/d)^0,314 (K̄ = 1,5; d in m → 0,01136·d^−0,314 zoals in 4807NAT) */
+/** Hopf, tweefasig, hydraulisch ruw: λ = 0,01·(K̄/d)^0,314 (K̄ = 1,5; d in m → 0,01136·d^−0,314) */
 export const lambdaHopf = (d: number, K = 1.5): number => 0.01 * (K / d) ** 0.314;
 /** Colebrook, eenfasig hydraulisch ruw: 1/√λ = 1,14 − 2·lg(k/d) */
 export const lambdaRough = (d: number, k = 0.03e-3): number => (1.14 - 2 * Math.log10(k / d)) ** -2;

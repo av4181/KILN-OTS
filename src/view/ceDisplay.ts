@@ -1,6 +1,5 @@
 /**
- * Cause & effect display (zoals de "Cause and effect display" van een DCS/SIS-engineeringstation, en K-Spice
- * CauseAndEffectChart).
+ * Cause & effect display (zoals de "Cause and effect display" van een DCS/SIS-engineeringstation).
  *
  * Links de matrix: per oorzaak de live toestand, de toelichting (meetwaarde en grens) en het kruis per effect; de
  * first-out per effect; onderaan de toestand van elk effect. Rechts de uitleg bij de geselecteerde oorzaak of het

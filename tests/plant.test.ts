@@ -23,7 +23,7 @@ describe('normaal bedrijf (OXI, 3000 kg/h vast afval + 300 kg/h HiCal in de SCC)
     expect(k.kilnOutT).toBeGreaterThan(900);
     expect(k.kilnOutT).toBeLessThan(1250);
     expect(k.sccT).toBeGreaterThan(1050);
-    expect(k.sccResidence).toBeGreaterThan(2); // braindump: min. 2 s in de effectieve zone
+    expect(k.sccResidence).toBeGreaterThan(2); // ontwerpregel: min. 2 s in de effectieve zone
     expect(p.sccCompliant(1050)).toBe(true);
     expect(k.sccO2wet).toBeGreaterThan(4);
     expect(k.sccO2wet).toBeLessThan(13);

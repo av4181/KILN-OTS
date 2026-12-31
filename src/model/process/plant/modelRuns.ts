@@ -1,6 +1,6 @@
 /**
  * Begintoestanden (initial conditions) voor het procesmodel, met de tijdelijke basisregeling.
- * Later vervangen door IC's/snapshots van de OTS (zoals de scenario-engine in HDPE-OTS).
+ * Later vervangen door IC's/snapshots van de OTS.
  */
 import { RotaryKilnPlant } from './plant';
 import { BasicControl } from './basicControl';

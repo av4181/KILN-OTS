@@ -1,5 +1,5 @@
 /**
- * Functieblokbibliotheek naar de K-Spice "Control" en "Logic" modules (zelfde namen, zelfde gedrag waar zinvol).
+ * Functieblokbibliotheek: regel- en logicablokken met gangbare namen.
  *
  * Een functieblok is gewone data: type, parameters, toestand en uitgangen. Daardoor gaat het vanzelf mee in een
  * snapshot en kan een volledige regelstrategie als JSON beschreven worden (zie diagram.ts).
@@ -27,7 +27,7 @@ export interface FbInstance {
 }
 
 export interface FbSpec {
-  /** K-Spice-categorie */
+  /** categorie (regeling of logica) */
   group: 'Logic' | 'Latch' | 'Timer' | 'Compare' | 'Math' | 'Signal' | 'Select';
   description: string;
   /** benoemde ingangen; ingangen die niet bedraad zijn, krijgen de standaardwaarde */
@@ -123,7 +123,7 @@ const arith = (op: string, a: number, b: number): number => {
   }
 };
 
-/** alle bloktypes; de sleutel is de K-Spice-modulenaam */
+/** alle bloktypes; de sleutel is de bloknaam */
 export const FB_TYPES: Record<string, FbSpec> = {
   // ------------------------------------------------------------------ logica
   And: gate('AND', 'Waar als alle ingangen waar zijn'),

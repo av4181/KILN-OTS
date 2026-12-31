@@ -1,5 +1,5 @@
 /**
- * Fase 2 naar K-Spice: standaardstoringen per toesteltype (kleppen, transmitters), ketel- en doekenfilterstoringen,
+ * Fase 2: standaardstoringen per toesteltype (kleppen, transmitters), ketel- en doekenfilterstoringen,
  * storingsbeheer met vertraging en ramp, terugkoppelblokken voor hulpsystemen en stationariteitsbewaking.
  */
 import { describe, expect, it } from 'vitest';

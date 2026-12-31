@@ -1,15 +1,14 @@
 /**
- * B-02001 – steunbrander kiln met brandstoftrein en BMS-veldinstrumenten, volledig overgenomen uit
- * thermal-oxidizer-ots (TO-101): dubbele blokkleppen met ontluchting (double block & bleed), regelklep, waakvlam met eigen
+ * B-02001 – steunbrander kiln met brandstoftrein en BMS-veldinstrumenten:
+ * dubbele blokkleppen met ontluchting (double block & bleed), regelklep, waakvlam met eigen
  * blokkleppen, HEI-ontsteker, twee vlamscanners en het tussenvolume voor de valve proving (EN 746-2).
  *
  *   PCV ─► PT-05001 ─► XV-05001A ─┬─ XV-05001B ─► FV-05001 ─► PT-05002 ─► B-02001
  *                                 └─ XV-05001C (vent)   PT-05004 = tussendruk (VPS)
  *   pilot: XV-05002A ─┬─ XV-05002B ─► waakvlam (+ instrumentlucht PT-05003) ; XMR-05011 ; BE-05011A/B
  *
- * VOORLOPIGE TAGS: P&ID (RK burner fuel feeding) is niet aangeleverd. De 05xxx-nummers volgen de nummering van de
- * kiln-P&ID's maar zijn OTS-toewijzingen. stookt de steunbranders op lichte stookolie (LFO); dit
- * model gebruikt – zoals TO-101 – aardgas tot P&ID beschikbaar zijn.
+ * VOORLOPIGE TAGS: de 05xxx-nummers volgen de nummering van de kiln maar zijn OTS-toewijzingen. De installatie stookt
+ * de steunbranders op lichte stookolie (LFO, oilSkid.ts); dit gasmodel blijft beschikbaar als alternatief.
  *
  * Verbrandingslucht: de brander neemt een deel van de primaire lucht van F-02001 (na TCV-02001 / FT-02001) door het
  * branderregister in het frontpaneel (aanname: in verhouding met het gas, λ ≈ 1,3, minimaal koellucht, maximaal
@@ -46,7 +45,7 @@ export interface BurnerSkidCfg {
 }
 
 export const B02001_CFG: BurnerSkidCfg = {
-  designKW: 6000, // PD: steunbrander kiln 6 MW
+  designKW: 6000, // steunbrander kiln 6 MW
   pSupply: psig(120),
   pcvSet: psig(20),
   xvCv: 160,
@@ -62,7 +61,7 @@ export const B02001_CFG: BurnerSkidCfg = {
   coolNm3h: 600,
 };
 
-/** gasleiding: klep(pen) in serie met een brandernozzle (kwadratische drukval) – zoals TO-101 */
+/** gasleiding: klep(pen) in serie met een brandernozzle (kwadratische drukval) */
 class GasLine {
   pMid = P_ATM;
   private kN: number;
@@ -126,7 +125,7 @@ export class BurnerSkid implements Malfunctional {
   pChamber = P_ATM;
   /** onverbrand gas dat zonder vlam de kiln in ging [kg] (instructeur) */
   unburntKg = 0;
-  // malfuncties op installatieniveau (zoals TO-101)
+  // malfuncties op installatieniveau
   ngPressureLoss = 0;
   ngPcvFailOpen = false;
   ngPcvFailClosed = false;
@@ -154,7 +153,7 @@ export class BurnerSkid implements Malfunctional {
       designAir: cfg.registerNm3h / NM3_PER_KMOL / 3600,
       pilotMin: (cfg.pilot.minNm3h / NM3_PER_KMOL / 3600) * mw,
     });
-    // transmitters (ruis als fractie van het bereik, zoals in TO-101)
+    // transmitters (ruis als fractie van het bereik)
     const s = (tag: string, desc: string, unit: string, lo: number, hi: number, tau: number, noise: number): void => {
       this.meas[tag] = new Transmitter(tag, desc, unit, lo, hi, tau, noise * (hi - lo), lo);
     };
@@ -201,7 +200,7 @@ export class BurnerSkid implements Malfunctional {
     const regNm3h = clamp(ngNm3h * this.cfg.afr * this.cfg.lambda, this.cfg.coolNm3h, this.cfg.registerNm3h);
     this.airK = Math.min(Math.max(0, i.airKgs) / airMw, regNm3h / NM3_PER_KMOL / 3600);
     const airKgs = this.airK * airMw;
-    // vlamtoestand (flame.ts, overgenomen van TO-101)
+    // vlamtoestand (flame.ts)
     const f = this.ngFuel();
     this.burner.step(dt, {
       fuel: f, mainKgs: this.ngFlowK * this.ng.mw, pilotKgs: this.pilotFlowK * this.pilot.mw, pilotAirKmol: this.pilotAirK,
@@ -229,7 +228,7 @@ export class BurnerSkid implements Malfunctional {
     return { gas: { n, h }, airKgs, fuelKgs, qFire, pilotAirKgs: iaKgs };
   }
 
-  /** drukopbouw tussen de blokkleppen (valve proving, PT-05004) – identiek aan TO-101 */
+  /** drukopbouw tussen de blokkleppen (valve proving, PT-05004) */
   private stepVps(dt: number): void {
     const T = this.ng.T, mw = this.ng.mw, V = this.cfg.vpsVolume;
     const rho = (p: number): number => (p * mw) / (RJ * T);

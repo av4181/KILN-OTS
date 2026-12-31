@@ -3,11 +3,11 @@ import { fmt, h, s } from './dom';
 import { pClass } from './alarmUi';
 
 /**
- * Grafische objecten (dynamos) in DeltaV Operate/Live-stijl: transmitters als hexagon (debiet), pil (druk),
+ * Grafische objecten (dynamos) in DCS-stijl: transmitters als hexagon (debiet), pil (druk),
  * pijl (temperatuur) of rechthoek (niveau/overig); regelaars als P/S/O-blok met modeletter; kleppen, pompen en
  * sequenties als symbolen. Kleurconventie: zie dv.css.
  *
- * Kader rond een GEM (DeltaV Live, white paper "DeltaV Alarm Operations"): de kaderkleur volgt het hoogste actieve
+ * Kader rond een GEM: de kaderkleur volgt het hoogste actieve
  * alarm – rood = CRITICAL, geel = WARNING, paars = ADVISORY – en knippert zolang het alarm niet bevestigd is.
  * Zonder alarm een BLAUW kader bij een abnormale toestand: mode ≠ normale mode (MODE.TARGET/ACTUAL ≠ MODE.NORMAL),
  * interlock of permissive actief, bypass, of een actief maar gesuppresseerd alarm. Normaal: geen kader. Bij een
@@ -52,7 +52,7 @@ export function base(app: App, tag: string, cls: string, x: number, y: number, w
       const p = a.def.param.toUpperCase();
       mark.textContent = p.includes('HI') ? '▲H' : p.includes('LO') ? '▼L' : p.includes('DEV') ? '◆D' : '!';
       mark.classList.remove('hidden');
-      // DeltaV Live: rond alarmicoon bij het object (rood ✕ = kritiek, geel ! = waarschuwing, blauw i = advisory)
+      // rond alarmicoon bij het object (rood ✕ = kritiek, geel ! = waarschuwing, blauw i = advisory)
       ico.className = `gico ${a.def.priority.toLowerCase()}${a.active ? '' : ' inact'}`;
       ico.textContent = a.def.priority === 'CRITICAL' ? '✕' : a.def.priority === 'WARNING' ? '!' : 'i';
     } else if (app.alarms.suppressedActive(tag)) {
@@ -152,7 +152,7 @@ const DIR_ROT: Record<FlowDir, number> = { right: 0, down: 90, left: 180, up: 27
 const DC_MODE: Record<string, string> = { AUTO: 'AU', CAS: 'CA', MAN: 'MA', OOS: 'OS', LO: 'LO' };
 
 /**
- * Symbool van een machine (DeltaV Live): pomp = cirkel met een driehoek in de stroomrichting, ventilator = cirkel met
+ * Symbool van een machine: pomp = cirkel met een driehoek in de stroomrichting, ventilator = cirkel met
  * schoepen, motor (bv. kilnaandrijving) = cirkel met de letter M. Lopend = groen, stil = donker.
  */
 function machineSvg(kind: MachineKind, dir: FlowDir, size = 40): { svg: SVGElement; body: SVGElement } {
@@ -197,7 +197,7 @@ export function motorGem(app: App, tag: string, x: number, y: number, kind: Mach
 }
 
 /**
- * Pomp of ventilator ÍN een leiding (DeltaV Live): gecentreerd op het leidingpunt (cx, cy), de aanvoer- en de
+ * Pomp of ventilator ÍN een leiding: gecentreerd op het leidingpunt (cx, cy), de aanvoer- en de
  * afvoerleiding lopen erdoor; `dir` = stroomrichting. Kader (alarm/abnormaal) rond het symbool, modetekst bij abnormaal.
  */
 export function lineMachineGem(app: App, tag: string, cx: number, cy: number, kind: 'pump' | 'fan', dir: FlowDir, opts: { label?: 'above' | 'below' | 'left' | 'right' } = {}): Gem {
@@ -254,7 +254,7 @@ export function pidGem(app: App, tag: string, x: number, y: number): Gem {
   };
 }
 
-/** Selector (ISEL-achtig symbool uit DeltaV Live): SEL-blok met modus-badge (M = manual, A = auto, O = OOS) en schakelaar naar de gekozen tak */
+/** Selector (selectorsymbool): SEL-blok met modus-badge (M = manual, A = auto, O = OOS) en schakelaar naar de gekozen tak */
 export function selectorGem(app: App, tag: string, x: number, y: number, branches: [string, string] = ['Cr', 'Zg']): Gem {
   const d = app.plant.dc(tag);
   const { el, mark, setAlarm } = base(app, tag, 'gem-sel', x, y, 130, 86);
@@ -387,7 +387,7 @@ export function lineControlValveGem(app: App, ref: string, cx: number, cy: numbe
 }
 
 /**
- * Niveau-indicatie zoals in de HDPE OTS: smal staand rechthoekje met donkerblauwe vulling volgens het niveau en het
+ * Niveau-indicatie: smal staand rechthoekje met donkerblauwe vulling volgens het niveau en het
  * percentage eronder (dv.css .vlvl). Klik opent de faceplate van `tag` (de niveaumeting of -regelaar).
  */
 export function levelGem(app: App, tag: string, x: number, y: number, ht: number, pct: () => number): Gem {

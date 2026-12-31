@@ -9,8 +9,8 @@
  * "Verborgen" stoom (bv. de dampbellen in de stijgpijpen van een ketel) neemt volume in zonder in het vat te zitten
  * en duwt het niveau omhoog (hiddenSteam).
  *
- * Geometrie: liggend of staand cilindrisch vat met korfboogbodems (torisferisch), volgens de sheet
- * 101.MAST Steam_Drum_dimensions: bodemvolume 0,1298·Di³, bodemhoogte 0,26·De + 3,5·s.
+ * Geometrie: liggend of staand cilindrisch vat met korfboogbodems (torisferisch):
+ * bodemvolume 0,1298·Di³, bodemhoogte 0,26·De + 3,5·s.
  */
 import * as W from '../thermo/water';
 
@@ -71,9 +71,9 @@ export interface VesselGeometry {
   heads?: 'torispherical' | 'flat';
 }
 
-/** volume van één korfboogbodem [m³] (sheet: 0,1298·Di³) */
+/** volume van één korfboogbodem [m³] (0,1298·Di³) */
 export const headVolume = (Di: number): number => 0.1298 * Di ** 3;
-/** hoogte van een korfboogbodem [m] (sheet: 0,26·De + 3,5·s) */
+/** hoogte van een korfboogbodem [m] (0,26·De + 3,5·s) */
 export const headHeight = (De: number, s: number): number => 0.26 * De + 3.5 * s;
 
 /** oppervlakte van een cirkelsegment (straal r) tot hoogte h vanaf de bodem */

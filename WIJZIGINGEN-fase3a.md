@@ -8,7 +8,7 @@ zijn ongewijzigd. K1–K6 blijven TypeScript; K7 (rondleiding warme installatie)
 Elke voorwaarde en actie van een scenario was een stukje TypeScript. Een nieuw scenario, of een scenario voor een
 andere installatie, vroeg dus programmeerwerk. Nu is een scenario een bestand dat een procesingenieur of instructeur
 kan schrijven en aanpassen: teksten, acties bij de start van een stap en voorwaarden als korte uitdrukkingen op tags.
-Dit is de tegenhanger van de K-Spice-scenarioscripts (MCL), bovenop de opstartgids die al bestond.
+Een scriptformaat voor scenario's, bovenop de opstartgids die al bestond.
 
 ## Een stap in het script
 

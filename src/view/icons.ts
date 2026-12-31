@@ -1,4 +1,4 @@
-/** Eenvoudige DeltaV Live-achtige werkbalkpictogrammen (inline SVG, 20 px). */
+/** Eenvoudige werkbalkpictogrammen (inline SVG, 20 px). */
 const wrap = (inner: string) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
 export const ICONS: Record<string, string> = {
   generic: wrap('<rect x="5" y="5" width="14" height="14"/>'),

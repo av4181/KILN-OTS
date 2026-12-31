@@ -2,7 +2,7 @@ import { LevelCurve, totalVolume, type VesselGeom } from '../core/geometry';
 import { G, clamp } from '../core/units';
 import { solveLinear } from '../../core/roots';
 
-/** Gemeenschappelijke malfunctie-interface: elke module meldt zijn eigen fouten (zoals in de D-SPICE docs). */
+/** Gemeenschappelijke malfunctie-interface: elke module meldt zijn eigen fouten. */
 export interface MalfunctionDef {
   id: string;
   label: string;
@@ -19,7 +19,7 @@ export interface Malfunctional {
   getMalfunction(id: string): number;
 }
 
-/** Drukknoop (PressNode.pdf): volume + modulus bepaalt de compressibiliteit voor de solver. */
+/** Drukknoop: volume + modulus bepaalt de compressibiliteit voor de solver. */
 export class PressNode implements Malfunctional {
   p: number; // Pa
   /** leidingvolume [m³] */
@@ -62,7 +62,7 @@ export class PressNode implements Malfunctional {
 }
 
 /**
- * Open (atmosferisch) vat – TwoPhaseVessel.pdf met opgelegde druk. Vloeistofniveau levert hydrostatische druk aan de
+ * Open (atmosferisch) vat met opgelegde druk. Vloeistofniveau levert hydrostatische druk aan de
  * nozzles; het gasvolume blijft op de opgelegde druk (vent open). Niveau ↔ volume via de vatgeometrie.
  */
 export class OpenVessel extends PressNode {
@@ -133,7 +133,7 @@ export function orifice(av: number, rho: number, dp: number, dPcross = 1000, kfg
 }
 
 /**
- * Netwerksolver (PressNode.pdf / Valve.pdf: kfgmx, delP). Eén gelineariseerde, volledig impliciete stap:
+ * Netwerksolver. Eén gelineariseerde, volledig impliciete stap:
  *   Kcomp_i · δP_i/dt = Σ_in (m_k + g_k(δP_from − δP_to)) − Σ_out (…) − lek_i
  * De lineaire matrix wordt direct opgelost (core/roots solveLinear, Gauss) – netwerken zijn klein.
  */

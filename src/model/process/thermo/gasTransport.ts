@@ -2,14 +2,14 @@
  * Transporteigenschappen van rookgas (dynamische viscositeit η, warmtegeleiding λ, Prandtl) voor de
  * warmteoverdrachtsberekeningen van de ketel.
  *
- * Port van de VBA-module "Gassen" uit Heat_Transfer_Calculation.xlsm:
+ * Opbouw:
  *  - η en λ per component als polynoom in t [°C] (gegevens Nederlandse Gasunie / VDI / Perry)
  *  - η van het mengsel volgens Herning-Zipperer:  η = Σ xᵢ·√Mᵢ·ηᵢ / Σ xᵢ·√Mᵢ
  *  - λ van het mengsel volgens Wassiljewa met Mason-Saxena (VDI Da29):  λ = Σ xᵢ·λᵢ / Σⱼ xⱼ·Φᵢⱼ
- * De VBA gebruikte de polynomen tot 1600 °C (η) en 1200 °C (λ) en schakelde daarboven over op een
- * correspondentietoestandsformule; hier worden de polynomen doorgetrokken (afwijking < 3 % tot 1600 °C).
+ * De polynomen gelden tot 1600 °C (η) en 1200 °C (λ); daarboven is een
+ * correspondentietoestandsformule gebruikelijk, hier worden de polynomen doorgetrokken (afwijking < 3 % tot 1600 °C).
  *
- * Aanvullingen voor de species van thermo.ts die de VBA-polynomen niet had (OTS-schatting, klein aandeel in rookgas):
+ * Aanvullingen voor de species van thermo.ts zonder polynoom (OTS-schatting, klein aandeel in rookgas):
  * η van HCl en CH4; HF krijgt de waarden van HCl; roet (C) telt niet mee.
  *
  * cp en ρ komen uit thermo.ts (Shomate per species, ideaal gas), zodat warmteoverdracht en energiebalans dezelfde

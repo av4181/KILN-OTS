@@ -3,16 +3,16 @@
  *
  *   M-14001   HS-motor (6 kV, 355 kW, frequentieregelaar). SIC-14001 = toerentalregeling van de VSD; het setpunt komt in
  *             cascade van PIC-02006 (kilndruk). S/SP/EL/EA-14001: start/stop, toerentalsetpunt, belasting en VSD-alarm.
- *             Elektrische gegevens zoals de reactorpompen in de HDPE-OTS (II-/JI-tags): II-14001 stroom, JI-14001 vermogen,
+ *             Elektrische gegevens (II-/JI-tags): II-14001 stroom, JI-14001 vermogen,
  *             EI-14001 motorspanning; daarnaast SI-14001 toerental (SE-14001).
  *   Bewaking  TIA-14001 lager motorzijde, TIA-14002 lager ventilatorzijde (H/HH), VIA-14001/14002 trillingen,
  *             TE-14003 wikkeling (TIA-14003, OTS-alarmen). HH → motortrip (3 s).
  *   HS-startregel  na een stop: max. 3 starts per uur koud, 2 per uur warm (wikkeling > T_omg + ½·ΔT_n) → "restart inhibit".
- *   PIA-14001 zuigdruk ID-fan (LL).  (De P&ID noemt de zuigdruk en de schouwdruk allebei PI-14001: hier PIA-14001 / PI-14001.)
+ *   PIA-14001 zuigdruk ID-fan (LL).  (Zuigdruk PIA-14001, schouwdruk PI-14001.)
  *
  *   Schouw    FI-14001 debiet, AI-14001 stof, TI-14001, PI-14001, AI-14002 TOC, AI-14003 O2, AI-14004 CO, AI-14005 SO2,
- *             AI-14006 HCl, AICA-14007 NOx (→ ammoniakinjectie P&ID, niet in het model), AI-14008 H2O, AI-14009 HF,
- *             AI-14010 Cd+Tl, AI-14011 Hg, AI-14012 Sb/As/Pb/Cr/Co/Cu/Mn/Ni/V (P&ID: ook AI-14011).
+ *             AI-14006 HCl, AICA-14007 NOx (→ ammoniakinjectie, niet in het model), AI-14008 H2O, AI-14009 HF,
+ *             AI-14010 Cd+Tl, AI-14011 Hg, AI-14012 Sb/As/Pb/Cr/Co/Cu/Mn/Ni/V.
  *             Emissies in mg/Nm³ droog bij de referentie-O2 van het FGT-model.
  */
 import type { Plant } from '../model/control/plant';

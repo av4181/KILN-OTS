@@ -1,11 +1,10 @@
 /**
- * Terugkoppeling van hulpsystemen die niet fysisch gemodelleerd zijn, naar K-Spice BinaryFeedback, AnalogFeedback,
- * AnalogResponse en ResponseEmulator.
+ * Terugkoppeling van hulpsystemen die niet fysisch gemodelleerd zijn (binaire en analoge terugmelding, responsemulator).
  *
  * Voorbeelden in een verbrandingsinstallatie: smeeroliepomp van de ID-fan, koelwaterpomp van de ovenkop,
  * instrumentenluchtcompressor, rolpoortaandrijving, hydrauliekunit van een schuif. De DCS geeft een commando; het
  * blok geeft de terugmelding "in bedrijf" na een looptijd en eventueel een analoge waarde (druk, stroom, stand) met
- * een eerste-orde verloop. Zo kan een nieuwe klant volledig bediend worden zonder elk hulpsysteem te modelleren.
+ * een eerste-orde verloop. Zo kan een nieuwe installatie volledig bediend worden zonder elk hulpsysteem te modelleren.
  *
  * Standaardstoringen: start niet, trip (vergrendeld tot het commando wegvalt), terugmelding weg (draait wel, DCS ziet
  * het niet), afwijking van de analoge waarde, trage reactie.

@@ -15,7 +15,7 @@ export interface EmStep {
 }
 
 /**
- * Equipment Module (module 14): geprogrammeerde sequentie STARTUP / SHUTDOWN.
+ * Equipment Module: geprogrammeerde sequentie STARTUP / SHUTDOWN.
  * Zet onderliggende control modules in CAS. Faceplate: Target (SP), PV, State, Time, Error, Max Time Expired.
  */
 export class EquipmentModule implements SimModule {

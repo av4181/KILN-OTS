@@ -1,5 +1,5 @@
 /**
- * L3-displays (DeltaV Live-stijl) voor de P&ID:
+ * L3-displays:
  *   LANCES     – "RK & SCC lances feeding": L-02001 (RK LCV), L-04001 (SCC LCV), L-02002 (RK pasteus)
  *   SCC        – "SCC + deashing": I-04001, F-04001, noodschoorsteen XV-04001, C-04001 natte ontslakker
  *   RKBURNER   – "RK burners": L-02003 (HCV + HCV halogeen), LFO-skid 1, B-02001, F-05001
@@ -102,7 +102,7 @@ const LANCE_ROWS: LanceRowDef[] = [
   { id: 'L-04001', area: 'L-04001 SCC LCV WASTE LANCE  –  cascade SP from TICAS-04001 (SCC outlet)', from: 'LCV LIQUID (TIALOC / CLIENT)', to: '→ SCC burner zone (I-04001)', cool: 'Cooling air F-06001 – FT-03004 local', conns: [['SCC ►', 'SCC'], ['SCC BURNER ►', 'SCCBURNER']] },
 ];
 
-/** lansen-display: alle P&ID-lansen (L2) of enkel die van de kiln / de SCC (L3) */
+/** lansen-display: alle lansen (L2) of enkel die van de kiln / de SCC (L3) */
 function makeLancesDisplay(scope: 'all' | 'rk' | 'scc'): DisplayDef {
   const rows = LANCE_ROWS.filter((r) => scope === 'all' || (scope === 'rk' ? r.id.startsWith('L-02') : r.id.startsWith('L-04')));
   const ids = rows.map((r) => r.id);

@@ -115,7 +115,7 @@ export class App {
 
   private setRole(role: Role): boolean {
     if (role !== 'OPERATOR') {
-      const pw = window.prompt(`DeltaV logon – password for ${role}:`);
+      const pw = window.prompt(`Logon – password for ${role}:`);
       if (pw !== CREDENTIALS[role]) {
         toast('Logon failed', 'error');
         return false;
@@ -185,7 +185,7 @@ export class App {
     this.panes = [];
     this.root.dataset.theme = this.theme;
 
-    // ---- OTS-strook (simulatorfuncties; niet onderdeel van DeltaV Live) ----
+    // ---- OTS-strook (simulatorfuncties) ----
     const roleSel = h(
       'select',
       { class: 'ots-sel', title: 'Role', onchange: () => { if (!this.setRole(roleSel.value as Role)) roleSel.value = this.role; } },
@@ -218,7 +218,7 @@ export class App {
       this.layoutSwitch(),
       this.instructorBtn, roleSel, speedSel, pauseBtn, this.clockEl);
 
-    // ---- DeltaV Live-werkbalk (pictogrammen links, datum/tijd + gebruiker rechts) ----
+    // ---- werkbalk (pictogrammen links, datum/tijd + gebruiker rechts) ----
     const tb = (icon: string, title: string, onclick: (e: MouseEvent) => void, cls = '') => {
       const b = h('button', { class: 'lv-btn ' + cls, title, onclick });
       b.innerHTML = ICONS[icon] ?? ICONS.generic;
@@ -228,7 +228,7 @@ export class App {
     this.userEl = h('span', { class: 'lv-user' });
     const toolbar = h('div', { class: 'lv-toolbar' },
       tb('search', 'Search for a module / display', () => this.searchModule()),
-      tb('heart', 'DeltaV Diagnostics', () => this.openDiagnostics()),
+      tb('heart', 'System Diagnostics', () => this.openDiagnostics()),
       tb('tools', 'Tools', (e) => this.toolsMenu(e)),
       tb('refresh', 'Refresh the display (active screen)', () => this.showDisplay(this.displayId, false)),
       h('span', { class: 'lv-sep' }),
@@ -236,7 +236,7 @@ export class App {
       tb('unit', 'Unit alarms', () => this.openUnit(this.plant.units[0].tag)),
       tb('filter', 'Area alarm filtering', () => this.openAreaFilter()),
       tb('phv', 'Trendgroepen (kiln, brander, lucht, voeding)', () => this.openTrendGroups()),
-      tb('events', 'Process History View – losse tags', () => this.openPhv()),
+      tb('events', 'Trend History – losse tags', () => this.openPhv()),
       tb('watch', 'Watch Area', () => this.watchBox.classList.toggle('hidden')),
       tb('help', 'Operator help', () => toast('Click a module for its faceplate, right-click for more. Hover the alarm banner for alarm details.')),
       h('span', { class: 'lv-spacer' }),
@@ -537,7 +537,7 @@ export class App {
   }
 
   openDiagnostics(): void {
-    this.wm.open({ key: 'diagnostics', title: 'DeltaV Diagnostics', view: buildDiagnostics(this), w: 660 });
+    this.wm.open({ key: 'diagnostics', title: 'System Diagnostics', view: buildDiagnostics(this), w: 660 });
   }
 
   openTrendGroups(id = 'TO'): void {
@@ -547,7 +547,7 @@ export class App {
 
   openPhv(opts: { module?: string } = {}): void {
     this.flag(`opened:phv:${opts.module ?? 'all'}`);
-    this.wm.open({ key: `phv:${opts.module ?? 'all'}`, title: `Process History View${opts.module ? ` – ${opts.module}` : ''}`, view: buildPhv(this, opts.module), w: 780 });
+    this.wm.open({ key: `phv:${opts.module ?? 'all'}`, title: `Trend History${opts.module ? ` – ${opts.module}` : ''}`, view: buildPhv(this, opts.module), w: 780 });
   }
 
   openAlarmHelp(id: string): void {
@@ -619,7 +619,7 @@ export class App {
     showMenu(x, y, [
       { label: 'Open Faceplate', onClick: () => this.openFaceplate(tag) },
       { label: 'Open Detail Display', onClick: () => this.openDetail(tag), disabled: m.kind !== 'DC' && m.kind !== 'PID' },
-      { label: 'Open Process History View', onClick: () => this.openPhv({ module: tag }) },
+      { label: 'Open Trend History', onClick: () => this.openPhv({ module: tag }) },
       { label: 'Add to Watch Area', onClick: () => { this.watchTags.add(tag); this.renderWatchArea(); } },
     ]);
   }

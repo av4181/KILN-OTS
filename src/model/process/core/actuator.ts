@@ -1,5 +1,5 @@
 /**
- * Standaardstoringen van een klepaandrijving, naar K-Spice ControlValve / MotorOperatedValve / BlockValve.
+ * Standaardstoringen van een klepaandrijving (regelklep, motorbediende klep, blokklep).
  *
  * Elke klep had al: instrumentenlucht weg (naar de fail-positie), vast en inwendig lek. Dit voegt de rest van de
  * standaardset toe, voor alle klepsoorten gelijk:

@@ -1,7 +1,7 @@
 /**
  * Gaskoeltoren (GCT, evaporative quench): verticale toren, gas van boven naar onder, water verstoven door
  * tweestofslansen (water + verstuivingslucht) in meestroom. Het water verdampt volledig ("droge" quench); het gas
- * koelt van ~300–400 °C (ketel) tot ~195 °C (FGT-specificatie §4.1).
+ * koelt van ~300–400 °C (ketel) tot ~195 °C (ontwerpwaarde van de FGT).
  *
  * Fysica
  *  - Druppelgrootte per lans uit de lucht/waterverhouding (ALR, massa): D32 = D32ref·(ALRref/ALR)^n, begrensd.
@@ -341,7 +341,7 @@ export function gamma(x: number): number {
 }
 
 /**
- * Stationaire waterbehoefte [kg/s] om gas van tIn naar tOut te koelen (energiebalans, zoals Calculation_quenchwater.xls):
+ * Stationaire waterbehoefte [kg/s] om gas van tIn naar tOut te koelen (energiebalans):
  *   m_w·(cpl·(Tsat − Tw) + hfg + cpv·(Tout − Tsat)) = m_g·cp_g·(Tin − Tout) (+ lucht)
  * Hier met de echte cp's uit thermo; extra lucht (verstuiving) wordt meegenomen.
  */

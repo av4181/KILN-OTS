@@ -53,7 +53,7 @@ export interface GuideStep {
   screen?: string;
   /** veiligheid / valkuil */
   caution?: string;
-  /** bron in de projectdocumenten (P&ID, PD) */
+  /** verwijzing (optioneel) */
   ref?: string;
   /** geen modelcontrole mogelijk: de operator bevestigt zelf */
   confirm?: boolean;

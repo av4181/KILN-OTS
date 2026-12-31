@@ -4,7 +4,7 @@ import { LHV_SPECIES, SPECIES } from '../src/model/process/thermo/thermo';
 
 describe('brandstoffen met instelbare samenstelling', () => {
   const lib = new FuelLibrary();
-  it('aardgas: 9,6 Nm³ lucht/Nm³ (FD part 10 "Burners.Stoichiometric") en ≈ 36 MJ/Nm³', () => {
+  it('aardgas: 9,6 Nm³ lucht/Nm³ (stoichiometrisch) en ≈ 36 MJ/Nm³', () => {
     const ng = lib.get('NG');
     expect(ng.airStoichNm3PerNm3).toBeGreaterThan(9.5);
     expect(ng.airStoichNm3PerNm3).toBeLessThan(9.75);
@@ -38,7 +38,7 @@ describe('brandstoffen met instelbare samenstelling', () => {
     expect(after.airStoichKg).toBeGreaterThan(before.airStoichKg);
     expect(l.version).toBeGreaterThan(0);
   });
-  it('HHV-override (Leiddraad: invullen als de berekende LHV sterk afwijkt) met waarschuwing', () => {
+  it('HHV-override (invullen als de berekende LHV sterk afwijkt) met waarschuwing', () => {
     const l = new FuelLibrary();
     const f = l.update('SW1', { hhvOverride: 25 });
     expect(f.hhv).toBe(25000);

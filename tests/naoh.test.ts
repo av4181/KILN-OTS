@@ -1,7 +1,7 @@
 /**
- * naoh.ts en brine.ts – toetsing aan de brontabellen (tests/fixtures/naoh-ref.json, uit de Solvay-gegevensbladen):
+ * naoh.ts en brine.ts – toetsing aan de brontabellen (tests/fixtures/naoh-ref.json):
  *  ICT-dichtheid, Bertetti-McCabe-cp, McCabe-enthalpiediagram, NBS 500-oploswarmte, Gmelin-kookpunt,
- *  en de waarden die de Solvay-add-in in het Comet-verdampingsblad berekende (moeten exact gelijk zijn).
+ *  en een onafhankelijke referentierekening (moet exact gelijk zijn).
  */
 import { describe, expect, it } from 'vitest';
 import * as N from '../src/model/process/thermo/naoh';
@@ -10,8 +10,8 @@ import ref from './fixtures/naoh-ref.json';
 
 const rel = (a: number, b: number): number => Math.abs(a / b - 1);
 
-describe('naoh – Solvay-functies', () => {
-  it('reproduceert de add-in van het Comet-blad exact', () => {
+describe('naoh – stofeigenschappen', () => {
+  it('reproduceert de referentierekening exact', () => {
     for (const [w, t, v] of ref.comet.rho) expect(rel(N.rhoNaOH(w, t), v)).toBeLessThan(1e-12);
     for (const [w, t, v] of ref.comet.cpKcal) expect(rel(N.cpNaOH(w, t) / 4.186, v)).toBeLessThan(1e-12);
     for (const [w, t, v] of ref.comet.hKcal) expect(rel(N.hNaOH(w, t) / 4.186, v)).toBeLessThan(1e-12);
@@ -66,7 +66,7 @@ describe('naoh – mengen, dampdruk, kookpunt, viscositeit', () => {
     expect(N.mixNaOH([{ m: 1, w: 0, t: 20 }, { m: 1, w: 0, t: 60 }]).t).toBeCloseTo(40, 6);
   });
 
-  it('wateractiviteit: Pitzer verdund, Solvay geconcentreerd, zonder sprong ertussen', () => {
+  it('wateractiviteit: Pitzer verdund, regressie geconcentreerd, zonder sprong ertussen', () => {
     expect(N.phiPitzerNaOH(1, 25)).toBeCloseTo(0.94, 1); // Robinson & Stokes: 0,937
     let prev = N.awNaOH(N.wFromMolality(3.9), 60);
     for (let m = 3.95; m <= 6.1; m += 0.05) {
@@ -85,7 +85,7 @@ describe('naoh – mengen, dampdruk, kookpunt, viscositeit', () => {
     expect(bpe).toBeLessThan(3.6);
   });
 
-  it('viscositeit volgt de Solvay-tabel en daalt met de temperatuur', () => {
+  it('viscositeit volgt de tabel en daalt met de temperatuur', () => {
     expect(rel(N.muNaOH(0.3, 60), 3.28)).toBeLessThan(0.05);
     expect(rel(N.muNaOH(0.5, 20), 120)).toBeLessThan(0.05);
     expect(rel(N.muNaOH(0.1, 80), 0.55)).toBeLessThan(0.05);

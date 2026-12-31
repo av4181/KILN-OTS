@@ -9,7 +9,7 @@
  *   K8 – Kilngedrag begrijpen: toerental, puffs, vocht, valse lucht, hete plek (scenarioscript scripts/k8-kiln.json).
  *   K9 – Scrubber in bedrijf: wat beschermt de FRP, hoe reageert de wasser op een zure piek, wanneer grijp je in.
  *   K10 – Rookgasreiniging (EV-cooler, droge reactor, doekenfilter): verstuivingslucht weg, doekbreuk, temperatuur en kalkverbruik.
- * K1–K3 hebben een opstartgids zoals TO-101: links per stap wat, waarom, let op en welke waarden te bewaken; rechts de volgorde,
+ * K1–K3 hebben een opstartgids: links per stap wat, waarom, let op en welke waarden te bewaken; rechts de volgorde,
  * het opstartblad en de kernwaarden.
  */
 import type { GuideDef, GuideStep, ScenarioDef, ScenarioEngine, World } from './engine';
@@ -56,7 +56,7 @@ function guide(def: ScenarioDef, g: Omit<GuideDef, 'steps'>, texts: Record<strin
  */
 const pidAuto = (t: World, tag: string, mode = 'AUTO'): boolean => t.plant.pid(tag).target === mode;
 const anyRun = (t: World, ...tags: string[]): boolean => tags.some((x) => dcPv(t, x) === 1);
-/** normaal kilntoerental (KILN.sp3, FD 02.2 §2.5) */
+/** normaal kilntoerental (KILN.sp3) */
 const KILN_SP3 = 0.4;
 const K1: ScenarioDef = {
   id: 'K1-COLDSTART',
@@ -304,7 +304,7 @@ const K3: ScenarioDef = {
   actions: [
     { id: 'ack', text: 'Bevestig het alarm TIAS-01001 HI (chutetemperatuur)', hint: 'Alarmbanner of FEED-display.', from: 60, until: 600, points: 10, check: (t) => acked(t, 'TIAS-01001/HI_ALM'), why: 'Een stijgende chutetemperatuur met de luik dicht wijst op smeulend afval in de chute.' },
     { id: 'stopfeed', text: 'Stop de automatische voeding (EM-01005 AUTO uit)', hint: 'EM-01005-paneel.', from: 60, until: 900, points: 20, check: (t) => !t.feedAuto.on, why: 'Geen nieuwe lading op een brandende chute en het luik niet openen naar een brandende kamer.' },
-    { id: 'steam', text: 'Open de stoom naar de chute XV-01042', hint: 'FEED-display, rechts van de chute.', from: 60, until: 900, points: 25, check: (t) => dcSp(t, 'XV-01042') === 1, why: 'Stoom verdringt de zuurstof en dooft de brand (PD: stoom in de chute voor brandbestrijding).' },
+    { id: 'steam', text: 'Open de stoom naar de chute XV-01042', hint: 'FEED-display, rechts van de chute.', from: 60, until: 900, points: 25, check: (t) => dcSp(t, 'XV-01042') === 1, why: 'Stoom verdringt de zuurstof en dooft de brand (stoom in de chute dient voor brandbestrijding).' },
     { id: 'steam2', text: 'Open de stoom naar de pushersectie XV-01043', hint: '', from: 60, until: 1200, points: 15, check: (t) => dcSp(t, 'XV-01043') === 1, why: 'Brandend afval kan in de pushersectie liggen.' },
     { id: 'cool', text: 'Chutetemperatuur terug normaal (TIAS-01001 < 60 °C)', hint: 'Stoom aan laten tot de temperatuur gezakt is.', from: 900, until: 2400, points: 10, check: (t) => t.plant.ai('TIAS-01001').pv < 60 && t.feed.fire < 0.05, why: 'Stoom te vroeg dicht → de brand kan opnieuw opflakkeren.' },
     { id: 'closesteam', text: 'Sluit de stoom (XV-01042 en XV-01043)', hint: '', from: 900, until: 2700, points: 10, check: (t) => dcSp(t, 'XV-01042') === 0 && dcSp(t, 'XV-01043') === 0 && t.plant.ai('TIAS-01001').pv < 60, why: 'Stoom bevochtigt het afval en kost warmte in de kiln.' },
@@ -921,8 +921,8 @@ export const K8_SCRIPT = compileScenario(k8Script as ScenarioScript);
  *      (één voor één afzetten en de stofmeting volgen) en zet het af;
  *   D  proef: een kouder EV-cooler-setpoint maakt de kalk efficiënter (minder verbruik), maar verkleint de marge tot het
  *      zuurdauwpunt; daarom terug naar 195 °C (bicarbonaat, marge, zakken).
- * Kalibratie en ontwerpregels: RRA-tool (Flue_Gas_Cleaning_Train: λ-tabel, waterbehoefte, dauwpunt), Calculation_quenchwater,
- * deltap_water_quench (lansmondstuk), Stoichiometric Correction (temperatuur-, vocht- en lastfactoren voor het reagens).
+ * Kalibratie en ontwerpregels: stoichiometrische verhouding per temperatuur, waterbehoefte, zuurdauwpunt, drukval over het
+ * lansmondstuk en de temperatuur-, vocht- en lastfactoren voor het reagens.
  */
 const k10 = (t: World, k: string): number => Number(t.notes[`k10:${k}`] ?? 0);
 const k10flag = (t: World, k: string): boolean => t.notes[`k10:${k}`] === true;
@@ -982,7 +982,7 @@ const K10_STEPS: TourStep[] = [
       { label: 'PDIS-11007 < 25 mbar', ok: (t) => pvOf(t, 'PDIS-11007') < 25 }] },
   // ── D · temperatuur en kalk ──
   { id: 'colder', phase: 'D', screen: 'REACTOR', title: 'Proef: EV-cooler kouder (170 °C) – wat doet de kalk?',
-    why: 'Kalk bindt HCl en SO2 beter bij lagere temperatuur en meer vocht (de stoichiometrische correctie van Grundon rekent + 15 % reagens bij 150 i.p.v. 142 °C; de RRA-tabel kiest 110–135 °C). AIC-16030 ziet minder HCl na het filter en neemt de kalk terug. De prijs: meer water, een kleinere marge tot het zuurdauwpunt (TDI-09017) en minder activering van het bicarbonaat onder ± 140 °C.',
+    why: 'Kalk bindt HCl en SO2 beter bij lagere temperatuur en meer vocht (een gangbare stoichiometrische correctie rekent + 15 % reagens bij 150 i.p.v. 142 °C; ontwerptabellen kiezen 110–135 °C). AIC-16030 ziet minder HCl na het filter en neemt de kalk terug. De prijs: meer water, een kleinere marge tot het zuurdauwpunt (TDI-09017) en minder activering van het bicarbonaat onder ± 140 °C.',
     doit: 'Zet het setpoint van TICA-09006 op 170 °C. Volg op het REACTOR-scherm FI-16021 (kalk) en AI-16030 (HCl na filter) en in de trend TDI-09017. Wacht tot de kalk merkbaar gezakt is (± 10–20 min).',
     watch: ['TICA-09006', 'FI-16021', 'AI-16030', 'TDI-09017'],
     caution: 'Onder ± 10 K marge (TDI-09017 LO) condenseert zuur op de wand en in het filter: zakken verkleven, de koek wordt nat. Dat is de ondergrens.',

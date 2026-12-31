@@ -15,12 +15,12 @@
 
 `model/control` bevat de generieke DCS-blokken en blijft ongewijzigd. De configuratie staat per unit in `controller/`:
 
-| Bestand | P&ID | Units |
-|---|---|---|
-| `boilerUnit.ts` | P&ID | G-08001 trommel, B-08001 ketel + export, T-08001 spuivat |
-| `bfwUnit.ts` | P&ID | T-07001 + P-07001A/B, DA-07001, P-07005A/B |
-| `sccUnit.ts` | P&ID | UC-04001 noodvrijgave: neemt de ketel-SIS als oorzaak (`boilerTrip`) |
-| `kilnWorld.ts` | — | bedrading: stap van de kringloop, startvoorwaarde branders, units, begintoestanden |
+| Bestand | Units |
+|---|---|
+| `boilerUnit.ts` | G-08001 trommel, B-08001 ketel + export, T-08001 spuivat |
+| `bfwUnit.ts` | T-07001 + P-07001A/B, DA-07001, P-07005A/B |
+| `sccUnit.ts` | UC-04001 noodvrijgave: neemt de ketel-SIS als oorzaak (`boilerTrip`) |
+| `kilnWorld.ts` | bedrading: stap van de kringloop, startvoorwaarde branders, units, begintoestanden |
 
 Procesmodule: `model/process/boiler/waterSteam.ts`, met `WaterSteamCycle` en de configuratie `PLANT_WATER_STEAM`.
 Die module koppelt de ketel, de ontgasser, de buffertank, de pompen, de inspuitkoeler, de afnemers en het spuivat.
@@ -32,12 +32,12 @@ In de wereld rekent ze om de 2 s (`WS_DT`). De ketelui­tlaat gaat naar `plant.b
 | Tag | Meting → stuurorgaan | Opmerking |
 |---|---|---|
 | LICAS-08002 | LT-08002 → FIC-07001 (CAS) → FCV-08001 (FO) | Driepuntsregeling: SP_FIC = FY-08001 + (uit − 50)/50 · 10 t/h. Onder 3,5 t/h éénpunts (uit · 20 t/h), hysterese tot 5,25 t/h, stootvrij. Afgestemd als integrerend proces (Kp 4, Ti 600 s). De trim is ruim (±10 t/h) omdat FT-08001 ná PCV-08001 zit: afgeblazen stoom (PCV-08002) zit niet in de voorwaartskoppeling en moet door de niveaucorrectie gedekt worden. |
-| FY-08001 | FT-08001 + PIC-08008 + TIC-08013 | Gecorrigeerd stoomdebiet. Interpretatie: de P&ID stuurt het naar een "waste heat recovery system control valve"; hier is dat FCV-08001. |
+| FY-08001 | FT-08001 + PIC-08008 + TIC-08013 | Gecorrigeerd stoomdebiet; stuurt de voedingswaterklep FCV-08001. |
 | PICAS-08001B | PT-08001B → PCV-08001 (FC, 0–50 %) + PCV-08002 (afblaas, 50–100 %) | SP 39,5 barg, Kp 5, Ti 40 s. De afblaas is als 100 % MCR-dumpklep gedimensioneerd (OTS-aanname, ~18 t/h bij 40 barg) zodat een volledige afnameval zonder SIS-trip opgevangen wordt. |
 | TIC-08012 | TT-08012 → TCV-08012 (FO) | Voedingswaterinspuiting in de "temperature and pressure reducer"; SP 256 °C (verzadigde exportstoom) |
 | LICA-08007 | LT-08007 → TCV-08003 (FO) | Afvoer van het spuivat naar de put |
-| HC-08224 | — | CBD-handklep V-08224/25 (noot 8). De CBD is hier dus **niet** geleidbaarheidsgeregeld; QIA-08001 geeft alleen een alarm. |
-| XV-08004 / XV-08005 | — | IBD / roetblazers (60 s open = één roetblaasbeurt; de sequentie uit noot 6 volgt later) |
+| HC-08224 | — | CBD-handklep V-08224/25. De CBD is hier dus **niet** geleidbaarheidsgeregeld; QIA-08001 geeft alleen een alarm. |
+| XV-08004 / XV-08005 | — | IBD / roetblazers (60 s open = één roetblaasbeurt; de roetblaassequentie volgt later) |
 | LICAS-07001 | LT-07001 → LCV-07001 (FC) | Buffertank (demin) |
 | LICAS-07003 | LT-07003 → LCV-07002 (FO) | Ontgasserniveau |
 | PICA-07007 | PT-07007 → PCV-07002 (FC) | Pegging LP-stoom, SP 0,4 barg |
@@ -46,7 +46,7 @@ In de wereld rekent ze om de 2 s (`WS_DT`). De ketelui­tlaat gaat naar `plant.b
 **Reservepomp (OTS-logica).** De andere pomp start na 5 s als de lopende pomp uitvalt (trip of blokkering), of
 na 10 s als de persdruk laag blijft (PIAS-07012 AL). Een pomp die de operator zelf stopt, start de reserve niet.
 
-## SIS (P&ID → SCC-noodschoorsteen + shutdown)
+## SIS (→ SCC-noodschoorsteen + shutdown)
 
 | SIF | Stemming | Grens | Vertraging |
 |---|---|---|---|
@@ -55,8 +55,7 @@ na 10 s als de persdruk laag blijft (PIAS-07012 AL). Een pomp die de operator ze
 | LIAS-08013 | 1oo2 LT-08001 / LT-08002 | SHH +200 mm | 3 s |
 | AIAS-08004 | 2oo3 (bestaand) | O2 SLL | 30 s |
 
-P&ID noemt "PIAS 8007" als oorzaak. Rev.02 van P&ID is recenter en heeft PIAS-08001 (trommel);
-PIAS-08007 geeft daar alleen een alarm.
+De trommeldruk PIAS-08001 is de oorzaak; PIAS-08007 geeft alleen een alarm.
 
 **ID-fan bij een SIS-trip:** zolang de noodschoorsteen open staat (UC-04001 vergrendeld), valt de ID-fan terug naar
 25 % toerental (`ID_FAN_SIS_MIN`). PIC-02006 staat dan in volgmodus (LO) en neemt na de reset stootvrij over. Dat geeft

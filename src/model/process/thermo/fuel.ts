@@ -1,11 +1,11 @@
 /**
  * Brandstoffen met door de gebruiker instelbare samenstelling: vast afval, vloeibaar afval / slib en gasvormige brandstoffen.
  *
- * Twee manieren om een samenstelling op te geven (zoals in de EFW-sheet, zie de leiddraad bij de ontwerpsheets):
+ * Twee manieren om een samenstelling op te geven (gangbaar in verbrandingsontwerp):
  *  1. basis 'ultimate'  : elementaire analyse "as received" (massa-%): C, H, O, N, S, Cl, F, H2O, as  → LHV berekend
  *     (Channiwala-Parikh). Wijkt die sterk af van de gekende waarde → `hhvOverride` invullen (HHV as received, MJ/kg).
  *  2. basis 'components': moleculaire componenten (vloeistof: massa-%, gas: mol-%), bv. C7H8 35 %, H2O 10 %.
- *     LHV per component uit de stoffendatabank (Combus/WOTAN) of anders Channiwala-Parikh op de formule.
+ *     LHV per component uit de stoffendatabank of anders Channiwala-Parikh op de formule.
  *  3. Geen samenstelling gekend → `compositionFromLHV()` ("copy composition"): kiest een samenstelling tussen een
  *     cellulose-achtige en een kunststof-achtige referentie (DAF) zodat de LHV klopt bij het opgegeven vocht en as.
  *

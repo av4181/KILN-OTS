@@ -1,5 +1,5 @@
 /**
- * Rookgasreiniging (FGT) – fysica per apparaat en de keten als geheel, referentie referentie (de FGT-specificatie).
+ * Rookgasreiniging (FGT) – fysica per apparaat en de keten als geheel.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -41,7 +41,7 @@ describe('FGT: stroom en emissies', () => {
 });
 
 describe('FGT: gaskoeltoren', () => {
-  it('waterbehoefte zoals Calculation_quenchwater (17 000 Nm³/h, 300 → 140 °C: 1368 kg/h)', () => {
+  it('waterbehoefte zoals de handberekening (17 000 Nm³/h, 300 → 140 °C: 1368 kg/h)', () => {
     const g = gas(17000, 300, { N2: 0.72, O2: 0.08, CO2: 0.07, H2O: 0.13 });
     expect(quenchWater(g, 140, 15, 180.6 / 3600, 15) * 3600).toBeGreaterThan(1368 * 0.95);
     expect(quenchWater(g, 140, 15, 180.6 / 3600, 15) * 3600).toBeLessThan(1368 * 1.05);

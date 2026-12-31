@@ -9,7 +9,7 @@
  * → aandrijving → transmitters. De debieten uit het netwerk van de vorige stap voeden de verbranding (één stap vertraging,
  * dt ≤ 1 s); de massaproductie door verbranding gaat als bron terug naar de drukknopen.
  *
- * De operator/DCS praat uitsluitend via de tag-IO (`io`): AI/DI lezen, AO/DO schrijven – tags volgens de FD's van de referentie-installatie.
+ * De operator/DCS praat uitsluitend via de tag-IO (`io`): AI/DI lezen, AO/DO schrijven – tags volgens de tagnummering van de installatie.
  */
 import { Emissions } from './emissions';
 import { FuelLibrary, gasKgsToNm3h, gasNm3hToKgs, type FuelSpec, type ResolvedFuel, DEFAULT_PYRO } from '../thermo/fuel';
@@ -67,13 +67,13 @@ const norm = (v: Vec): Vec => {
   return t > 0 ? scaleVec(v, 1 / t) : airVec(1);
 };
 
-/** voedingsbron voor de kiln (RAM-feeder van de referentie-installatie of het voedingssysteem) */
+/** voedingsbron voor de kiln (RAM-feeder of het voedingssysteem) */
 export interface FeedSource {
   delivered: Map<string, number>;
   deliveredWater: number;
   airAv: number;
 }
-/** externe steunbrander die de KBU of SBU vervangt (B-02001 / B-04001, LFO-skid P&ID).
+/** externe steunbrander die de KBU of SBU vervangt (B-02001 / B-04001, LFO-skid).
  *  airKgs = verbrandingslucht door de registerklep (FCV-05003 / FCV-06003) uit het gasnetwerk; het resultaat bevat
  *  brandstof + alle lucht, al verbrand. pilotAirKgs = perslucht (reiniging/waakvlam) die niet uit het netwerk komt. */
 export interface FrontBurner {

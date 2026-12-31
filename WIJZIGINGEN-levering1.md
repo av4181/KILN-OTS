@@ -1,6 +1,6 @@
-# Levering 1 – modelkern naar Kongsberg D-SPICE/K-Spice
+# Levering 1 – modelkern
 
-Basis: commit 83e9d4d "Startup Scenario v3". Alleen toevoegingen en interne ombouw; de view (DeltaV Live-look, tabs,
+Basis: commit 83e9d4d "Startup Scenario v3". Alleen toevoegingen en interne ombouw; de view (operator-HMI, tabs,
 alarmlijst, trendgroepen) is ongewijzigd, op één nieuw blok bovenaan het instructeurspaneel na.
 
 ## Wat de klant of instructeur merkt
@@ -9,7 +9,7 @@ alarmlijst, trendgroepen) is ongewijzigd, op één nieuw blok bovenaan het instr
   - "Snapshot nu", "Terug 1 min", "Terug 5 min".
   - Automatische snapshot elke 1, 5, 10 of 30 min (standaard 5 min) of uit, ringbuffer van 20.
   - Startcondities (IC) opslaan, eventueel beschermd; laden; exporteren als bestand en weer inlezen.
-  - Laden kan alleen als het model bevroren is (zoals in D-SPICE). De knop zet het model zelf op pauze; daarna "Resume".
+  - Laden kan alleen als het model bevroren is. De knop zet het model zelf op pauze; daarna "Resume".
   - Na het laden wordt de historiek ingekort tot het geladen tijdstip en komt er een melding in het journaal.
 - **Herhaalbaar**: vaste rekenstap 0,25 s (tot 20×) of 1 s (50×). Dezelfde snapshot + dezelfde handelingen geven exact
   hetzelfde verloop, ook de meetruis. Dat is de basis voor beoordeling, replay en scenariotests.
@@ -54,10 +54,10 @@ alarmlijst, trendgroepen) is ongewijzigd, op één nieuw blok bovenaan het instr
   doorrekenen en snapshot laden + doorrekenen.
 - Rekentijd per stap: 3,46 ms vóór, 3,59 ms na (verwaarloosbaar). Snapshot opnemen 15–50 ms (~1,1 MB), laden 70–100 ms.
 
-## Volgende fasen (zie de Kongsberg-doc, tab "Bestand per bestand")
+## Volgende fasen
 
 1. Regel-, logica- en signaalbibliotheek als blokken; C&E-uitbreiding; alarmen onderdrukken/blokkeren/vergrendelen; PID-uitbreidingen.
 2. Toestellen met standaardmalfuncties (kleppen, pompen, schakelaars, transmitters) en terugkoppelblokken voor hulpsystemen.
-3. SFC-engine en scenarioscripts (MCL-achtig).
+3. SFC-engine en scenarioscripts.
 4. Elektrische verdeling en motoren.
 5. Rookgasreiniging: absorptie per trap, reacties, SCR, tracer.

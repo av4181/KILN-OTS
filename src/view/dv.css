@@ -1,4 +1,4 @@
-/* DeltaV Live look (Silver theme). Kleurconventie: gesloten klep/pomp donker, open/lopend groen; alarmen volgens DeltaV
+/* Operator-HMI (Silver theme). Kleurconventie: gesloten klep/pomp donker, open/lopend groen; alarmen
    (critical rood, warning geel, advisory paars, log blauw). Themes: data-theme="silver" | "night" op #app. */
 #app {
   --bg: #d8dcea; --bg-2: #cdd3e3; --bar: #c9d0e2; --panel: #dfe3ee; --line: #8ea2c4; --ink: #1d2433; --ink-2: #566178;
@@ -15,7 +15,7 @@ html, body, #app { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; font-size
 button { font-family: inherit; }
 .hidden { display: none !important; }
 
-/* OTS-strook (simulator, niet DeltaV) */
+/* OTS-strook (simulatorfuncties) */
 .ots-bar { display: flex; align-items: center; gap: 6px; background: #1f2b44; color: #cfe0ff; padding: 2px 8px; height: 24px; }
 .ots-lbl { font-size: 10px; letter-spacing: 1.5px; font-weight: 700; color: #8fb4ff; }
 .ots-spacer { flex: 1; }
@@ -253,7 +253,7 @@ button { font-family: inherit; }
 .ce-table td.ce-cell.on { background: #d33; color: #fff; }
 .ce-table td.ce-out.on { background: #d33; color: #fff; font-weight: 700; }
 
-/* ---- DeltaV Live Silver: werkbalk, navigatiebalk, tabs ---- */
+/* ---- Silver: werkbalk, navigatiebalk, tabs ---- */
 #app[data-theme="silver"] .ots-bar { background: #18202c; }
 #app[data-theme="silver"] .ots-bar .ots-btn, #app[data-theme="silver"] .ots-bar .ots-sel { background: #2b3545; color: #dbe6f7; border-color: #3a475a; }
 #app[data-theme="silver"] .lv-toolbar { background: #e4e9f2; height: 32px; border-bottom: 1px solid #b9c2d3; }
@@ -328,7 +328,7 @@ button { font-family: inherit; }
 .media-legend i { display: inline-block; width: 22px; height: 4px; margin-right: 6px; vertical-align: middle; }
 .pid-svg .hop-bg { fill: var(--bg); }
 
-/* ---- DeltaV Live look: alarmicoon, mini-balk in analoge gems, modeletters bij regelkleppen ---- */
+/* ---- alarmicoon, mini-balk in analoge gems, modeletters bij regelkleppen ---- */
 .gico { position: absolute; left: -9px; top: -7px; width: 14px; height: 14px; border-radius: 50%; font: 700 10px/14px Arial; text-align: center; color: #fff; z-index: 3; box-shadow: 0 0 0 1px #fff; }
 .gico.critical { background: var(--crit); } .gico.warning { background: #e9c200; color: #111; } .gico.advisory { background: var(--adv); }
 .gico.inact { opacity: .55; }
@@ -360,7 +360,7 @@ button { font-family: inherit; }
 .pid-svg .tile-g:hover .tile { fill: #a9c4e8; }
 .pid-svg .tile-t { font-size: 15px; }
 
-/* ---- motor/pomp-faceplate (DeltaV Live) ---- */
+/* ---- motor/pomp-faceplate ---- */
 .mfp { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px 8px; }
 .mfp-state { text-align: center; font: 600 18px 'Segoe UI', Arial; color: #2d5d9a; margin: 2px 0 4px; }
 .mfp-state.run { color: #1d7a34; } .mfp-state.bad { color: #b00020; }
@@ -399,7 +399,7 @@ button { font-family: inherit; }
 .sig-step { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center; white-space: pre-line; font: 11px/13px Arial, sans-serif; background: #eef1f5; border: 1.5px solid #5b6b8c; z-index: 2; padding: 1px 4px; }
 .sig-step.on { background: #35c24f; border-color: #1e7a32; font-weight: bold; }
 
-/* ---- DeltaV Live-kader rond GEMs: alarmkleur (knippert onbevestigd) of blauw bij abnormale toestand ---- */
+/* ---- kader rond GEMs: alarmkleur (knippert onbevestigd) of blauw bij abnormale toestand ---- */
 .gem { --frc: transparent; }
 .gem.abn-mode { --frc: var(--abn); }
 .gem.alm-advisory { --frc: var(--adv); }
@@ -434,7 +434,7 @@ button { font-family: inherit; }
 .gem-lm.lbl-right .lm-tag { left: 52px; top: 16px; }
 .gem-lm .lv-ilk { position: absolute; right: -4px; bottom: -2px; font: 700 9px Arial; background: #e9c200; border: 1px solid #7a6600; padding: 0 3px; }
 
-/* SIS-markering (safety instrumented): geel kader met rode letters, zoals SIS-modules in DeltaV Live */
+/* SIS-markering (safety instrumented): geel kader met rode letters */
 .sis-badge { position: absolute; z-index: 4; font: 700 9px/11px Arial, sans-serif; color: #b00000; background: #ffe600; border: 1px solid #b00000; padding: 0 3px; border-radius: 2px; letter-spacing: .5px; }
 .sis-badge.inl { position: static; display: inline-block; }
 .sif-panel { position: absolute; width: 330px; padding: 4px 6px; background: #fffbe0; border: 2px solid #c8a800; font: 11px Arial, sans-serif; color: #222; }

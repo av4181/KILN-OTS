@@ -1,8 +1,8 @@
 /**
- * Tags per blok (handleiding 2.5.6–2.5.7). Een tag heeft een naam, een type en een waarde; aanspreken met
+ * Tags per blok. Een tag heeft een naam, een type en een waarde; aanspreken met
  * `BLOK:tag`, met `.` voor deelvelden en `[i]` voor elementen, bv. `KILN:kiln.Tg[0]` of `FICAS-02001:sp`.
  *
- * Tagtypes zoals in D-SPICE:
+ * Tagtypes:
  *   p parameter (tijdsonafhankelijk, ontwerpgegevens)   s toestand (state)          i ingang (o.a. malfuncties)
  *   o uitgang (afgeleide grootheid, alleen lezen)         m algoritmeparameter        c communicatiesignaal
  *   d werkvariabele (niet bewaard)                        b blokdefinitie (grootte)

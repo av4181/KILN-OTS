@@ -1,7 +1,7 @@
 /**
  * Rookgas-/luchtzijde drukmodel (onderdruk kiln, naverbrandingskamer, ventilatoren).
  *
- * Hergebruikt de impliciete netwerksolver uit HDPE-OTS (network.ts, PressNode.pdf) met gasspecifieke elementen:
+ * Bouwt verder op de impliciete netwerksolver (network.ts) met gasspecifieke elementen:
  *  - GasNode   : drukknoop met ideaal-gas compressibiliteit dM/dP = ρ·V/p (isotherm) en dichtheid van het lokale gas.
  *  - Opening   : vaste of variabele opening (lek, afdichting, kiln-uitlaat, register) – m = Av·√(ρ_up·Δp), turbulent tot ≈ 1 Pa.
  *  - Damper    : regelklep/demper met actuator (ramp), karakteristiek, fail-positie en vaste serieweerstand (nozzles).
@@ -259,7 +259,7 @@ export class Fan extends GasElement implements Malfunctional {
 }
 
 /**
- * Impliciet gasnetwerk met Newton-iteraties binnen elke tijdstap. Het HDPE-netwerk neemt één gelineariseerde stap
+ * Impliciet gasnetwerk met Newton-iteraties binnen elke tijdstap. Het vloeistofnetwerk (network.ts) neemt één gelineariseerde stap
  * (goed voor vloeistofnetten met grote compressibiliteit); een rookgasnet heeft kleine knoopcapaciteiten t.o.v. de
  * debietgradiënten en sterk niet-lineaire ventilatorcurves → itereren tot de massabalans per knoop sluit.
  *   K_i·(p_i − p_i⁰)/dt = Σ_in m_k(p) − Σ_uit m_k(p)
@@ -273,7 +273,7 @@ export class GasNetwork implements NetworkReport {
   converged = true;
   failures = 0;
   backtracks = 0;
-  /** solverinstellingen (K-Spice PressureFlowNetwork: MaxIterations, tolerantie, MaxStep, drukgrenzen, line search) */
+  /** solverinstellingen (maximaal aantal iteraties, tolerantie, maximale stap, drukgrenzen, line search) */
   settings: SolverSettings = { ...DEFAULT_SOLVER };
   /** melding bij een tijdstap zonder convergentie (Runtime error message options) */
   onNonConvergence: ((e: NonConvergence) => void) | null = null;
@@ -295,8 +295,7 @@ export class GasNetwork implements NetworkReport {
   /**
    * Eén tijdstap: Newton-Raphson (core/roots newtonSystem) tot het grootste knoopresidu kleiner is dan de tolerantie.
    * Neemt een volle stap het residu niet genoeg af (bv. rond nuldebiet, waar de debietkarakteristiek S-vormig is), dan
-   * wordt teruggestapt langs de Newton-richting (line search met backtracking, Numerical Recipes; K-Spice
-   * PressureFlowNetwork 3.3).
+   * wordt teruggestapt langs de Newton-richting (line search met backtracking, Numerical Recipes).
    * De argumenten overschrijven de instellingen voor deze ene stap (compatibel met bestaande oproepen).
    */
   step(dt: number, maxIt = this.settings.maxIterations, tolKg = this.settings.tolerance): void {

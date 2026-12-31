@@ -1,6 +1,5 @@
 /**
- * Kalkopslag en -dosering naar FD 02.9 "Lime Storage and Distribution (LSD, LSF)" , in te
- * passen op het doseersysteem "PAC & lime" (P&ID, nog niet beschikbaar → OTS-tags in sectie 16):
+ * Kalkopslag en -dosering "Lime Storage and Distribution" (LSD, LSF), met OTS-tags in sectie 16:
  *   silo T-16001 met bodemvibrator, guillotineschuif en beluchting → doseertrechter T-16002 (laagniveau LSL) →
  *   twee doseerlijnen A/B, elk: doseerschroef (VSD) → draaischuif → luchtejector met transportblower → R-10001.
  *   Silovulling (LSF): vrachtwagen blaast pneumatisch via de knijpklep in de silo; silofilter met reinigingscontroller.

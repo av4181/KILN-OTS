@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildKilnWorld } from '../src/controller/kilnWorld';
 import { IDF_PROT } from '../src/controller/idFanUnit';
 
-/** P&ID (GGH1, quench, caustic scrubber, T-12001) en P&ID (ID-fan met HS-motor, schouw) */
-describe('scrubber P&ID + ID fan / stack P&ID', () => {
+/** GGH1, quench, caustic scrubber, T-12001 en ID-fan met HS-motor, schouw */
+describe('scrubber + ID fan / stack', () => {
   it('warme installatie: GGH1 warmt het schone gas op, scrubber en HS-motor in normaal bedrijf', () => {
     const w = buildKilnWorld('hot'); const p = w.plant;
     const v = (t: string) => p.ai(t).pv;
@@ -19,7 +19,7 @@ describe('scrubber P&ID + ID fan / stack P&ID', () => {
     expect(v('LICAS-12004')).toBeLessThan(85);
     expect(w.fgtu.scrub.emergency.active).toBe(false);
     expect(v('FSA-12003')).toBeGreaterThan(40);
-    expect(p.pid('FIC-12005').pv).toBeGreaterThanOrEqual(0.4); // noot 3: minimumspui
+    expect(p.pid('FIC-12005').pv).toBeGreaterThanOrEqual(0.4); // minimumspui
     expect(v('AI-14006')).toBeLessThan(w.fgt.cfg.limits.HCl);
     // HS-motor: stroom en vermogen consistent, bewaking gezond
     const hv = w.idfu.hv;

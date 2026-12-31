@@ -1,9 +1,8 @@
 /**
  * Vlamtoestand van een gasbrander: waakvlam, hoofdvlam, stabiliteitsvenster en twee UV-scanners.
  *
- * Oorsprong: `Burner` uit thermal-oxidizer-ots (TO-101). De logica is ongewijzigd; alleen de invoer is omgezet naar de
- * thermo van dit model (brandstof als `ResolvedFuel` + kg/s, lucht in kmol/s droge lucht, temperaturen in °C), zodat het
- * hele procesmodel in één eenhedenstelsel rekent. De NO-berekening van TO-101 is weggelaten (niet gebruikt in de kiln).
+ * De invoer gebruikt de thermo van dit model (brandstof als `ResolvedFuel` + kg/s, lucht in kmol/s droge lucht, temperaturen in °C), zodat het
+ * hele procesmodel in één eenhedenstelsel rekent. NO wordt hier niet berekend (niet gebruikt in de kiln).
  *
  *   φ = O2-behoefte brandstof / O2 in de branderlucht
  *   stabiel: genoeg brandstof (≥ minFire), φ_lean ≤ φ ≤ φ_rich, niet afgeblazen (of hete kamer)
@@ -33,7 +32,7 @@ export interface FlameCfg {
   /** zelfontbrandingstemperatuur kamer [°C] */
   tAutoIgnition?: number;
   ignitionDelay?: number; // s
-  /** vlamdetectie: 'uv2' = twee UV-scanners die waakvlam én hoofdvlam zien (TO-101);
+  /** vlamdetectie: 'uv2' = twee UV-scanners die waakvlam én hoofdvlam zien;
    *  'ir+ion' = scanner A ziet enkel de hoofdvlam (IR/UV, BI-0x001), B is een ionisatiestaaf in de waakvlam (BA-0x001) */
   detection?: 'uv2' | 'ir+ion';
 }

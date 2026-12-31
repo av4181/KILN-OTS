@@ -1,6 +1,5 @@
 /**
- * DCS-configuratie van het voedingswatersysteem volgens de P&ID "Boiler feed
- * water system" (pakket in klantscope): buffertank T-07001, transferpompen P-07001A/B, ontgasser DA-07001 en
+ * DCS-configuratie van het voedingswatersysteem: buffertank T-07001, transferpompen P-07001A/B, ontgasser DA-07001 en
  * voedingswaterpompen P-07005A/B. De doseerpakketten (ammoniak T-07003/P-07003, zuurstofbinder T-07004/P-07004,
  * trinatriumfosfaat T-07002/P-07002) hebben geen chemie in het model en staan hier niet in.
  *

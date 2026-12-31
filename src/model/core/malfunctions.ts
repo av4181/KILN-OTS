@@ -1,5 +1,5 @@
 /**
- * Storingsbeheer voor de instructeur, naar het voorbeeld van K-Spice/D-SPICE (Malfunctions):
+ * Storingsbeheer voor de instructeur (malfuncties):
  *  - één register van alle toestellen met storingen, met een groep (soort toestel of procesdeel)
  *  - een storing kan meteen gezet worden, of gepland met een vertraging en een aanloopramp
  *    (bv. "lek verdamperpijp van 0 naar 0,5 kg/s over 10 min, beginnend over 2 min")
